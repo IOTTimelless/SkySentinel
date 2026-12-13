@@ -1,0 +1,16 @@
+# ROS 2 / colcon build artifacts
+drone_ws/build/
+drone_ws/install/
+drone_ws/log/
+
+# Python caches
+__pycache__/
+*.py[cod]
+
+# Local editor and OS files
+.vscode/
+.idea/
+.DS_Store
+
+# Colcon logs created at the repository root
+/log/

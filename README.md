@@ -4,4 +4,23 @@
 
 项目设计基线见 [SkySentinel 项目设计书](docs/SkySentinel_Project_Design_Book_V1.0.pdf)，开发与安全约束见 [AGENTS.md](AGENTS.md)。设计书描述的是目标架构，具体功能和接口需以实际实现与验证结果为准。
 
-`drone_ws/` 预留为 ROS 2 工作空间；当前仓库仅包含项目规范，尚无可运行的软件实现。
+`drone_ws/` 是 SkySentinel 的 ROS 2 overlay 工作空间；当前尚无业务软件包。
+
+## 开发环境
+
+使用 `skysentinel-dev` 容器，原工程以只读方式挂载为 underlay，项目工作空间位于 `/workspace/SkySentinel/drone_ws`。在宿主机执行：
+
+```bash
+docker start skysentinel-dev
+docker exec -it skysentinel-dev bash --noprofile --norc
+```
+
+在容器的干净 shell 中构建，然后加载 overlay：
+
+```bash
+/workspace/SkySentinel/scripts/build.sh
+source /workspace/mid360-uav-sim/drone_ws/install/setup.bash
+source /workspace/SkySentinel/drone_ws/install/local_setup.bash
+```
+
+现阶段 `drone_ws/src/` 没有 ROS 包，构建只验证工作空间入口。容器默认使用 bridge 网络、私有 IPC 和 ROS 域 42；旧工程的启动脚本可能需要写入旧工程目录，不能假定在只读挂载下可运行。环境接入方案见 [M-1a 方案](docs/development/M-1a_environment_plan.md)。
