@@ -4,7 +4,7 @@
 
 项目设计基线见 [SkySentinel 项目设计书](docs/SkySentinel_Project_Design_Book_V1.0.pdf)，开发与安全约束见 [AGENTS.md](AGENTS.md)。设计书描述的是目标架构，具体功能和接口需以实际实现与验证结果为准。
 
-`drone_ws/` 是 SkySentinel 的 ROS 2 overlay 工作空间；当前尚无业务软件包。
+`drone_ws/` 是 SkySentinel 的 ROS 2 overlay 工作空间；包含 `sky_sentinel_world` 场景资源包。
 
 ## 开发环境
 
@@ -22,6 +22,6 @@ docker exec -it skysentinel-dev bash --noprofile --norc
 source /workspace/SkySentinel/scripts/env.sh
 ```
 
-现阶段 `drone_ws/src/` 没有 ROS 包，构建只验证工作空间入口。容器默认使用 bridge 网络、私有 IPC 和 ROS 域 42；旧工程的启动脚本可能需要写入旧工程目录，不能假定在只读挂载下可运行。环境接入方案见 [M-1a 方案](docs/development/M-1a_environment_plan.md)。
+M0.1 场景的运行与验证说明见 [基础管廊场景](docs/development/M-0.1_world.md)。容器默认使用 bridge 网络、私有 IPC 和 ROS 域 42；旧工程的启动脚本可能需要写入旧工程目录，不能假定在只读挂载下可运行。环境接入方案见 [M-1a 方案](docs/development/M-1a_environment_plan.md)。
 
 容器默认环境的 `ROS_LOCALHOST_ONLY=1` 无法发现 PX4 的 XRCE-DDS 发布者；启动任何 ROS 节点前必须在所有终端加载 `scripts/env.sh`，该脚本设置为 `0`。容器使用独立 bridge 网络；不要将其视为 DDS 安全边界。
