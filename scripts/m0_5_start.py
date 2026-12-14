@@ -28,6 +28,42 @@ def validate_spawn(p):
         raise ValueError('spawn must be upright within the A-area starting envelope')
 
 
+def ensure_imu_noise_entries(tree):
+    sensor = tree.getroot().find("./model/link[@name='ros_imu_link']/sensor[@name='ros_imu_sensor']")
+    if sensor is None or sensor.get('type') != 'imu':
+        raise ValueError('expected ROS IMU sensor missing')
+    lidar = tree.getroot().find("./model/link[@name='mid360_link']/sensor[@name='mid360_s1_sensor']")
+    if lidar is not None and lidar.find('compute_intensity') is None:
+        # Gazebo forces this to false for sample_sensor in any case.
+        ET.SubElement(lidar, 'compute_intensity').text = 'false'
+    imu = sensor.find('imu')
+    if imu is None:
+        imu = ET.SubElement(sensor, 'imu')
+    for channel in ('angular_velocity', 'linear_acceleration'):
+        group = imu.find(channel)
+        if group is None:
+            group = ET.SubElement(imu, channel)
+        for axis in ('x', 'y', 'z'):
+            item = group.find(axis)
+            if item is None:
+                item = ET.SubElement(group, axis)
+            if item.find('noise') is None:
+                ET.SubElement(item, 'noise', {'type': 'none'})
+
+
+def lidar_imu_offset(model):
+    poses = []
+    for name in ('ros_imu_link', 'mid360_link'):
+        link = model.find("link[@name='%s']" % name)
+        if link is None:
+            raise ValueError('missing sensor link ' + name)
+        pose = [float(x) for x in (link.findtext('pose') or '').split()]
+        if len(pose) != 6 or any(abs(x) > 1e-9 for x in (pose[0], pose[1], *pose[3:])):
+            raise ValueError('unsupported sensor pose for ' + name)
+        poses.append(pose[2])
+    return poses[1] - poses[0]
+
+
 def active_processes():
     result = []
     for directory in Path('/proc').iterdir():
@@ -89,6 +125,14 @@ def render_world(project, dest):
     world = tree.getroot().find('world')
     for target in targets:
         world.append(build_model(target, truth[target['device_id']]['current_state']).find('model'))
+    if world.find("./plugin[@name='sky_sentinel_ground_truth']") is None:
+        plugin = ET.SubElement(world, 'plugin', {'name': 'sky_sentinel_ground_truth', 'filename': 'libsky_sentinel_ground_truth.so'})
+        ET.SubElement(plugin, 'model_name').text = 'iris_mid360'
+        ET.SubElement(plugin, 'imu_link_name').text = 'ros_imu_link'
+        ET.SubElement(plugin, 'lidar_link_name').text = 'mid360_link'
+        ET.SubElement(plugin, 'world_frame').text = 'world'
+        ET.SubElement(plugin, 'topic_prefix').text = '/sky_sentinel/gt'
+        ET.SubElement(plugin, 'publish_rate').text = '50.0'
     tree.write(dest, encoding='utf-8', xml_declaration=True)
 
 
@@ -96,17 +140,18 @@ def command(args, timeout=10):
     try:
         return subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=timeout, check=True).stdout
     except (subprocess.SubprocessError, OSError) as exc:
-        raise RuntimeError(f'command failed: {args}: {exc}') from exc
+        output = getattr(exc, 'stdout', None) or ''
+        raise RuntimeError(f'command failed: {args}: {exc}\n{output}') from exc
 
 
 def check_ros_graph():
-    nodes = command(['ros2', 'node', 'list'])
+    nodes = command(['ros2', 'node', 'list', '--no-daemon'])
     blocked = ('/gazebo', '/laser_mapping', '/lio_px4_bridge', '/mode_a', '/mode_b', 'offboard')
     matches = [line for line in nodes.splitlines() if any(k in line.lower() for k in blocked)]
     if matches:
         raise RuntimeError('Existing ROS nodes: ' + ', '.join(matches))
-    topics = command(['ros2', 'topic', 'list']).splitlines()
-    for topic in ('/clock', '/livox/lidar', '/drone/imu/data', '/Odometry', '/cloud_registered', '/fmu/in/vehicle_visual_odometry', '/fmu/in/offboard_control_mode', '/fmu/in/trajectory_setpoint', '/fmu/in/vehicle_command'):
+    topics = command(['ros2', 'topic', 'list', '--no-daemon']).splitlines()
+    for topic in ('/clock', '/livox/lidar', '/drone/imu/data', '/Odometry', '/cloud_registered', '/sky_sentinel/gt/model_pose', '/sky_sentinel/gt/imu_pose', '/sky_sentinel/gt/lidar_pose', '/fmu/in/vehicle_visual_odometry', '/fmu/in/offboard_control_mode', '/fmu/in/trajectory_setpoint', '/fmu/in/vehicle_command'):
         if topic not in topics:
             continue
         text = command(['ros2', 'topic', 'info', topic])
@@ -114,6 +159,23 @@ def check_ros_graph():
         match = re.search(r'Publisher count:\s*(\d+)', text)
         if not match or int(match.group(1)):
             raise RuntimeError(f'Existing or indeterminate publisher on {topic}: {text}')
+
+
+def wait_for_model_settled(ground_height=.055, attempts=30):
+    """Wait for ground contact and stable initial pose before LIO calibration."""
+    recent = []
+    for _ in range(attempts):
+        pose = [float(x) for x in command(['gz', 'model', '-m', 'iris_mid360', '-p']).split()]
+        if len(pose) != 6 or not all(math.isfinite(x) for x in pose):
+            raise RuntimeError('invalid model pose')
+        if abs(pose[2] - ground_height) <= .02 and abs(pose[3]) < .05 and abs(pose[4]) < .05:
+            recent.append(pose)
+            if len(recent) >= 3 and all(math.dist(pose[:3], p[:3]) < .003 for p in recent[-3:]):
+                return
+        else:
+            recent = []
+        time.sleep(1)
+    raise RuntimeError('model did not settle on the ground before LIO initialization')
 
 
 def validate_vehicle_status(text):
@@ -128,7 +190,7 @@ def preflight():
     check_processes()
     for port, kind in ((11345, socket.SOCK_STREAM), (4560, socket.SOCK_STREAM), (8888, socket.SOCK_DGRAM), (14560, socket.SOCK_DGRAM), (14580, socket.SOCK_DGRAM), (14280, socket.SOCK_DGRAM), (13030, socket.SOCK_DGRAM), (18570, socket.SOCK_DGRAM)):
         check_port(port, kind)
-    paths = [OLD/'PX4-Autopilot/build/px4_sitl_default/bin/px4', OLD/'PX4-Autopilot/build/px4_sitl_default/etc/init.d-posix/rcS', OLD/'PX4-Autopilot/Tools/simulation/gazebo-classic/sitl_gazebo-classic/models/iris_mid360/iris_mid360.sdf', OLD/'mid360_gazebo11_ws/install/livox_laser_simulation/lib/liblivox_laser_gpu_simulation.so', Path('/home/sim/mid360_gazebo11_ws/install/livox_laser_simulation/share/livox_laser_simulation/scan_mode/mid360.csv')]
+    paths = [OLD/'PX4-Autopilot/build/px4_sitl_default/bin/px4', OLD/'PX4-Autopilot/build/px4_sitl_default/etc/init.d-posix/rcS', OLD/'PX4-Autopilot/Tools/simulation/gazebo-classic/sitl_gazebo-classic/models/iris_mid360/iris_mid360.sdf', OLD/'mid360_gazebo11_ws/install/livox_laser_simulation/lib/liblivox_laser_gpu_simulation.so', Path('/home/sim/mid360_gazebo11_ws/install/livox_laser_simulation/share/livox_laser_simulation/scan_mode/mid360.csv'), PROJECT/'drone_ws/install/sky_sentinel_gt_plugin/lib/libsky_sentinel_ground_truth.so']
     missing = [str(p) for p in paths if not p.is_file()]
     if missing:
         raise RuntimeError('Missing resources: ' + ', '.join(missing))
@@ -216,10 +278,13 @@ class Supervisor:
                 pass
 
 
-def run():
+def run(fast_lio_config=None):
     spawn = json.loads((PROJECT/'config/m0_5_spawn.json').read_text())
     validate_spawn(spawn)
     preflight()
+    lio_config = Path(fast_lio_config) if fast_lio_config else (PROJECT / 'config/m061r2/fast_lio_mid360.yaml')
+    if not lio_config.is_file():
+        raise RuntimeError(f'Missing FAST-LIO config: {lio_config}')
     RUN.mkdir(mode=0o700, parents=True, exist_ok=True)
     if MARKER.exists():
         raise RuntimeError(f'Existing supervisor marker {MARKER}; inspect it before proceeding')
@@ -237,26 +302,71 @@ def run():
         render_world(PROJECT, world)
         env = os.environ.copy()
         env['GAZEBO_MODEL_DATABASE_URI'] = ''
+        # Honour explicit driver selection; this existing NVIDIA-enabled
+        # container otherwise selects an unavailable host Intel DRI device.
+        if env.get('NVIDIA_VISIBLE_DEVICES') not in (None, '', 'void', 'none'):
+            env.setdefault('__NV_PRIME_RENDER_OFFLOAD', '1')
+            env.setdefault('__GLX_VENDOR_LIBRARY_NAME', 'nvidia')
         build = OLD/'PX4-Autopilot/build/px4_sitl_default'
         model = OLD/'PX4-Autopilot/Tools/simulation/gazebo-classic/sitl_gazebo-classic/models/iris_mid360/iris_mid360.sdf'
+        model_tree = ET.parse(model)
+        ensure_imu_noise_entries(model_tree)
+        adapted_model = logdir/'iris_mid360_runtime.sdf'
+        model_tree.write(adapted_model, encoding='utf-8', xml_declaration=False)
         manager.launch('agent', ['MicroXRCEAgent', 'udp4', '-p', '8888'], env=env)
         manager.launch('gazebo', ['gzserver', '--verbose', '-s', 'libgazebo_ros_init.so', '-s', 'libgazebo_ros_factory.so', str(world)], env=env)
-        manager.wait_ros(['ros2', 'service', 'type', '/spawn_entity'], '/spawn_entity')
+        manager.wait_ros(['python3', str(PROJECT/'scripts/m05_service_ready.py')], '/spawn_entity')
         px4dir = logdir/'px4'
         px4dir.mkdir()
         px4env = dict(env, PX4_SYS_AUTOSTART='10020')
         manager.launch('px4', [str(build/'bin/px4'), '-d', '-w', str(px4dir), '-s', 'etc/init.d-posix/rcS', str(build/'etc')], env=px4env)
-        command(['ros2', 'run', 'gazebo_ros', 'spawn_entity.py', '-entity', 'iris_mid360', '-file', str(model), '-x', str(spawn['x']), '-y', str(spawn['y']), '-z', str(spawn['z']), '-R', str(spawn['roll']), '-P', str(spawn['pitch']), '-Y', str(spawn['yaw'])], timeout=60)
+        command(['ros2', 'run', 'gazebo_ros', 'spawn_entity.py', '-entity', 'iris_mid360', '-file', str(adapted_model), '-x', str(spawn['x']), '-y', str(spawn['y']), '-z', str(spawn['z']), '-R', str(spawn['roll']), '-P', str(spawn['pitch']), '-Y', str(spawn['yaw'])], timeout=60)
         status = manager.wait_ros(['ros2', 'topic', 'echo', '--once', '/fmu/out/vehicle_status', 'px4_msgs/msg/VehicleStatus'], '/fmu/out/vehicle_status', timeout=90)
         validate_vehicle_status(status)
-        for topic, msg in (('/livox/lidar', 'livox_ros_driver2/msg/CustomMsg'), ('/drone/imu/data', 'sensor_msgs/msg/Imu')):
+        for topic, msg in (('/livox/lidar', 'livox_ros_driver2/msg/CustomMsg'), ('/drone/imu/data', 'sensor_msgs/msg/Imu'), ('/sky_sentinel/gt/model_pose', 'nav_msgs/msg/Odometry'), ('/sky_sentinel/gt/imu_pose', 'nav_msgs/msg/Odometry'), ('/sky_sentinel/gt/lidar_pose', 'nav_msgs/msg/Odometry')):
             manager.wait_ros(['ros2', 'topic', 'echo', '--once', topic, msg], topic, timeout=90)
-        manager.launch('fast_lio', ['ros2', 'launch', 'fast_lio', 'mapping.launch.py', 'config_file:=mid360.yaml', 'use_sim_time:=true', 'rviz:=false'], env=env, cwd=str(logdir))
+        base_size = ET.parse(model).getroot().findtext("./model/link[@name='base_link']/collision[@name='base_link_inertia_collision']/geometry/box/size")
+        if base_size is None:
+            raise RuntimeError('missing model base collision geometry')
+        wait_for_model_settled(ground_height=float(base_size.split()[2]) / 2)
+        manager.launch('fast_lio', ['ros2', 'launch', 'fast_lio', 'mapping.launch.py', f'config_path:={lio_config.parent}', f'config_file:={lio_config.name}', 'use_sim_time:=true', 'rviz:=false'], env=env, cwd=str(logdir))
         manager.wait_ros(['ros2', 'topic', 'echo', '--once', '/Odometry', 'nav_msgs/msg/Odometry'], '/Odometry', timeout=90)
         manager.wait_ros(['ros2', 'topic', 'echo', '--once', '--field', 'header', '/cloud_registered', 'sensor_msgs/msg/PointCloud2'], '/cloud_registered', timeout=90)
-        manager.launch('lio_px4_bridge', ['ros2', 'run', 'lio_px4_bridge', 'lio_px4_bridge'], env=env)
+        z_offset = lidar_imu_offset(ET.parse(model).getroot().find('model'))
+        # FAST-LIO body is its IMU frame; model and configured 0.14 m extrinsic
+        # must agree. Never publish an assumed world-to-camera_init transform.
+        import yaml
+        mapping = yaml.safe_load(lio_config.read_text())['/**']['ros__parameters']['mapping']
+        expected = mapping['extrinsic_T']
+        rotation = mapping['extrinsic_R']
+        if len(expected) != 3 or any(abs(a-b) > 1e-6 for a, b in zip(expected, [0, 0, z_offset])) or rotation != [1.,0.,0.,0.,1.,0.,0.,0.,1.]:
+            raise RuntimeError('model sensor offset differs from FAST-LIO configuration')
+        manager.launch('tf_lidar', ['ros2', 'run', 'tf2_ros', 'static_transform_publisher',
+            '--x', '0', '--y', '0', '--z', str(z_offset), '--roll', '0', '--pitch', '0', '--yaw', '0',
+            '--frame-id', 'body', '--child-frame-id', 'mid360_s1_sensor'], env=env)
+        manager.launch('tf_imu', ['ros2', 'run', 'tf2_ros', 'static_transform_publisher',
+            '--x', '0', '--y', '0', '--z', '0', '--roll', '0', '--pitch', '0', '--yaw', '0',
+            '--frame-id', 'body', '--child-frame-id', 'ros_imu_link'], env=env)
+        imu_link = ET.parse(model).getroot().find("./model/link[@name='ros_imu_link']")
+        imu_pose = [float(v) for v in imu_link.findtext('pose').split()]
+        camera = ET.parse(model).getroot().find("./model/link[@name='camera_link']")
+        camera_pose = [float(v) for v in camera.findtext('pose').split()]
+        if len(camera_pose) != 6:
+            raise RuntimeError('invalid camera pose')
+        manager.launch('tf_camera', ['ros2', 'run', 'tf2_ros', 'static_transform_publisher',
+            '--x', str(camera_pose[0]), '--y', str(camera_pose[1]), '--z', str(camera_pose[2] - imu_pose[2]),
+            '--roll', str(camera_pose[3]), '--pitch', str(camera_pose[4]), '--yaw', str(camera_pose[5]),
+            '--frame-id', 'body', '--child-frame-id', 'camera_link'], env=env)
+        manager.launch('tf_camera_optical', ['ros2', 'run', 'tf2_ros', 'static_transform_publisher',
+            '--x', '0', '--y', '0', '--z', '0', '--roll', str(-math.pi/2), '--pitch', '0', '--yaw', str(-math.pi/2),
+            '--frame-id', 'camera_link', '--child-frame-id', 'camera_optical_frame'], env=env)
+        anchor_env = dict(env, M05_IMU_Z=str(imu_pose[2]))
+        manager.launch('tf_world', ['python3', str(PROJECT/'scripts/m05_world_anchor.py'),
+            '--ros-args', '-p', 'use_sim_time:=true'], env=anchor_env)
+        manager.wait_ros(['python3', str(PROJECT/'scripts/m05_tf_ready.py')], 'world/sensor TF', timeout=60)
+        manager.launch('lio_px4_bridge', ['python3', str(PROJECT/'scripts/m05_lio_bridge.py'), '--ros-args', '-p', 'use_sim_time:=true'], env=env)
         manager.wait_ros(['ros2', 'topic', 'echo', '--once', '/fmu/in/vehicle_visual_odometry', 'px4_msgs/msg/VehicleOdometry'], '/fmu/in/vehicle_visual_odometry', timeout=90)
-        print('Processes started and initial inputs/Odometry observed; full frame, PX4 fusion and perception acceptance still required.', flush=True)
+        print('Processes, initial sensors, simulation TF and Odometry observed; sustained PX4 fusion still requires verification.', flush=True)
         while True:
             manager.check_children()
             time.sleep(1)
@@ -270,6 +380,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--stop', action='store_true')
     parser.add_argument('--check', action='store_true')
+    parser.add_argument('--fast-lio-config', default=None, help='Override FAST-LIO YAML config path')
     args = parser.parse_args()
     try:
         if args.stop:
@@ -279,7 +390,7 @@ def main():
             preflight()
             print('Preflight passed; runtime validation has not run.')
         else:
-            run()
+            run(fast_lio_config=args.fast_lio_config)
     except (RuntimeError, OSError, ValueError, json.JSONDecodeError) as exc:
         print(f'M0.5 stopped: {exc}', file=sys.stderr)
         return 1
