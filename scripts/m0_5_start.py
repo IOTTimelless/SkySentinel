@@ -364,7 +364,11 @@ def run(fast_lio_config=None):
         manager.launch('tf_world', ['python3', str(PROJECT/'scripts/m05_world_anchor.py'),
             '--ros-args', '-p', 'use_sim_time:=true'], env=anchor_env)
         manager.wait_ros(['python3', str(PROJECT/'scripts/m05_tf_ready.py')], 'world/sensor TF', timeout=60)
-        manager.launch('lio_px4_bridge', ['python3', str(PROJECT/'scripts/m05_lio_bridge.py'), '--ros-args', '-p', 'use_sim_time:=true'], env=env)
+        bridge = PROJECT/'scripts/m05_lio_bridge.py'
+        if env.get('M063_SCENARIO') == 'FI3':
+            bridge = PROJECT/'scripts/m063_ev_jump.py'
+            env['M063_FI3_DIR'] = str(logdir)
+        manager.launch('lio_px4_bridge', ['python3', str(bridge), '--ros-args', '-p', 'use_sim_time:=true'], env=env)
         manager.wait_ros(['ros2', 'topic', 'echo', '--once', '/fmu/in/vehicle_visual_odometry', 'px4_msgs/msg/VehicleOdometry'], '/fmu/in/vehicle_visual_odometry', timeout=90)
         print('Processes, initial sensors, simulation TF and Odometry observed; sustained PX4 fusion still requires verification.', flush=True)
         while True:

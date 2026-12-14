@@ -17,7 +17,7 @@ def trial(name, scenario, viz):
     require(not folder.exists() and not (BASE/'supervisor.json').exists(), 'existing trial')
     folder.parent.mkdir(parents=True,exist_ok=True)
     log = (folder.parent/(name+'.log')).open('x')
-    sim = subprocess.Popen([ROOT/'scripts/m0_5_start.sh'],stdout=log,stderr=subprocess.STDOUT)
+    sim = subprocess.Popen([ROOT/'scripts/m0_5_start.sh'],stdout=log,stderr=subprocess.STDOUT,env=dict(os.environ,M063_SCENARIO=scenario))
     run = None
     viewer = None
     try:

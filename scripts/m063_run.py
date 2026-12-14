@@ -1,5 +1,7 @@
 """Exclusive A-zone SITL experiment. Source scripts/env.sh first."""
 import fcntl
+import os
+from dataclasses import asdict
 import json
 import math
 from pathlib import Path
@@ -48,6 +50,8 @@ def run(args):
     node = MotionTestNode()
     node._timer.cancel()
     node.recorder.metadata.mode = 'SITL_CONTROL'
+    node.recorder.metadata.config_version=instance.cfg['version']
+    node.recorder.metadata_path.write_text(json.dumps(asdict(node.recorder.metadata),indent=2))
     try:
         return experiment(node,instance,out)
     finally:
@@ -99,7 +103,10 @@ def experiment(n, inst, out):
     last_ack = int(inst.read('vehicle_command_ack').get('timestamp',0))
     next_tick = last_poll = last_viz = 0
     history = 0
-    while time.monotonic()-start < 240:
+    case = os.getenv('M063_SCENARIO','normal')
+    require(case in ('normal','FI1','FI2','FI3','FI4','FI5','SP','LINK'),'unsupported case')
+    injected = False
+    while time.monotonic()-start < 160:
         rclpy.spin_once(n,timeout_sec=.01)
         now = time.monotonic()
         if now < next_tick:
@@ -107,6 +114,11 @@ def experiment(n, inst, out):
         next_tick = now+.045
         t = n._latest_sim_s
         stamp = round(t*1e9)
+        if case!='normal' and not injected and fsm.state==MotionState.HOVER and t-fsm.history[-1].sim_time_s>=2:
+            from m063_fault import inject
+            injected=True
+            inject(case,n,inst,out)
+            continue
         require(participant(n,True)==gid,'DDS participant changed')
         n._poll_tf_and_control_graph(now)
         health = n.health.evaluate(now)
