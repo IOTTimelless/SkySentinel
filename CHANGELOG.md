@@ -83,3 +83,9 @@
 - 新增独立 ROS 2 软件包 `sky_sentinel_motion_test`，实现统一 `PX4ControlAdapter`（`MOCK` / `OBSERVE_ONLY` / 门控 `SITL_CONTROL`，保持 `enable_real_control: false`）、13 状态反馈驱动非阻塞运动状态机（含 5 阶段 `AbortPhase` 飞控接管生命周期）及受控轨迹管理器（显式世界→PX4 本地原点标定、边界/连续性/运动学与 SDF 扫掠检查）。
 - 实现双时钟（仿真时间 + 单调墙钟）真实数据健康监测（LiDAR、IMU、FAST-LIO、TF、PX4、`/clock`、控制源唯一性）与 Fail-closed 安全守卫（复用 `px4_preflight`、禁止实时 Ground Truth 入控）。
 - 实现实时 JSONL 遥测记录与 4 类分离误差评估、RViz2 4 色轨迹/边界/状态可视化与独立启动入口 `scripts/m062_start.{py,sh}`；新增 27 项自动化测试（全量 80/80 通过），并完成静止 SITL `OBSERVE_ONLY` 零控制发布器真实集成验证，输出 `docs/validation/M0.6.2_acceptance_report.md`。
+
+## M0.6.3 受控运动与失效保护验证
+
+- 接入独立 PX4 SITL 实例核验、uORB 命令反馈、外部定位与目标时效监测，保持真实设备控制关闭。
+- 完成 A 区最终三轮受控往返及自动上锁，增加缓降交接、Gazebo 接触记录、轨迹评分与 RViz2 演示。
+- 记录失联、定位中断与跳变、暂停和重复接管的实际结果。保留越界和高度重置失败轮次，速度与移动中故障风险仍待验证。见 [M0.6.3 验收报告](docs/validation/M0.6.3_acceptance_report.md)。

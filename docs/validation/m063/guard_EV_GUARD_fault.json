@@ -1,0 +1,329 @@
+{
+  "parameter_readback": [
+    "Symbols: x = used, + = saved, * = unsaved\nx   COM_OBL_RC_ACT [279,481] : 0\n\n 852/1632 parameters used.\n",
+    "Symbols: x = used, + = saved, * = unsaved\nx * COM_OBL_RC_ACT [279,481] : 4\n\n 852/1632 parameters used.\n"
+  ],
+  "hover_readback": [
+    "Symbols: x = used, + = saved, * = unsaved\nx   MPC_THR_HOVER [585,1029] : 0.5000\n\n 852/1632 parameters used.\n",
+    "Symbols: x = used, + = saved, * = unsaved\nx * MPC_THR_HOVER [585,1029] : 0.7800\n\n 852/1632 parameters used.\n"
+  ],
+  "trial": "guard_EV_GUARD",
+  "metadata": {
+    "test_id": "guard_EV_GUARD",
+    "mode": "SITL_CONTROL",
+    "git_commit": "1110d14f8b83b9d1749df5027d54b02fa36cf91f",
+    "config_version": "m063-zone-a-v1",
+    "px4_binary_sha256": "d87adf4dc16ed8a87cb97120842ed9464d85a64541c0279bc89ba4e8a6979c2f",
+    "px4_git_commit": "1dacb4cdef2d7145754fc788fa8dc482eed74b40",
+    "environment": {
+      "python": "3.10.12",
+      "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.35",
+      "hostname": "71285b7c256c"
+    },
+    "created_wall_utc": 1797258258.2913032,
+    "note": "PX4 fuses FAST-LIO external vision; FAST-LIO and PX4 are NOT independent localization systems."
+  },
+  "config": {
+    "sitl_hover": 0.78,
+    "version": "m063-zone-a-v1",
+    "enable_real_control": false,
+    "enable_sitl_control": true,
+    "auto_write_px4_parameters": false,
+    "world.sdf": "efe02e8a522ffaff4ea07698a8881a6e0784eb1c9efe7dca73f2196a317d4152",
+    "iris_mid360_runtime.sdf": "3f0d5b103752caf591a7ebf291f02e68b1b80653d917bb2bd9b11adfc3418526",
+    "trajectory_sha256": "874084d5955df91edcd6aa4d6a661289a9a6e7a544de04f1f379779a3b5f0507",
+    "parameters": {
+      "COM_OF_LOSS_T": 1.0,
+      "COM_OBL_RC_ACT": 0,
+      "COM_POSCTL_NAVL": 0,
+      "EKF2_EV_CTRL": 11,
+      "NAV_RCL_ACT": 2,
+      "NAV_DLL_ACT": 0,
+      "COM_OBS_AVOID": 0,
+      "EKF2_HGT_REF": 3
+    },
+    "arrival_xy_m": 0.1,
+    "arrival_z_m": 0.08,
+    "settle_speed_mps": 0.05,
+    "tracking_max_m": 0.4,
+    "tracking_rmse_m": 0.2,
+    "hover_max_m": 0.15,
+    "tilt_max_rad": 0.35,
+    "min_nonfloor_clearance_m": 1.0
+  },
+  "t0": 30.4,
+  "markers": [
+    [
+      "before",
+      0.0,
+      30.4
+    ],
+    [
+      "injected",
+      0.0,
+      30.4
+    ],
+    [
+      "end_injection",
+      10.039,
+      35.4
+    ]
+  ],
+  "initial": {
+    "arming_state": "2",
+    "nav_state": "14",
+    "failsafe": "False"
+  },
+  "changes": [
+    [
+      -0.708,
+      "arming_state",
+      2
+    ],
+    [
+      -0.708,
+      "nav_state",
+      14
+    ],
+    [
+      -0.708,
+      "failsafe",
+      false
+    ],
+    [
+      -0.66,
+      "manual_control_signal_lost",
+      true
+    ],
+    [
+      -0.66,
+      "offboard_control_signal_lost",
+      false
+    ],
+    [
+      -0.66,
+      "local_position_invalid",
+      false
+    ],
+    [
+      -0.204,
+      "cs_ev_pos",
+      true
+    ],
+    [
+      -0.204,
+      "reject_hor_pos",
+      false
+    ],
+    [
+      0.204,
+      "landed",
+      false
+    ],
+    [
+      0.444,
+      "cs_ev_pos",
+      false
+    ],
+    [
+      4.524,
+      "offboard_control_signal_lost",
+      true
+    ],
+    [
+      4.524,
+      "local_position_invalid",
+      true
+    ],
+    [
+      4.536,
+      "nav_state",
+      12
+    ],
+    [
+      4.536,
+      "failsafe",
+      true
+    ],
+    [
+      5.94,
+      "cs_ev_pos",
+      true
+    ],
+    [
+      7.02,
+      "local_position_invalid",
+      false
+    ],
+    [
+      7.032,
+      "nav_state",
+      18
+    ],
+    [
+      7.796,
+      "landed",
+      true
+    ],
+    [
+      9.804,
+      "arming_state",
+      1
+    ],
+    [
+      9.804,
+      "nav_state",
+      14
+    ],
+    [
+      9.804,
+      "failsafe",
+      false
+    ]
+  ],
+  "final": {
+    "arming_state": 1,
+    "nav_state": 14,
+    "failsafe": false,
+    "manual_control_signal_lost": true,
+    "offboard_control_signal_lost": true,
+    "local_position_invalid": false,
+    "cs_ev_pos": true,
+    "reject_hor_pos": false,
+    "landed": true
+  },
+  "events": [
+    [
+      13.9,
+      "PRECHECK",
+      "mission start requested"
+    ],
+    [
+      13.9,
+      "WAIT_AUTHORIZATION",
+      "precheck passed"
+    ],
+    [
+      13.9,
+      "OFFBOARD_PRESTREAM",
+      "authorized by operator and SafetyGuard"
+    ],
+    [
+      15.5,
+      "ARM",
+      "PX4 confirmed OFFBOARD mode"
+    ],
+    [
+      15.6,
+      "TAKEOFF",
+      "PX4 confirmed ARMED"
+    ],
+    [
+      28.4,
+      "HOVER",
+      "takeoff altitude reached and settled"
+    ],
+    [
+      35.4,
+      "ABORT",
+      "isolated fault EV_GUARD"
+    ],
+    [
+      40.1,
+      "ABORT",
+      "vehicle already disarmed and landed; safe exit complete"
+    ]
+  ],
+  "gt_end": [
+    3.8453768523347898,
+    14.900502317059209,
+    0.07486582247964367
+  ],
+  "max_xy_from_pad": 0.917867270181238,
+  "max_local_step": 1.0637555415394702,
+  "px4_log": [
+    "WARN  [mc_pos_control] invalid setpoints",
+    "WARN  [mc_pos_control] Failsafe: blind land",
+    "WARN  [failsafe] Failsafe activated",
+    "INFO  [commander] Landing detected",
+    "INFO  [commander] Disarmed by landing"
+  ],
+  "ev_rejections_time_east_innovation_ratio": [],
+  "setpoint_stamps_us": [
+    30416000,
+    30512000,
+    30608000,
+    30704000,
+    30808000,
+    30904000,
+    30988000,
+    31080000,
+    31172000,
+    31272000,
+    31356000,
+    31456000,
+    31540000,
+    31624000,
+    31712000,
+    31804000,
+    31904000,
+    31988000,
+    32084000,
+    32176000,
+    32264000,
+    32364000,
+    32448000,
+    32548000,
+    32648000,
+    32736000,
+    32828000,
+    32932000,
+    33028000,
+    33120000,
+    33208000,
+    33300000,
+    33388000,
+    33484000,
+    33656000,
+    33744000,
+    33836000,
+    33920000,
+    34020000,
+    34112000,
+    34212000,
+    34300000,
+    34380000,
+    34472000,
+    34480000,
+    34572000,
+    34580000,
+    34672000,
+    34752000,
+    34840000,
+    34956000,
+    35036000,
+    35052000,
+    35116000,
+    35156000,
+    35212000,
+    35252000,
+    35316000,
+    35356000,
+    35412000,
+    35452000
+  ],
+  "gt_bounds": [
+    [
+      3.8453768523347898,
+      4.015665852720495
+    ],
+    [
+      14.075877354949629,
+      14.911694161102043
+    ],
+    [
+      0.07486582247964367,
+      1.0210480781389957
+    ]
+  ]
+}

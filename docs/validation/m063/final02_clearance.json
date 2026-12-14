@@ -1,0 +1,51 @@
+{
+  "samples": 2351,
+  "max_gap_s": 0.0800000000000054,
+  "imu_offset_m": 0.02,
+  "radius_m": 0.45395650703728363,
+  "min_nonfloor_m": [
+    2.2042882340933754,
+    "wall_23/collision"
+  ],
+  "max_speed_mps": 0.622451865319575,
+  "invalid_local_samples": 0,
+  "max_tilt_rad": 0.0683260616592566,
+  "peak_by_phase": {
+    "TAKEOFF": 0.31808174176227433,
+    "HOVER": 0.03693133344527579,
+    "TRANSLATE": 0.18701943860316342,
+    "RETURN": 0.20244896808256646,
+    "LAND": 0.622451865319575
+  },
+  "hover_tilt_rad": 0.027642330436471865,
+  "hover_mean_error_m": [
+    0.00879886349056136,
+    0.03138396778973096,
+    -0.02247725949983037
+  ],
+  "contacts": {
+    "out_of_order": 0,
+    "message_count": 53591,
+    "first_s": 10.387,
+    "last_s": 63.977,
+    "max_gap_s": 0.0010000000000047748,
+    "pairs": {
+      "floor::body::collision / iris_mid360::base_link::base_link_inertia_collision": 17322
+    },
+    "contact_intervals_s": [
+      [
+        10.387,
+        23.424
+      ],
+      [
+        59.689,
+        59.697
+      ],
+      [
+        59.703,
+        63.977
+      ]
+    ],
+    "trailing_bytes": 3083
+  }
+}

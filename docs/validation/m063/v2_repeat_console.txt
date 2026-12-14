@@ -1,0 +1,27 @@
+agent: pid=107109; log=/tmp/skysentinel-m05-1000/run-zh7iauob/agent.log
+gazebo: pid=107110; log=/tmp/skysentinel-m05-1000/run-zh7iauob/gazebo.log
+px4: pid=107224; log=/tmp/skysentinel-m05-1000/run-zh7iauob/px4.log
+fast_lio: pid=107782; log=/tmp/skysentinel-m05-1000/run-zh7iauob/fast_lio.log
+tf_lidar: pid=107821; log=/tmp/skysentinel-m05-1000/run-zh7iauob/tf_lidar.log
+tf_imu: pid=107822; log=/tmp/skysentinel-m05-1000/run-zh7iauob/tf_imu.log
+tf_camera: pid=107823; log=/tmp/skysentinel-m05-1000/run-zh7iauob/tf_camera.log
+tf_camera_optical: pid=107824; log=/tmp/skysentinel-m05-1000/run-zh7iauob/tf_camera_optical.log
+tf_world: pid=107825; log=/tmp/skysentinel-m05-1000/run-zh7iauob/tf_world.log
+lio_px4_bridge: pid=107906; log=/tmp/skysentinel-m05-1000/run-zh7iauob/lio_px4_bridge.log
+Processes, initial sensors, simulation TF and Odometry observed; sustained PX4 fusion still requires verification.
+[INFO] [1797259029.232671760] [sky_sentinel_motion_test_node]: SkySentinel MotionTestNode started in mode=OBSERVE_ONLY (enable_real_control=False, control_publishers=[])
+StateTransitionRecord(sim_time_s=13.8, wall_time_s=48914.155983101, from_state='IDLE', to_state='PRECHECK', reason='mission start requested', abort_phase='NONE')
+StateTransitionRecord(sim_time_s=13.8, wall_time_s=48914.159034573, from_state='PRECHECK', to_state='WAIT_AUTHORIZATION', reason='precheck passed', abort_phase='NONE')
+StateTransitionRecord(sim_time_s=13.9, wall_time_s=48914.21220857, from_state='WAIT_AUTHORIZATION', to_state='OFFBOARD_PRESTREAM', reason='authorized by operator and SafetyGuard', abort_phase='NONE')
+ACK {'TOPIC': 'vehicle_command_ack', 'timestamp': '15461000', 'command': '176', 'result_param2': '0', 'result': '0', 'result_param1': '0', 'target_system': '1', 'target_component': '1', 'from_external': 'False'}
+StateTransitionRecord(sim_time_s=15.4, wall_time_s=48917.29320118, from_state='OFFBOARD_PRESTREAM', to_state='ARM', reason='PX4 confirmed OFFBOARD mode', abort_phase='NONE')
+ACK {'TOPIC': 'vehicle_command_ack', 'timestamp': '15581000', 'command': '400', 'result_param2': '0', 'result': '0', 'result_param1': '0', 'target_system': '1', 'target_component': '1', 'from_external': 'False'}
+StateTransitionRecord(sim_time_s=15.5, wall_time_s=48917.491960411, from_state='ARM', to_state='TAKEOFF', reason='PX4 confirmed ARMED', abort_phase='NONE')
+StateTransitionRecord(sim_time_s=28.4, wall_time_s=48942.880204023, from_state='TAKEOFF', to_state='HOVER', reason='takeoff altitude reached and settled', abort_phase='NONE')
+StateTransitionRecord(sim_time_s=38.4, wall_time_s=48962.832720514, from_state='HOVER', to_state='TRANSLATE', reason='hover duration elapsed', abort_phase='NONE')
+StateTransitionRecord(sim_time_s=43.4, wall_time_s=48972.611761488, from_state='TRANSLATE', to_state='RETURN', reason='translate target reached and settled', abort_phase='NONE')
+StateTransitionRecord(sim_time_s=48.3, wall_time_s=48982.356523652, from_state='RETURN', to_state='LAND', reason='return home target reached and settled', abort_phase='NONE')
+ACK {'TOPIC': 'vehicle_command_ack', 'timestamp': '48389000', 'command': '21', 'result_param2': '0', 'result': '0', 'result_param1': '0', 'target_system': '1', 'target_component': '1', 'from_external': 'False'}
+StateTransitionRecord(sim_time_s=53.6, wall_time_s=48993.023920599, from_state='LAND', to_state='DISARM', reason='PX4 confirmed landed on pad', abort_phase='NONE')
+StateTransitionRecord(sim_time_s=55.5, wall_time_s=48996.7173095, from_state='DISARM', to_state='COMPLETE', reason='vehicle confirmed disarmed; mission complete', abort_phase='NONE')
+Owned processes stopped; logs retained: /tmp/skysentinel-m05-1000/run-zh7iauob

@@ -1,0 +1,195 @@
+{
+  "pids": {
+    "MicroXRCEAgent": "99644",
+    "gzserver": "99645",
+    "px4": "99759"
+  },
+  "config": {
+    "sitl_loss_action": 4,
+    "sitl_hover": 0.78,
+    "version": "m063-zone-a-v2",
+    "enable_real_control": false,
+    "enable_sitl_control": true,
+    "isolated_sitl_overrides": [
+      "MPC_THR_HOVER",
+      "COM_OBL_RC_ACT"
+    ],
+    "world.sdf": "efe02e8a522ffaff4ea07698a8881a6e0784eb1c9efe7dca73f2196a317d4152",
+    "iris_mid360_runtime.sdf": "3f0d5b103752caf591a7ebf291f02e68b1b80653d917bb2bd9b11adfc3418526",
+    "trajectory_sha256": "874084d5955df91edcd6aa4d6a661289a9a6e7a544de04f1f379779a3b5f0507",
+    "parameters": {
+      "COM_OF_LOSS_T": 1.0,
+      "COM_OBL_RC_ACT": 0,
+      "COM_POSCTL_NAVL": 0,
+      "EKF2_EV_CTRL": 11,
+      "NAV_RCL_ACT": 2,
+      "NAV_DLL_ACT": 0,
+      "COM_OBS_AVOID": 0,
+      "EKF2_HGT_REF": 3
+    },
+    "arrival_xy_m": 0.1,
+    "arrival_z_m": 0.08,
+    "settle_speed_mps": 0.05,
+    "tracking_max_m": 0.4,
+    "tracking_rmse_m": 0.2,
+    "hover_max_m": 0.15,
+    "tilt_max_rad": 0.35,
+    "min_nonfloor_clearance_m": 1.0
+  },
+  "preflight": {
+    "allow_real_control": false,
+    "enable_real_control_config": false,
+    "binary_verified": true,
+    "runtime_version_verified": true,
+    "parameters_verified": false,
+    "blocking_reasons": [
+      "enable_real_control is false in SkySentinel policy",
+      "safety parameter COM_OF_LOSS_T has unapproved (null) policy value; real control blocked",
+      "safety parameter COM_OBL_RC_ACT has unapproved (null) policy value; real control blocked",
+      "safety parameter COM_POSCTL_NAVL has unapproved (null) policy value; real control blocked",
+      "safety parameter EKF2_EV_CTRL has unapproved (null) policy value; real control blocked",
+      "safety parameter NAV_RCL_ACT has unapproved (null) policy value; real control blocked",
+      "safety parameter NAV_DLL_ACT has unapproved (null) policy value; real control blocked",
+      "safety parameter COM_OBS_AVOID has unapproved (null) policy value; real control blocked",
+      "safety parameter EKF2_HGT_REF has unapproved (null) policy value; real control blocked"
+    ],
+    "binary_info": {
+      "binary_path": "/workspace/mid360-uav-sim/PX4-Autopilot/build/px4_sitl_default/bin/px4",
+      "exists": true,
+      "build_config": "px4_sitl_default",
+      "sha256": "d87adf4dc16ed8a87cb97120842ed9464d85a64541c0279bc89ba4e8a6979c2f",
+      "git_commit": "1dacb4cdef2d7145754fc788fa8dc482eed74b40",
+      "git_tag": "v1.14.3-dirty",
+      "mavlink_git_commit": "18955a04c7c7467e00ea42b704addb4a9c12b53a"
+    },
+    "runtime_version": {
+      "HW arch": "PX4_SITL",
+      "PX4 git-hash": "1dacb4cdef2d7145754fc788fa8dc482eed74b40",
+      "PX4 version": "1.14.3 0 (17695488)",
+      "OS": "Linux",
+      "OS version": "Release 7.0.0 (117440767)",
+      "Build datetime": "Dec  1 2026 10:47:54",
+      "Build uri": "localhost",
+      "Build variant": "default",
+      "Toolchain": "GNU GCC, 11.4.0",
+      "PX4GUID": "1006554d49534954414c44494e4f30303030"
+    },
+    "observed_parameters": {
+      "COM_OF_LOSS_T": 1.0,
+      "COM_OBL_RC_ACT": 0,
+      "COM_POSCTL_NAVL": 0,
+      "EKF2_EV_CTRL": 11,
+      "NAV_RCL_ACT": 2,
+      "NAV_DLL_ACT": 0,
+      "COM_OBS_AVOID": 0,
+      "EKF2_HGT_REF": 3
+    }
+  },
+  "tcp": [
+    [
+      "0100007F:E9FC",
+      "0100007F:11D0",
+      "01"
+    ]
+  ],
+  "udp": [
+    [
+      "00000000:32E6",
+      "00000000:0000",
+      "07"
+    ],
+    [
+      "00000000:37C8",
+      "00000000:0000",
+      "07"
+    ],
+    [
+      "00000000:38F4",
+      "00000000:0000",
+      "07"
+    ],
+    [
+      "00000000:488A",
+      "00000000:0000",
+      "07"
+    ],
+    [
+      "0100007F:A286",
+      "0100007F:22B8",
+      "01"
+    ]
+  ],
+  "hover": [
+    "Symbols: x = used, + = saved, * = unsaved\nx   MPC_THR_HOVER [585,1029] : 0.5000\n\n 852/1632 parameters used.\n",
+    "Symbols: x = used, + = saved, * = unsaved\nx * MPC_THR_HOVER [585,1029] : 0.7800\n\n 852/1632 parameters used.\n"
+  ],
+  "loss_action": [
+    "Symbols: x = used, + = saved, * = unsaved\nx   COM_OBL_RC_ACT [279,481] : 0\n\n 852/1632 parameters used.\n",
+    "Symbols: x = used, + = saved, * = unsaved\nx * COM_OBL_RC_ACT [279,481] : 4\n\n 852/1632 parameters used.\n"
+  ],
+  "gid": "010feb7d3c8520f900000000",
+  "geometry": {
+    "collision_count": 107,
+    "sphere_radius_m": 0.4339565070372836,
+    "vehicle_parts": [
+      [
+        "base_link",
+        "base_link_inertia_collision",
+        0.33686050525402944
+      ],
+      [
+        "rotor_0",
+        "rotor_0_collision",
+        0.4339565070372836
+      ],
+      [
+        "rotor_1",
+        "rotor_1_collision",
+        0.41808880635577894
+      ],
+      [
+        "rotor_2",
+        "rotor_2_collision",
+        0.4339565070372836
+      ],
+      [
+        "rotor_3",
+        "rotor_3_collision",
+        0.41808880635577894
+      ]
+    ],
+    "segments": {
+      "ascend": {
+        "nearest": "wall_23/collision",
+        "center_lower_bound_m": 2.9,
+        "collision_sphere_clearance_lower_bound_m": 2.4660434929627164
+      },
+      "hover": {
+        "nearest": "wall_23/collision",
+        "center_lower_bound_m": 2.9,
+        "collision_sphere_clearance_lower_bound_m": 2.4660434929627164
+      },
+      "translate": {
+        "nearest": "wall_23/collision",
+        "center_lower_bound_m": 2.9,
+        "collision_sphere_clearance_lower_bound_m": 2.4660434929627164
+      },
+      "return": {
+        "nearest": "wall_23/collision",
+        "center_lower_bound_m": 2.9,
+        "collision_sphere_clearance_lower_bound_m": 2.4660434929627164
+      },
+      "descend": {
+        "nearest": "wall_23/collision",
+        "center_lower_bound_m": 2.9,
+        "collision_sphere_clearance_lower_bound_m": 2.4660434929627164
+      }
+    },
+    "limitation": "bounds only SDF collision shapes for arbitrary rigid attitude; no visual meshes, joints motion, control error or ground clearance"
+  },
+  "origin": [
+    3.993241354320136,
+    13.99897603628536,
+    0.09114305046472493
+  ]
+}

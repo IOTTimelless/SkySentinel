@@ -1,0 +1,305 @@
+{
+  "parameter_readback": null,
+  "hover_readback": [
+    "Symbols: x = used, + = saved, * = unsaved\nx   MPC_THR_HOVER [585,1029] : 0.5000\n\n 852/1632 parameters used.\n",
+    "Symbols: x = used, + = saved, * = unsaved\nx * MPC_THR_HOVER [585,1029] : 0.7800\n\n 852/1632 parameters used.\n"
+  ],
+  "trial": "trial_LINK",
+  "metadata": {
+    "test_id": "trial_LINK",
+    "mode": "SITL_CONTROL",
+    "git_commit": "1110d14f8b83b9d1749df5027d54b02fa36cf91f",
+    "config_version": "m063-zone-a-v1",
+    "px4_binary_sha256": "d87adf4dc16ed8a87cb97120842ed9464d85a64541c0279bc89ba4e8a6979c2f",
+    "px4_git_commit": "1dacb4cdef2d7145754fc788fa8dc482eed74b40",
+    "environment": {
+      "python": "3.10.12",
+      "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.35",
+      "hostname": "71285b7c256c"
+    },
+    "created_wall_utc": 1797257287.170924,
+    "note": "PX4 fuses FAST-LIO external vision; FAST-LIO and PX4 are NOT independent localization systems."
+  },
+  "config": {
+    "sitl_hover": 0.78,
+    "version": "m063-zone-a-v1",
+    "enable_real_control": false,
+    "enable_sitl_control": true,
+    "auto_write_px4_parameters": false,
+    "world.sdf": "efe02e8a522ffaff4ea07698a8881a6e0784eb1c9efe7dca73f2196a317d4152",
+    "iris_mid360_runtime.sdf": "3f0d5b103752caf591a7ebf291f02e68b1b80653d917bb2bd9b11adfc3418526",
+    "trajectory_sha256": "874084d5955df91edcd6aa4d6a661289a9a6e7a544de04f1f379779a3b5f0507",
+    "parameters": {
+      "COM_OF_LOSS_T": 1.0,
+      "COM_OBL_RC_ACT": 0,
+      "COM_POSCTL_NAVL": 0,
+      "EKF2_EV_CTRL": 11,
+      "NAV_RCL_ACT": 2,
+      "NAV_DLL_ACT": 0,
+      "COM_OBS_AVOID": 0,
+      "EKF2_HGT_REF": 3
+    },
+    "arrival_xy_m": 0.1,
+    "arrival_z_m": 0.08,
+    "settle_speed_mps": 0.05,
+    "tracking_max_m": 0.4,
+    "tracking_rmse_m": 0.2,
+    "hover_max_m": 0.15,
+    "tilt_max_rad": 0.35,
+    "min_nonfloor_clearance_m": 1.0
+  },
+  "t0": 30.5,
+  "markers": [
+    [
+      "before",
+      0.0,
+      30.5
+    ],
+    [
+      "injected",
+      0.0,
+      30.5
+    ],
+    [
+      "end_injection",
+      9.812,
+      35.5
+    ]
+  ],
+  "initial": {
+    "arming_state": "2",
+    "nav_state": "14",
+    "failsafe": "False"
+  },
+  "changes": [
+    [
+      -0.748,
+      "cs_ev_pos",
+      true
+    ],
+    [
+      -0.748,
+      "reject_hor_pos",
+      false
+    ],
+    [
+      -0.708,
+      "arming_state",
+      2
+    ],
+    [
+      -0.708,
+      "nav_state",
+      14
+    ],
+    [
+      -0.708,
+      "failsafe",
+      false
+    ],
+    [
+      -0.228,
+      "manual_control_signal_lost",
+      true
+    ],
+    [
+      -0.228,
+      "offboard_control_signal_lost",
+      false
+    ],
+    [
+      -0.228,
+      "local_position_invalid",
+      false
+    ],
+    [
+      0.22,
+      "landed",
+      false
+    ],
+    [
+      0.444,
+      "cs_ev_pos",
+      false
+    ],
+    [
+      1.068,
+      "offboard_control_signal_lost",
+      true
+    ],
+    [
+      1.08,
+      "nav_state",
+      2
+    ],
+    [
+      1.08,
+      "failsafe",
+      true
+    ],
+    [
+      4.536,
+      "local_position_invalid",
+      true
+    ],
+    [
+      4.548,
+      "nav_state",
+      1
+    ]
+  ],
+  "final": {
+    "cs_ev_pos": false,
+    "reject_hor_pos": false,
+    "arming_state": 2,
+    "nav_state": 1,
+    "failsafe": true,
+    "manual_control_signal_lost": true,
+    "offboard_control_signal_lost": true,
+    "local_position_invalid": true,
+    "landed": false
+  },
+  "events": [
+    [
+      13.9,
+      "PRECHECK",
+      "mission start requested"
+    ],
+    [
+      13.9,
+      "WAIT_AUTHORIZATION",
+      "precheck passed"
+    ],
+    [
+      14.0,
+      "OFFBOARD_PRESTREAM",
+      "authorized by operator and SafetyGuard"
+    ],
+    [
+      15.6,
+      "ARM",
+      "PX4 confirmed OFFBOARD mode"
+    ],
+    [
+      15.7,
+      "TAKEOFF",
+      "PX4 confirmed ARMED"
+    ],
+    [
+      28.5,
+      "HOVER",
+      "takeoff altitude reached and settled"
+    ],
+    [
+      35.5,
+      "ABORT",
+      "isolated fault LINK"
+    ]
+  ],
+  "gt_end": [
+    3.2163483458488002,
+    13.68880798552992,
+    0.17964586886276587
+  ],
+  "max_xy_from_pad": 0.8431787384201871,
+  "max_local_step": 0.007446728169116038,
+  "px4_log": [
+    "WARN  [failsafe] Failsafe activated",
+    "ERROR [flight_mode_manager] Matching flight task was not able to run, Nav state: 2, Task: 1",
+    "WARN  [failsafe] Failsafe activated"
+  ],
+  "ev_rejections_time_east_innovation_ratio": [],
+  "setpoint_stamps_us": [
+    30544000,
+    31608000,
+    31648000,
+    31712000,
+    31752000,
+    31792000,
+    31848000,
+    31872000,
+    31952000,
+    31968000,
+    32048000,
+    32072000,
+    32152000,
+    32232000,
+    32248000,
+    32328000,
+    32352000,
+    32408000,
+    32448000,
+    32512000,
+    32552000,
+    32608000,
+    32688000,
+    32752000,
+    32792000,
+    32848000,
+    32888000,
+    32952000,
+    32968000,
+    33048000,
+    33128000,
+    33152000,
+    33232000,
+    33312000,
+    33352000,
+    33408000,
+    33448000,
+    33512000,
+    33568000,
+    33608000,
+    33648000,
+    33712000,
+    33752000,
+    33808000,
+    33848000,
+    33888000,
+    33968000,
+    33992000,
+    34048000,
+    34088000,
+    34152000,
+    34248000,
+    34272000,
+    34352000,
+    34432000,
+    34448000,
+    34512000,
+    34552000,
+    34608000,
+    34648000,
+    34712000,
+    34752000,
+    34808000,
+    34848000,
+    34912000,
+    35008000,
+    35048000,
+    35112000,
+    35152000,
+    35208000,
+    35248000,
+    35312000,
+    35368000,
+    35408000,
+    35448000,
+    35512000,
+    35552000
+  ],
+  "gt_bounds": [
+    [
+      3.2163483458488002,
+      4.0117598289210274
+    ],
+    [
+      13.68880798552992,
+      14.10138995671834
+    ],
+    [
+      0.0746294016716918,
+      0.995425483556389
+    ]
+  ]
+}
