@@ -72,6 +72,7 @@ class MotionFSMConfig:
     altitude_tolerance_m: float = 0.08
     settle_speed_mps: float = 0.05
     settle_duration_s: float = 1.0
+    sitl_land_handover_z: Optional[float] = None
     task_timeout_s: float = 120.0
     state_timeouts_s: dict[str, float] = field(
         default_factory=lambda: {
@@ -460,6 +461,17 @@ class MotionStateMachine:
 
         if self.state == MotionState.LAND:
             if not self._land_cmd_sent:
+                handover = self.config.sitl_land_handover_z
+                if self.adapter.mode.value == 'SITL_CONTROL' and handover is not None:
+                    if not (vs.is_offboard and vs.is_armed and vs.xy_valid and vs.z_valid):
+                        self._enter_abort(sim_t, wall_t, 'invalid_approach_feedback')
+                        return self.state
+                    x, y, z = self.trajectory.get_phase_target_world_enu('RETURN')
+                    elapsed = sim_t - self._state_entered_sim_s
+                    approach_z = max(handover, z - self.trajectory.max_speed_mps * elapsed)
+                    self._publish_world_target((x, y, approach_z), sim_t)
+                    if approach_z > handover or not self._is_within_target_and_settled(vs, (x, y, handover), sim_t):
+                        return self.state
                 self._land_cmd_sent = True
                 self.adapter.request_land(sim_t)
             if vs.landed and (vs.ground_contact or vs.at_rest) and self.adapter.get_pending_command() is None:

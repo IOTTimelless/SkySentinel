@@ -20,6 +20,7 @@ def trial(name, scenario, viz):
     sim = subprocess.Popen([ROOT/'scripts/m0_5_start.sh'],stdout=log,stderr=subprocess.STDOUT,env=dict(os.environ,M063_SCENARIO=scenario))
     run = None
     viewer = None
+    contacts = None
     try:
         deadline = time.monotonic()+120
         while time.monotonic()<deadline:
@@ -31,6 +32,8 @@ def trial(name, scenario, viz):
             time.sleep(.5)
         require(run and json.loads((BASE/'supervisor.json').read_text())['pid']==sim.pid, 'startup failed')
         inst=Instance(run/'px4')
+        with (run/'contacts.txt').open('xb') as stream:
+            contacts=subprocess.Popen(['gz','topic','-e','/gazebo/sky_sentinel_utility_tunnel_world/physics/contacts'],stdout=stream,stderr=log)
         if viz:
             viewer=subprocess.Popen(['rviz2','-d',ROOT/'drone_ws/src/sky_sentinel_motion_test/config/m062_motion_viz.rviz','--ros-args','-p','use_sim_time:=true'],stdout=log,stderr=subprocess.STDOUT)
         deadline=time.monotonic()+65
@@ -46,6 +49,9 @@ def trial(name, scenario, viz):
         print(Path(log.name).read_text()[-650:],flush=True)
         return result.returncode
     finally:
+        if contacts and contacts.poll() is None:
+            contacts.terminate()
+            contacts.wait(timeout=5)
         if viewer and viewer.poll() is None:
             viewer.terminate()
             viewer.wait(timeout=10)

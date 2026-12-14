@@ -1,7 +1,8 @@
 {
   "sitl_loss_action": 4,
   "sitl_hover": 0.78,
-  "version": "m063-zone-a-v2",
+  "version": "m063-zone-a-v3",
+  "land_handover_z": 0.25,
   "enable_real_control": false,
   "enable_sitl_control": true,
   "isolated_sitl_overrides": ["MPC_THR_HOVER", "COM_OBL_RC_ACT"],

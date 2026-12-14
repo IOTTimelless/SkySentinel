@@ -86,6 +86,8 @@ def experiment(n, inst, out):
     fsm.config.position_tolerance_m = cfg['arrival_xy_m']
     fsm.config.altitude_tolerance_m = cfg['arrival_z_m']
     fsm.config.settle_speed_mps = cfg['settle_speed_mps']
+    require(cfg['land_handover_z']==.25,'unverified approach')
+    fsm.config.sitl_land_handover_z=cfg['land_handover_z']
     attitude = {}
     def on_attitude(msg):
         q = list(map(float,msg.q))
@@ -130,6 +132,7 @@ def experiment(n, inst, out):
         next_tick = now+.045
         t = n._latest_sim_s
         stamp = round(t*1e9)
+        approaching = fsm.state==MotionState.LAND and not fsm._land_cmd_sent
         if case!='normal' and not injected and fsm.state==MotionState.HOVER and t-fsm.history[-1].sim_time_s>=2:
             from m063_fault import inject
             injected=True
@@ -166,7 +169,7 @@ def experiment(n, inst, out):
             require(abs(int(land['timestamp'])*1e-6-t)<2,'stale land')
             for key in ('landed','at_rest','ground_contact','maybe_landed'):
                 setattr(vs,key,land[key]=='True')
-            if fsm.state in (MotionState.TAKEOFF,MotionState.HOVER,MotionState.TRANSLATE,MotionState.RETURN):
+            if approaching or fsm.state in (MotionState.TAKEOFF,MotionState.HOVER,MotionState.TRANSLATE,MotionState.RETURN):
                 failures.extend(feedback_failures(inst,t))
             ev=inst.read('estimator_aid_src_ev_pos')
             rec.record_event(stamp,now,'uorb',json.dumps([land,ev,attitude]))
@@ -185,7 +188,7 @@ def experiment(n, inst, out):
                 adapter.on_command_ack(pending.command_id,int(ack['result']),t)
         if fsm.state in (MotionState.OFFBOARD_PRESTREAM,MotionState.ARM) and not vs.is_armed and not vs.pre_flight_checks_pass:
             failures.append('preflight')
-        if fsm.state in (MotionState.HOVER,MotionState.TRANSLATE,MotionState.RETURN,MotionState.TAKEOFF) and fsm.current_target_world_enu:
+        if (approaching or fsm.state in (MotionState.HOVER,MotionState.TRANSLATE,MotionState.RETURN,MotionState.TAKEOFF)) and fsm.current_target_world_enu:
             if math.dist(n._latest_lio_world,fsm.current_target_world_enu)>cfg['tracking_max_m']:
                 failures.append('tracking')
         verdict=guard.evaluate(preflight=n.preflight_verdict,health=health,trajectory_report=report,operator_authorized=True,
@@ -197,7 +200,7 @@ def experiment(n, inst, out):
             print(item,flush=True)
             rec.record_fsm_state(stamp,now,item.to_state,item.abort_phase,item.reason)
         history=len(fsm.history)
-        if fsm.current_target_world_enu and fsm.state not in (MotionState.LAND,MotionState.DISARM,MotionState.ABORT,MotionState.COMPLETE):
+        if fsm.current_target_world_enu and not fsm._land_cmd_sent and fsm.state not in (MotionState.DISARM,MotionState.ABORT,MotionState.COMPLETE):
             rec.record_target_and_setpoint(stamp,now,fsm.current_target_world_enu)
         if now-last_viz>.5:
             last_viz=now
