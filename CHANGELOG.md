@@ -77,3 +77,9 @@
 - 新增 SkySentinel Gazebo Classic `WorldPlugin`（`sky_sentinel_gt_plugin`），以 50 Hz 仿真时间直接发布 `/sky_sentinel/gt/{model_pose,imu_pose,lidar_pose}`，替代 `gz model -p` 轮询；升级 `m05_world_anchor.py` 为基于仿真时间的一次性静态锚定。
 - 定位并证实 Z 轴负向偏差根因（`filter_size_surf/map=0.5 m` 与 4.5 m 室内净高整数倍相位叠加引发 ikd-Tree 单向体素棘轮），新增自有 `config/m061r2/fast_lio_mid360.yaml`（`0.2 m`）；同条件 120.0 s 仿真时间 A/B 验证 Z 轴均值误差由 `-0.08784 m` 降至 `-0.00564 m`（-93.6%）。
 - 新增坐标系变换与参考点守卫、严格仿真时间戳对齐分析工具、PX4 二进制四重核实与只读 fail-closed 安全预检模块（保持 `enable_real_control: false`），并补充 18 项自动化测试与 5 份验收报告。
+
+## M0.6.2 受控运动系统正式开发
+
+- 新增独立 ROS 2 软件包 `sky_sentinel_motion_test`，实现统一 `PX4ControlAdapter`（`MOCK` / `OBSERVE_ONLY` / 门控 `SITL_CONTROL`，保持 `enable_real_control: false`）、13 状态反馈驱动非阻塞运动状态机（含 5 阶段 `AbortPhase` 飞控接管生命周期）及受控轨迹管理器（显式世界→PX4 本地原点标定、边界/连续性/运动学与 SDF 扫掠检查）。
+- 实现双时钟（仿真时间 + 单调墙钟）真实数据健康监测（LiDAR、IMU、FAST-LIO、TF、PX4、`/clock`、控制源唯一性）与 Fail-closed 安全守卫（复用 `px4_preflight`、禁止实时 Ground Truth 入控）。
+- 实现实时 JSONL 遥测记录与 4 类分离误差评估、RViz2 4 色轨迹/边界/状态可视化与独立启动入口 `scripts/m062_start.{py,sh}`；新增 27 项自动化测试（全量 80/80 通过），并完成静止 SITL `OBSERVE_ONLY` 零控制发布器真实集成验证，输出 `docs/validation/M0.6.2_acceptance_report.md`。
