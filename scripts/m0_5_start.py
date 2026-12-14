@@ -50,6 +50,10 @@ def check_processes():
 
 def check_port(port, kind):
     with socket.socket(socket.AF_INET, kind) as sock:
+        # Gazebo Classic's TCP acceptor enables reuse_address; TIME_WAIT is
+        # therefore not a listening-port conflict for an immediate restart.
+        if kind == socket.SOCK_STREAM:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             sock.bind(('0.0.0.0', port))
         except OSError as exc:

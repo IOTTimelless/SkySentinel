@@ -34,6 +34,16 @@ class PreflightTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'port'):
             m05.check_port(sock.getsockname()[1], socket.SOCK_STREAM)
 
+    def test_tcp_time_wait_without_listener_does_not_block_restart(self):
+        import socket
+        server=socket.socket();server.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
+        server.bind(('127.0.0.1',0));server.listen()
+        port=server.getsockname()[1]
+        client=socket.create_connection(('127.0.0.1',port))
+        accepted,_=server.accept()
+        accepted.close();client.recv(1);client.close();server.close()
+        m05.check_port(port, socket.SOCK_STREAM)
+
     def test_world_generation_includes_six_devices(self):
         with tempfile.TemporaryDirectory() as tmp:
             dest=Path(tmp)/'world.sdf'
