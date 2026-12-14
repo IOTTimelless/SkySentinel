@@ -1,0 +1,11 @@
+sky_sentinel_motion_test_node:
+  ros__parameters:
+    use_sim_time: true
+    mode: "OBSERVE_ONLY"
+    enable_real_control: false
+    auto_write_px4_parameters: false
+    control_rate_hz: 20.0
+    lidar_topic: "/livox/lidar/pointcloud"
+    imu_topic: "/drone/imu/data"
+    lio_odom_topic: "/Odometry"
+    gt_imu_topic: "/sky_sentinel/gt/imu_pose"
