@@ -29,8 +29,16 @@ def inject(case,n,inst,out):
         sample(result.stdout.strip())
         stream.close()
         return
+    def physics(service):
+        from std_srvs.srv import Empty
+        client=n.create_client(Empty,service)
+        require(client.wait_for_service(timeout_sec=2),service)
+        future=client.call_async(Empty.Request())
+        rclpy.spin_until_future_complete(n,future,timeout_sec=4)
+        require(future.done() and future.result() is not None,service)
+        n.destroy_client(client)
     paused=None
-    if case=='FI2':
+    if case in ('FI2','EV_GUARD'):
         children=(inst.parent/'task'/inst.parent.name/'children').read_text().split()
         matches=[pid for pid in children if b'/workspace/SkySentinel/scripts/m05_lio_bridge.py\0' in Path('/proc',pid,'cmdline').read_bytes()]
         require(len(matches)==1,'bridge identity')
@@ -38,10 +46,10 @@ def inject(case,n,inst,out):
     elif case=='LINK':
         paused=int(inst.agent.name)
     elif case=='FI4':
-        subprocess.run(['gz','world','-p','1'],check=True,timeout=3)
+        physics('/pause_physics')
     elif case=='FI3':
         (inst.run/'ev_jump').touch(exist_ok=False)
-    elif case not in ('FI1','SP'):
+    elif case not in ('FI1','SP','SP_GUARD'):
         raise ValueError(case)
     start=time.monotonic()
     t0=n._latest_sim_s
@@ -58,8 +66,21 @@ def inject(case,n,inst,out):
             next_poll=elapsed+.09
             if case=='FI4' and elapsed>=3:
                 break
-            if case in ('SP','FI2','FI3'):
-                if case=='SP':
+            if case in ('EV_GUARD','SP_GUARD'):
+                from m063_run import feedback_failures
+                failures=feedback_failures(inst,n._latest_sim_s)
+                if failures:
+                    sample('guard='+','.join(failures))
+                    if case=='EV_GUARD':
+                        # Keep EV absent through landing. Restore only in controller teardown.
+                        inst.paused_bridge=(paused,Path('/proc',str(paused),'stat').read_text().split()[21])
+                        paused=None
+                    break
+            if case in ('SP','SP_GUARD','EV_GUARD','FI2','FI3'):
+                from m063_run import participant
+                require(participant(n,True)==inst.evidence['gid'],'changed receiver during injection')
+                inst.check()
+                if case in ('SP','SP_GUARD'):
                     from sky_sentinel_motion_test.px4_adapter import encode_offboard_control_mode
                     n.adapter._require_control_authorized('heartbeat')
                     n.adapter._transmit_offboard_mode(encode_offboard_control_mode(0))
@@ -71,7 +92,7 @@ def inject(case,n,inst,out):
     finally:
         if case=='FI4':
             sample('clock_failure='+str(n.health.evaluate(time.monotonic()).active_failures))
-            subprocess.run(['gz','world','-p','0'],check=True,timeout=3)
+            physics('/unpause_physics')
         if paused:
             os.kill(paused,signal.SIGCONT)
         sample('end_injection')

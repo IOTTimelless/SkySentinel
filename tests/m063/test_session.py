@@ -31,3 +31,12 @@ class SessionTest(unittest.TestCase):
     def test_unpublished_is_not_ack(self):
         self.assertEqual(fields('never published'),{})
         self.assertEqual(fields('    result: 0\n    command: 400')['command'],'400')
+
+    def test_feedback_loss(self):
+        from m063_run import feedback_failures
+        topics={'trajectory_setpoint':{'timestamp':'10000000'},'estimator_status_flags':{'cs_ev_pos':'True'}}
+        inst=SimpleNamespace(read=topics.get)
+        self.assertEqual(feedback_failures(inst,10.1),[])
+        self.assertEqual(feedback_failures(inst,10.4),['stale_px4_target'])
+        topics['estimator_status_flags']['cs_ev_pos']='False'
+        self.assertEqual(feedback_failures(inst,10.1),['ev_inactive'])

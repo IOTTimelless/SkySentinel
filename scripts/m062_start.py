@@ -4,7 +4,7 @@
 Safety rules:
 - Never modifies or bypasses M0.5 startup safety mechanisms.
 - Never uses unscoped pkill/killall; tracks and stops ONLY processes it owns via PID file.
-- SITL_CONTROL is implemented end-to-end but hard-blocked while enable_real_control is false.
+- SITL_CONTROL requires an explicit verified supervisor workdir.
 """
 from __future__ import annotations
 
@@ -270,7 +270,7 @@ def main() -> int:
     parser.add_argument('--mode', choices=('mock', 'observe_only', 'sitl_control'), default='mock')
     parser.add_argument('--stop', action='store_true', help='Stop only managed M0.6.2 processes')
     parser.add_argument('--duration-s', type=float, default=0.0, help='Optional duration for OBSERVE_ONLY run')
-    parser.add_argument('--px4-workdir', default='', help='Running PX4 SITL instance directory for read-only preflight')
+    parser.add_argument('--px4-workdir', default='', help='SkySentinel PX4 SITL workdir required for SITL_CONTROL')
     parser.add_argument('--output-dir', default=str(REPO_ROOT / 'logs/m062_runs'))
     parser.add_argument('--test-id', default=f'm062_{int(time.time())}')
     args = parser.parse_args()

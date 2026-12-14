@@ -34,6 +34,16 @@ def participant(node, own):
     return ids.pop().hex()
 
 
+def feedback_failures(inst,t):
+    failures=[]
+    age=t-int(inst.read('trajectory_setpoint').get('timestamp',0))*1e-6
+    if not -.3 <= age <= .3:
+        failures.append('stale_px4_target')
+    if inst.read('estimator_status_flags').get('cs_ev_pos')!='True':
+        failures.append('ev_inactive')
+    return failures
+
+
 def run(args):
     instance = Instance(args.px4_workdir)
     lock = (BASE/'m063.lock').open('a')
@@ -55,6 +65,12 @@ def run(args):
     try:
         return experiment(node,instance,out)
     finally:
+        if hasattr(instance,'paused_bridge'):
+            import signal
+            pid,started=instance.paused_bridge
+            proc=Path('/proc',str(pid),'stat')
+            if proc.exists() and proc.read_text().split()[21]==started:
+                os.kill(pid,signal.SIGCONT)
         node.shutdown_and_summarize()
         node.destroy_node()
         rclpy.shutdown()
@@ -104,7 +120,7 @@ def experiment(n, inst, out):
     next_tick = last_poll = last_viz = 0
     history = 0
     case = os.getenv('M063_SCENARIO','normal')
-    require(case in ('normal','FI1','FI2','FI3','FI4','FI5','SP','LINK'),'unsupported case')
+    require(case in ('normal','FI1','FI2','FI3','FI4','FI5','SP','LINK','EV_GUARD','SP_GUARD'),'unsupported case')
     injected = False
     while time.monotonic()-start < 160:
         rclpy.spin_once(n,timeout_sec=.01)
@@ -118,6 +134,27 @@ def experiment(n, inst, out):
             from m063_fault import inject
             injected=True
             inject(case,n,inst,out)
+            if case in ('LINK','FI4','FI1','FI2'):
+                # Observe through local uORB even when the ROS participant disappears.
+                # Never resume the trajectory or send a command to a reconnected peer.
+                deadline=time.monotonic()+30
+                with (out/'recovery.jsonl').open('x') as stream:
+                    next_sample=0
+                    while time.monotonic()<deadline:
+                        rclpy.spin_once(n,timeout_sec=.02)
+                        if time.monotonic()<next_sample:
+                            continue
+                        next_sample=time.monotonic()+.15
+                        status=inst.read('vehicle_status')
+                        land=inst.read('vehicle_land_detected')
+                        print(json.dumps(dict(status=status,land=land,wall=time.monotonic())),file=stream,flush=True)
+                        if status.get('arming_state')=='1' and land.get('landed')=='True':
+                            print('uORB confirmed landed and disarmed',flush=True)
+                            return 1
+                        if case=='FI4' and n._latest_sim_s>t+.2:
+                            break
+                    else:
+                        raise RuntimeError('recovery unconfirmed')
             continue
         require(participant(n,True)==gid,'DDS participant changed')
         n._poll_tf_and_control_graph(now)
@@ -129,6 +166,8 @@ def experiment(n, inst, out):
             require(abs(int(land['timestamp'])*1e-6-t)<2,'stale land')
             for key in ('landed','at_rest','ground_contact','maybe_landed'):
                 setattr(vs,key,land[key]=='True')
+            if fsm.state in (MotionState.TAKEOFF,MotionState.HOVER,MotionState.TRANSLATE,MotionState.RETURN):
+                failures.extend(feedback_failures(inst,t))
             ev=inst.read('estimator_aid_src_ev_pos')
             rec.record_event(stamp,now,'uorb',json.dumps([land,ev,attitude]))
         if ev.get('fused')!='True' or abs(int(ev.get('time_last_fuse',0))*1e-6-t)>.75:

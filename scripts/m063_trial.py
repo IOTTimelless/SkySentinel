@@ -62,7 +62,7 @@ def trial(name, scenario, viz):
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('name')
-    parser.add_argument('--scenario',default='normal')
+    parser.add_argument('--scenario',choices=['normal','FI1','FI2','FI3','FI4','FI5','SP','LINK','EV_GUARD','SP_GUARD'],default='normal')
     parser.add_argument('--viz',action='store_true')
     args=parser.parse_args()
     raise SystemExit(trial(args.name,args.scenario,args.viz))

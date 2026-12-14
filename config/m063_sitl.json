@@ -1,9 +1,10 @@
 {
+  "sitl_loss_action": 4,
   "sitl_hover": 0.78,
-  "version": "m063-zone-a-v1",
+  "version": "m063-zone-a-v2",
   "enable_real_control": false,
   "enable_sitl_control": true,
-  "auto_write_px4_parameters": false,
+  "isolated_sitl_overrides": ["MPC_THR_HOVER", "COM_OBL_RC_ACT"],
   "world.sdf": "efe02e8a522ffaff4ea07698a8881a6e0784eb1c9efe7dca73f2196a317d4152",
   "iris_mid360_runtime.sdf": "3f0d5b103752caf591a7ebf291f02e68b1b80653d917bb2bd9b11adfc3418526",
   "trajectory_sha256": "874084d5955df91edcd6aa4d6a661289a9a6e7a544de04f1f379779a3b5f0507",

@@ -47,7 +47,8 @@ class Instance:
         require(self.run.parent == BASE and self.run.name.startswith('run-') and self.cwd.name == 'px4', 'wrong run')
         self.cfg = json.loads((ROOT/'config/m063_sitl.json').read_text())
         require(self.cfg['enable_real_control'] is False and self.cfg['enable_sitl_control'] is True and
-                self.cfg['auto_write_px4_parameters'] is False, 'invalid policy')
+                self.cfg['isolated_sitl_overrides'] == ['MPC_THR_HOVER', 'COM_OBL_RC_ACT'] and
+                self.cfg['sitl_hover']==.78 and self.cfg['sitl_loss_action']==4, 'invalid policy')
         require(os.getenv('ROS_DOMAIN_ID') == '42' and Path('/.dockerenv').exists(), 'wrong environment')
         marker = json.loads((BASE/'supervisor.json').read_text())
         self.parent = Path('/proc', str(marker['pid']))
@@ -100,6 +101,13 @@ class Instance:
         after=param('show','MPC_THR_HOVER')
         require(f" : {self.cfg['sitl_hover']:.4f}" in after,'hover readback')
         self.evidence['hover']=[before,after]
+        if self.cfg['sitl_loss_action']==4:
+            before=param('show','COM_OBL_RC_ACT')
+            require(' : 0' in before,'unexpected Offboard baseline')
+            param('set','COM_OBL_RC_ACT','4')
+            after=param('show','COM_OBL_RC_ACT')
+            require(' : 4' in after,'Offboard action readback')
+            self.evidence['loss_action']=[before,after]
 
     def read(self, topic):
         return fields(subprocess.check_output([BIN/'px4-listener',topic], cwd=self.cwd, text=True,timeout=0.5))
