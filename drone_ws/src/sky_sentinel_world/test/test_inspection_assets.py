@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Static geometry checks; these do not substitute for a vehicle or camera test."""
 import collections
-import json
+import sys
 import math
 from pathlib import Path
 import unittest
@@ -9,7 +9,10 @@ import xml.etree.ElementTree as ET
 
 ROOT=Path(__file__).resolve().parents[1]
 WORLD=ROOT/'worlds/sky_sentinel_utility_tunnel_world.world'
-DEVICES=ROOT/'config/inspection_assets.json'
+sys.path.insert(0,str(ROOT/'scripts'))
+from device_state import read_configuration, build_model
+DEVICES=ROOT/'config/inspection_targets.yaml'
+TRUTH=ROOT/'config/anomaly_ground_truth.yaml'
 
 def rot(v,r,p,y):
     x0,y0,z0=v; cr,sr=math.cos(r),math.sin(r); cp,sp=math.cos(p),math.sin(p); cy,sy=math.cos(y),math.sin(y)
@@ -37,7 +40,9 @@ class AssetTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.world=ET.parse(WORLD).getroot().find('world')
-        cls.devices=json.loads(DEVICES.read_text())['devices']
+        targets, truth=read_configuration(DEVICES,TRUTH)
+        cls.devices=[{'id':d['device_id'],'type':d['device_type'],'position':d['world_pose'][:3], 'yaw':d['world_pose'][5], 'observe':d['observation_pose'][:3]+[d['observation_pose'][5]]} for d in targets]
+        for d in targets: cls.world.append(build_model(d,truth[d['device_id']]['current_state']).find('model'))
         cls.models={m.get('name'):m for m in cls.world.findall('model')}
         cls.colliders=[(m,c) for m in cls.models.values() for c in m.findall('./link/collision')]
 
@@ -65,6 +70,23 @@ class AssetTests(unittest.TestCase):
         for d in self.devices:
             obs=d['observe']; cell=(int(obs[0]/step),int(obs[1]/step))
             self.assertIn(cell,seen,d['id'])
+
+    def test_both_states_have_observation_clearance(self):
+        targets, _ = read_configuration(DEVICES, TRUTH)
+        base=[(m,c) for m in self.world.findall('model') if not m.get('name','').startswith('inspection_T') for c in m.findall('./link/collision')]
+        for state in ('normal','anomaly'):
+            models=[build_model(d,state).find('model') for d in targets]
+            collision=base+[(m,c) for m in models for c in m.findall('./link/collision')]
+            for target in targets:
+                obs=target['observation_pose']; world=target['world_pose']; name='inspection_'+target['device_id']
+                camera=[obs[0]+.25*math.cos(obs[5]),obs[1]+.25*math.sin(obs[5]),obs[2]]
+                front={'valve':.40,'gauge':.13,'cabinet':.24}[target['device_type']]
+                surface=[world[0]+front*math.cos(world[5]),world[1]+front*math.sin(world[5]),world[2]]
+                for model,col in collision:
+                    self.assertGreaterEqual(distance(obs[:3],model,col),.5,(state,name,model.get('name'),col.get('name')))
+                    for j in range(1,100):
+                        t=j/100;point=[camera[i]*(1-t)+surface[i]*t for i in range(3)]
+                        self.assertGreater(distance(point,model,col),0,(state,name,model.get('name'),col.get('name')))
 
     def test_observation_clearance_and_view(self):
         for d in self.devices:

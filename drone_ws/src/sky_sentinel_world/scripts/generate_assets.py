@@ -1,14 +1,8 @@
 #!/usr/bin/env python3
 """Regenerate inspection models within the world from a local scenario configuration."""
-import argparse
-import json
 import math
-from pathlib import Path
 import xml.etree.ElementTree as ET
 
-ROOT = Path(__file__).resolve().parent.parent
-WORLD = ROOT / 'worlds/sky_sentinel_utility_tunnel_world.world'
-CONFIG = ROOT / 'config/inspection_assets.json'
 PALETTE = {'dark':'0.13 0.18 0.21 1', 'steel':'0.55 0.61 0.63 1', 'edge':'0.26 0.32 0.34 1', 'orange':'0.95 0.36 0.03 1', 'cyan':'0.02 0.8 0.9 1', 'white':'0.88 0.91 0.88 1', 'black':'0.015 0.025 0.03 1', 'red':'0.95 0.02 0.01 1', 'green':'0.04 0.95 0.18 1', 'leak':'0.04 0.65 0.92 1', 'dim_red':'0.18 0.015 0.01 1', 'dim_green':'0.01 0.18 0.025 1'}
 
 def fmt(values):
@@ -96,6 +90,13 @@ def cabinet(link,d):
     box(link,'case',(-.08,0,0),(.42,.86,1.8),'dark')
     box(link,'case_collision',(-.08,0,0),(.42,.86,1.8),'dark',collision=True)
     for y in (-.42,.42): box(link,f'frame_{y}',(.145,y,0),(.035,.035,1.8),'steel')
+    leg_height=d['position'][2]-.9
+    if leg_height <= 0: raise ValueError('cabinet position is too low for its enclosure')
+    for x in (-.23,.08):
+        for y in (-.34,.34):
+            xyz=(x,y,-.9-leg_height/2); size=(.06,.06,leg_height)
+            box(link,f'leg_{x}_{y}',xyz,size,'steel')
+            box(link,f'leg_collision_{x}_{y}',xyz,size,'steel',collision=True)
     angle=-math.radians(d['door_degrees']); hinge_y=-.41
     # Closed leaf spans local y -0.41..0.41, front is +X.
     center=(.16-.41*math.sin(angle),hinge_y+.41*math.cos(angle),0)
@@ -108,6 +109,11 @@ def cabinet(link,d):
         on = d['red']==(color=='red')
         cylinder(link,f'indicator_{i}',point(.058,.31+i*.17,.5),.045,.018,color if on else 'dim_'+color,(0,math.pi/2,angle),emissive=on)
     box(link,'nameplate',point(.04,.4,.17),(.014,.42,.12),'steel',(0,0,angle))
+    # A fixed beacon remains visible from the observation side with the door open.
+    box(link,'status_beacon',(.205,.27,.68),(.04,.18,.10),'black')
+    for i,color in enumerate(('red','green')):
+        on = d['red'] == (color == 'red')
+        cylinder(link,f'beacon_{i}',(.23,.225+i*.09,.68),.028,.02,color if on else 'dim_'+color,(0,math.pi/2,0),emissive=on)
     # Visible inner panel and controls when the door is open.
     box(link,'inner_panel',(.145,0,.20),(.025,.66,1.05),'steel')
     box(link,'inner_screen',(.16,0,.40),(.012,.45,.24),'black')
@@ -116,22 +122,3 @@ def cabinet(link,d):
     # Fixed ID plate stays visible when the door is open.
     label(link,d['id'],.152,-.14,.98)
     for i in range(4): box(link,f'vent_{i}',(-.295,0,-.45+i*.09),(.012,.55,.025),'steel')
-
-def main():
-    p=argparse.ArgumentParser();p.add_argument('--config',type=Path,default=CONFIG);p.add_argument('--world',type=Path,default=WORLD); args=p.parse_args()
-    data=json.loads(args.config.read_text()); devices=data['devices']
-    if sorted(d['id'] for d in devices)!=['T1','T2','T3','T4','T5','T6']: raise ValueError('Exactly T1–T6 required')
-    for d in devices:
-        if d['type']=='gauge' and not -135 <= d['needle_degrees'] <= 135: raise ValueError('Gauge angle out of range')
-        if d['type']=='cabinet' and not 0 <= d['door_degrees'] <= 90: raise ValueError('Door angle out of range')
-    tree=ET.parse(args.world);world=tree.getroot().find('world')
-    for child in list(world):
-        if child.get('name','').startswith(('inspection_T','inspection_worklight_')): world.remove(child)
-    for d in devices:
-        model=ET.Element('model',name='inspection_'+d['id']); world.insert(next((i for i, child in enumerate(world) if child.tag == 'model'), len(world)), model); ET.SubElement(model,'static').text='true'; ET.SubElement(model,'pose').text=fmt((*d['position'],0,0,d['yaw']))
-        link=ET.SubElement(model,'link',name='body'); {'valve':valve,'gauge':gauge,'cabinet':cabinet}[d['type']](link,d)
-    for i,(x,y) in enumerate(((14,23),(12.5,6.5),(29,7.5))):
-        light=ET.SubElement(world,'light',name=f'inspection_worklight_{i}',type='point');ET.SubElement(light,'pose').text=fmt((x,y,3.8,0,0,0));ET.SubElement(light,'cast_shadows').text='false';ET.SubElement(light,'diffuse').text='0.6 0.6 0.6 1';ET.SubElement(light,'specular').text='0.1 0.1 0.1 1';a=ET.SubElement(light,'attenuation');ET.SubElement(a,'range').text='9';ET.SubElement(a,'constant').text='1';ET.SubElement(a,'linear').text='.12';ET.SubElement(a,'quadratic').text='.04'
-    ET.indent(tree,space='  '); tree.write(args.world,encoding='unicode',xml_declaration=True)
-
-if __name__=='__main__': main()

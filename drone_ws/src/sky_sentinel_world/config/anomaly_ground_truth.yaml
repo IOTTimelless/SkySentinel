@@ -1,0 +1,13 @@
+devices:
+  T1:
+    current_state: normal
+  T2:
+    current_state: anomaly
+  T3:
+    current_state: normal
+  T4:
+    current_state: anomaly
+  T5:
+    current_state: normal
+  T6:
+    current_state: anomaly

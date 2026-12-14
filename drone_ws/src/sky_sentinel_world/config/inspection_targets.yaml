@@ -1,0 +1,159 @@
+devices:
+- device_id: T1
+  device_type: valve
+  world_pose:
+  - 12
+  - 23
+  - 1.35
+  - 0
+  - 0
+  - 0
+  observation_pose:
+  - 14.9
+  - 22.22
+  - 2.1
+  - 0
+  - 0
+  - 2.8788452629871832
+  normal_state: &id001
+    leak: false
+  anomaly_state: &id002
+    leak: true
+  design_observation_pose:
+  - 13.5
+  - 23
+  - 1.5
+  - 0
+  - 0
+  - 3.141592653589793
+- device_id: T2
+  device_type: valve
+  world_pose:
+  - 15.5
+  - 23.5
+  - 1.75
+  - 0
+  - 0
+  - -1.5707963267948966
+  observation_pose:
+  - 15.5
+  - 20
+  - 2.6
+  - 0
+  - 0
+  - 1.5707963267948966
+  normal_state: *id001
+  anomaly_state: *id002
+  design_observation_pose:
+  - 15.5
+  - 22
+  - 1.6
+  - 0
+  - 0
+  - 1.5707963267948966
+- device_id: T3
+  device_type: gauge
+  world_pose:
+  - 9.8
+  - 6.5
+  - 1.6
+  - 0
+  - 0
+  - 0
+  observation_pose:
+  - 13.05
+  - 6.5
+  - 2.4
+  - 0
+  - 0
+  - 3.141592653589793
+  normal_state: &id003
+    needle_degrees: -45
+  anomaly_state: &id004
+    needle_degrees: 95
+  design_observation_pose:
+  - 11.3
+  - 6.5
+  - 1.5
+  - 0
+  - 0
+  - 3.141592653589793
+- device_id: T4
+  device_type: gauge
+  world_pose:
+  - 15.2
+  - 7.5
+  - 1.8
+  - 0
+  - 0
+  - -1.5707963267948966
+  observation_pose:
+  - 15.2
+  - 4
+  - 2.6
+  - 0
+  - 0
+  - 1.5707963267948966
+  normal_state: *id003
+  anomaly_state: *id004
+  design_observation_pose:
+  - 15.2
+  - 6
+  - 1.6
+  - 0
+  - 0
+  - 1.5707963267948966
+- device_id: T5
+  device_type: cabinet
+  world_pose:
+  - 25.5
+  - 6.5
+  - 1.5
+  - 0
+  - 0
+  - 0
+  observation_pose:
+  - 29.25
+  - 6.5
+  - 2.9
+  - 0
+  - 0
+  - 3.141592653589793
+  normal_state: &id005
+    door_degrees: 0
+    red: false
+  anomaly_state: &id006
+    door_degrees: 65
+    red: true
+  design_observation_pose:
+  - 27
+  - 6.5
+  - 1.5
+  - 0
+  - 0
+  - 3.141592653589793
+- device_id: T6
+  device_type: cabinet
+  world_pose:
+  - 32.5
+  - 7.5
+  - 1.5
+  - 0
+  - 0
+  - 1.5707963267948966
+  observation_pose:
+  - 29.67
+  - 10.33
+  - 2.9
+  - 0
+  - 0
+  - -0.7853981633974486
+  normal_state: *id005
+  anomaly_state: *id006
+  design_observation_pose:
+  - 32.5
+  - 9
+  - 1.5
+  - 0
+  - 0
+  - -1.5707963267948966
