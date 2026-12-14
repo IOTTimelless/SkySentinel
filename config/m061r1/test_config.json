@@ -1,0 +1,8 @@
+{
+  "enable_real_control": false,
+  "frame": "world_ENU",
+  "candidate": {"start_xy_m": [4.0, 14.0], "height_world_m": 1.0, "hover_s": 10.0, "east_distance_m": 0.5, "max_speed_mps": 0.15, "max_wall_duration_s": 120.0},
+  "thresholds": {"position_error_m": null, "height_error_m": null, "attitude_error_rad": null, "minimum_clearance_m": null, "lidar_timeout_s": null, "imu_timeout_s": null, "lio_timeout_s": null, "px4_timeout_s": null},
+  "provenance": "candidate values are proposals from M0.6, all safety thresholds require measurements and approval; no parameter is flight-approved",
+  "px4_safety": {"COM_OF_LOSS_T": null, "COM_OBL_RC_ACT": null, "COM_POSCTL_NAVL": null, "note": "runtime values and safe action not verified; do not apply defaults"}
+}
