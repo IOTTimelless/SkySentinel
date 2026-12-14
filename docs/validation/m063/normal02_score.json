@@ -1,0 +1,284 @@
+{
+  "states": {
+    "PRECHECK": 15.000000000000002,
+    "WAIT_AUTHORIZATION": 15.000000000000002,
+    "OFFBOARD_PRESTREAM": 15.000000000000002,
+    "ARM": 16.6,
+    "TAKEOFF": 16.7,
+    "HOVER": 29.6,
+    "TRANSLATE": 39.6,
+    "RETURN": 44.5,
+    "LAND": 51.0,
+    "DISARM": 54.800000000000004,
+    "COMPLETE": 56.800000000000004
+  },
+  "git": "ae536544497f67dd1af916bdaeaf46870e9e589c",
+  "metrics": {
+    "lio_vs_gt": {
+      "label": "lio_vs_gt",
+      "matched_count": 431,
+      "mean_xyz_m": [
+        0.006317413106584256,
+        0.0014831563428292433,
+        -0.002072731813721158
+      ],
+      "std_xyz_m": [
+        0.001912438259537238,
+        0.0006079406137913279,
+        0.0016947458771122222
+      ],
+      "rmse_xyz_m": [
+        0.006600540012437193,
+        0.0016029175047929298,
+        0.002677383192522257
+      ],
+      "max_abs_xyz_m": [
+        0.011000423429904593,
+        0.003349501685674383,
+        0.006027631164364444
+      ],
+      "rmse_3d_m": 0.007301017308742435,
+      "max_3d_m": 0.011692857776784157,
+      "max_align_dt_ms": 19.660245,
+      "dropped": {
+        "invalid_stamp": 0,
+        "out_of_range": 3,
+        "gap_exceeded": 15,
+        "non_monotonic": 0
+      },
+      "note": "FAST-LIO (body) vs Gazebo GT (ros_imu_link) in world_enu"
+    },
+    "px4_vs_gt": {
+      "label": "px4_vs_gt",
+      "matched_count": 2103,
+      "mean_xyz_m": [
+        0.005869447507376496,
+        -0.0032129127967849974,
+        0.0027110044110923623
+      ],
+      "std_xyz_m": [
+        0.007862113119481396,
+        0.01396069136676747,
+        0.031709037456472695
+      ],
+      "rmse_xyz_m": [
+        0.009811383018992266,
+        0.014325631297708327,
+        0.03182471683036552
+      ],
+      "max_abs_xyz_m": [
+        0.04256879633774169,
+        0.07246068821733687,
+        0.2995325909148129
+      ],
+      "rmse_3d_m": 0.036253269509882835,
+      "max_3d_m": 0.30122495061463583,
+      "max_align_dt_ms": 14.0,
+      "dropped": {
+        "invalid_stamp": 0,
+        "out_of_range": 2,
+        "gap_exceeded": 36,
+        "non_monotonic": 0
+      },
+      "note": "PX4 local position (mapped to world_enu via calibrated origin) vs Gazebo GT"
+    },
+    "actual_vs_target": {
+      "label": "actual_vs_target",
+      "matched_count": 1319,
+      "mean_xyz_m": [
+        0.018438618237478267,
+        -0.0018680589235468628,
+        0.049539470620805354
+      ],
+      "std_xyz_m": [
+        0.06264339848531222,
+        0.056138825538457775,
+        0.05441225626914066
+      ],
+      "rmse_xyz_m": [
+        0.06530067393447882,
+        0.05616989742717393,
+        0.0735856832657569
+      ],
+      "max_abs_xyz_m": [
+        0.25300710077209576,
+        0.21097470689740483,
+        0.1431142760050571
+      ],
+      "rmse_3d_m": 0.11328763469578065,
+      "max_3d_m": 0.3533089748851727,
+      "max_align_dt_ms": 14.0,
+      "dropped": {
+        "invalid_stamp": 0,
+        "out_of_range": 0,
+        "gap_exceeded": 20,
+        "non_monotonic": 0
+      },
+      "note": "Target trajectory vs actual Ground Truth position in world_enu"
+    },
+    "lio_vs_px4_consistency": {
+      "label": "lio_vs_px4",
+      "matched_count": 445,
+      "mean_xyz_m": [
+        -0.0008448533818970467,
+        0.005278486264409765,
+        -0.0020090728815154975
+      ],
+      "std_xyz_m": [
+        0.008622447616730271,
+        0.017039498328872055,
+        0.047510211950643776
+      ],
+      "rmse_xyz_m": [
+        0.00866373938551711,
+        0.017838355320578075,
+        0.04755267199052369
+      ],
+      "max_abs_xyz_m": [
+        0.03207801022072587,
+        0.07399476180121489,
+        0.29452197351889675
+      ],
+      "rmse_3d_m": 0.05152207210625066,
+      "max_3d_m": 0.29704820650872443,
+      "max_align_dt_ms": 40.591891,
+      "dropped": {
+        "invalid_stamp": 0,
+        "out_of_range": 4,
+        "gap_exceeded": 0,
+        "non_monotonic": 0,
+        "duplicate_ref_stamp": 1695
+      },
+      "note": "Consistency only: PX4 fuses FAST-LIO external vision (NOT independent systems)"
+    }
+  },
+  "ulog_changes": [
+    [
+      0.854,
+      "manual_control_signal_lost",
+      true
+    ],
+    [
+      0.854,
+      "offboard_control_signal_lost",
+      true
+    ],
+    [
+      0.854,
+      "local_position_invalid",
+      true
+    ],
+    [
+      0.782,
+      "arming_state",
+      1
+    ],
+    [
+      0.782,
+      "nav_state",
+      4
+    ],
+    [
+      0.782,
+      "failsafe",
+      false
+    ],
+    [
+      0.998,
+      "cs_ev_pos",
+      false
+    ],
+    [
+      0.998,
+      "reject_hor_pos",
+      false
+    ],
+    [
+      1.234,
+      "landed",
+      true
+    ],
+    [
+      10.346,
+      "cs_ev_pos",
+      true
+    ],
+    [
+      11.486,
+      "local_position_invalid",
+      false
+    ],
+    [
+      15.11,
+      "offboard_control_signal_lost",
+      false
+    ],
+    [
+      16.598,
+      "nav_state",
+      14
+    ],
+    [
+      16.682,
+      "arming_state",
+      2
+    ],
+    [
+      18.258,
+      "landed",
+      false
+    ],
+    [
+      51.098,
+      "nav_state",
+      18
+    ],
+    [
+      52.178,
+      "offboard_control_signal_lost",
+      true
+    ],
+    [
+      54.818,
+      "landed",
+      true
+    ],
+    [
+      56.834,
+      "arming_state",
+      1
+    ],
+    [
+      56.846,
+      "nav_state",
+      14
+    ]
+  ],
+  "duration": 41.800000000000004,
+  "mean": 0.08865484061300262,
+  "maximum": 0.353308974885173,
+  "rmse": 0.11269115154903513,
+  "z_max": 0.1431142760050571,
+  "hover_max": 0.08029941153755552,
+  "hover_std": [
+    0.01802670405131812,
+    0.03610140744255669,
+    0.012440578957624114
+  ],
+  "min_xyz": [
+    3.7468571942002487,
+    13.78880709310483,
+    0.07455653763376571
+  ],
+  "max_xyz": [
+    4.55971357830701,
+    14.078110756104856,
+    1.0086059992677572
+  ],
+  "final": [
+    4.027405567649385,
+    13.978537408848686,
+    0.07497788336864658
+  ],
+  "max_gt_gap": 0.0800000000000054
+}
