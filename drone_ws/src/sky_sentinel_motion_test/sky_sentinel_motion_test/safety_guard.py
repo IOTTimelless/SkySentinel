@@ -86,6 +86,7 @@ class SafetyGuard:
         current_pos_world_enu: Optional[tuple[float, float, float]] = None,
         bounds: Optional[TrajectoryBounds] = None,
         allow_offline_mock: bool = False,
+        sitl_instance=None,
     ) -> SafetyGuardVerdict:
         """Evaluate all 10 control admission conditions fail-closed."""
         reasons: list[str] = []
@@ -96,7 +97,15 @@ class SafetyGuard:
         if self.mode == AdapterMode.OBSERVE_ONLY:
             reasons.append('mode is OBSERVE_ONLY; real control is disabled')
 
-        if not (allow_offline_mock and self.mode == AdapterMode.MOCK):
+        if self.mode == AdapterMode.SITL_CONTROL and sitl_instance is not None:
+            from m063_instance import Instance
+            if self.enable_real_control or not isinstance(sitl_instance, Instance):
+                reasons.append('invalid SITL isolation')
+            else:
+                sitl_instance.check()
+            if current_pos_world_enu is None or bounds is None or not trajectory_report or not trajectory_report.geometry_audit:
+                reasons.append('missing SITL geometry or position')
+        elif not (allow_offline_mock and self.mode == AdapterMode.MOCK):
             if not self.enable_real_control:
                 reasons.append('enable_real_control is false')
 

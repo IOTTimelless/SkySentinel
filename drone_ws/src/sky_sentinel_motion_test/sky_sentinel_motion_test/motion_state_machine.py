@@ -410,10 +410,16 @@ class MotionStateMachine:
                 self._enter_abort(sim_t, wall_t, 'lost_offboard_or_armed_during_takeoff')
                 return self.state
             elapsed = sim_t - self._state_entered_sim_s
+            # Bound the reference lead during PX4 spool-up and thrust ramp.
+            if self.adapter.mode.value == 'SITL_CONTROL':
+                start_z = self.trajectory.get_phase_target_world_enu('START')[2]
+                measured_z = self._position_world_from_px4(vs)[2]
+                limit = max(0., measured_z - start_z + .12) / self.trajectory.max_speed_mps
+                elapsed = min(elapsed, limit)
             pos_w, vel_w = self.trajectory.sample_segment_world_enu('TAKEOFF', elapsed)
             self._publish_world_target(pos_w, sim_t, velocity_world_enu=vel_w)
             target_w = self.trajectory.get_phase_target_world_enu('TAKEOFF')
-            if self._is_within_target_and_settled(vs, target_w, sim_t):
+            if (self.adapter.mode.value != "SITL_CONTROL" or not vs.landed) and self._is_within_target_and_settled(vs, target_w, sim_t):
                 self._transition(MotionState.HOVER, sim_t, wall_t, 'takeoff altitude reached and settled')
             return self.state
 
@@ -456,15 +462,17 @@ class MotionStateMachine:
             if not self._land_cmd_sent:
                 self._land_cmd_sent = True
                 self.adapter.request_land(sim_t)
-            if vs.landed and (vs.ground_contact or vs.at_rest):
+            if vs.landed and (vs.ground_contact or vs.at_rest) and self.adapter.get_pending_command() is None:
                 self._disarm_cmd_sent = False
                 self._transition(MotionState.DISARM, sim_t, wall_t, 'PX4 confirmed landed on pad')
             return self.state
 
         if self.state == MotionState.DISARM:
-            if not vs.is_armed:
+            if not vs.is_armed and self.adapter.get_pending_command() is None:
                 self._transition(MotionState.COMPLETE, sim_t, wall_t, 'vehicle confirmed disarmed; mission complete')
                 return self.state
+            if self.adapter.mode.value == "SITL_CONTROL":
+                return self.state  # observe PX4 automatic disarm after confirmed touchdown
             if not self._disarm_cmd_sent:
                 self._disarm_cmd_sent = True
                 self.adapter.request_disarm(sim_t)

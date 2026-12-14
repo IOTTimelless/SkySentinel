@@ -485,9 +485,9 @@ class SITLPX4Adapter(PX4ControlAdapter):
         on_local_pos_cb: Optional[Callable[[VehicleStateSnapshot], None]] = None,
         on_ack_cb: Optional[Callable[[int, int], None]] = None,
     ):
-        if mode == AdapterMode.SITL_CONTROL and not enable_real_control:
+        if mode == AdapterMode.SITL_CONTROL:
             raise ControlAuthorizationError(
-                'SITL_CONTROL mode cannot be initialized while enable_real_control is false'
+                'SITL_CONTROL requires the dedicated verified experiment entry point'
             )
         super().__init__(
             mode=mode,
@@ -542,21 +542,32 @@ class SITLPX4Adapter(PX4ControlAdapter):
             TimesyncStatus, TOPIC_TIMESYNC_STATUS, self._handle_timesync, px4_qos
         )
 
-        # Control publishers are ONLY created in SITL_CONTROL when enable_real_control is explicitly True.
-        self._mode_pub = None
-        self._setpoint_pub = None
-        self._command_pub = None
+        self._mode_pub = self._setpoint_pub = self._command_pub = None
         self._created_control_topics: list[str] = []
+        self._px4_qos = px4_qos
 
-        if self.mode == AdapterMode.SITL_CONTROL and self._enable_real_control:
-            self._mode_pub = node.create_publisher(OffboardControlMode, TOPIC_OFFBOARD_CONTROL_MODE, px4_qos)
-            self._setpoint_pub = node.create_publisher(TrajectorySetpoint, TOPIC_TRAJECTORY_SETPOINT, px4_qos)
-            self._command_pub = node.create_publisher(VehicleCommand, TOPIC_VEHICLE_COMMAND, px4_qos)
-            self._created_control_topics = [
-                TOPIC_OFFBOARD_CONTROL_MODE,
-                TOPIC_TRAJECTORY_SETPOINT,
-                TOPIC_VEHICLE_COMMAND,
-            ]
+    def attach_sitl(self, instance, guard):
+        from m063_instance import Instance
+        if not isinstance(instance, Instance) or self._enable_real_control or self.mode != AdapterMode.OBSERVE_ONLY:
+            raise ControlAuthorizationError('invalid SITL session')
+        instance.check()
+        self.mode = AdapterMode.SITL_CONTROL
+        self.set_authorization_check(guard.authorize_action)
+        self._node.destroy_subscription(self._ack_sub)
+        self._node.destroy_subscription(self._land_sub)
+        def publisher(name, topic):
+            self._created_control_topics.append(topic)
+            return self._node.create_publisher(self._msg_types[name], topic, self._px4_qos)
+        self._mode_pub = publisher('OffboardControlMode', TOPIC_OFFBOARD_CONTROL_MODE)
+        self._setpoint_pub = publisher('TrajectorySetpoint', TOPIC_TRAJECTORY_SETPOINT)
+        self._command_pub = publisher('VehicleCommand', TOPIC_VEHICLE_COMMAND)
+
+    def current_px4_timestamp_us(self, sim_time_s):
+        # Pinned PX4 1.14.3 ucdr headers stamp zero with hrt_absolute_time()
+        # on receipt. DDS offsets can jump by seconds under lockstep.
+        if self.mode == AdapterMode.SITL_CONTROL:
+            return 0
+        return super().current_px4_timestamp_us(sim_time_s)
 
     @property
     def control_publisher_topics(self) -> list[str]:

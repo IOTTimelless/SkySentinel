@@ -278,6 +278,9 @@ def main() -> int:
     if args.stop:
         return stop_managed_processes()
 
+    if args.mode == 'sitl_control' and args.px4_workdir:
+        from m063_run import run
+        return run(args)
     if args.mode == 'sitl_control':
         policy = json.loads(DEFAULT_POLICY.read_text(encoding='utf-8'))
         print(
