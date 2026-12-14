@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.8)
 project(sky_sentinel_world)
 find_package(ament_cmake REQUIRED)
-install(DIRECTORY worlds DESTINATION share/${PROJECT_NAME})
-install(PROGRAMS scripts/show_world.py DESTINATION share/${PROJECT_NAME}/scripts)
+install(DIRECTORY worlds config DESTINATION share/${PROJECT_NAME})
+install(PROGRAMS scripts/show_world.py scripts/generate_assets.py DESTINATION share/${PROJECT_NAME}/scripts)
 ament_package()
