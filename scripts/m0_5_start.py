@@ -1,0 +1,287 @@
+#!/usr/bin/env python3
+"""M0.5 foreground supervisor. Never kills processes it did not start."""
+import argparse
+import json
+import math
+import os
+from pathlib import Path
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import xml.etree.ElementTree as ET
+
+PROJECT = Path('/workspace/SkySentinel')
+OLD = Path('/workspace/mid360-uav-sim')
+RUN = Path(tempfile.gettempdir()) / f'skysentinel-m05-{os.getuid()}'
+MARKER = RUN / 'supervisor.json'
+BLOCKED = {'gzserver', 'gzclient', 'gazebo', 'px4', 'MicroXRCEAgent', 'fastlio_mapping', 'lio_px4_bridge'}
+
+
+def validate_spawn(p):
+    if set(p) != {'x', 'y', 'z', 'roll', 'pitch', 'yaw'} or any(type(v) not in (int, float) or not math.isfinite(v) for v in p.values()):
+        raise ValueError('spawn must contain six finite numeric values')
+    # Conservative initial A-area bounds; not a dynamic-flight safety certificate.
+    if not (2 <= p['x'] <= 6 and 11 <= p['y'] <= 17 and .20 <= p['z'] <= .5 and abs(p['roll']) < 1e-9 and abs(p['pitch']) < 1e-9):
+        raise ValueError('spawn must be upright within the A-area starting envelope')
+
+
+def active_processes():
+    result = []
+    for directory in Path('/proc').iterdir():
+        if not directory.name.isdigit():
+            continue
+        try:
+            name = (directory / 'comm').read_text().strip()
+            if name in BLOCKED:
+                result.append(f'{directory.name} {name}')
+        except (OSError, PermissionError):
+            continue
+    return result
+
+
+def check_processes():
+    found = active_processes()
+    if found:
+        raise RuntimeError('Existing simulation processes: ' + ', '.join(found))
+
+
+def check_port(port, kind):
+    with socket.socket(socket.AF_INET, kind) as sock:
+        try:
+            sock.bind(('0.0.0.0', port))
+        except OSError as exc:
+            raise RuntimeError(f'port {port} unavailable: {exc}') from exc
+
+
+def proc_start(pid):
+    try:
+        # comm may contain spaces or parentheses; fields after the last ')' start at field 3.
+        return Path(f'/proc/{pid}/stat').read_text().rsplit(')', 1)[1].split()[19]
+    except (OSError, IndexError):
+        return None
+
+
+def stop(marker=MARKER):
+    info = json.loads(marker.read_text())
+    pid = info['pid']
+    if not isinstance(pid, int) or proc_start(pid) != info['start_time']:
+        raise RuntimeError('supervisor identity does not match; no signal sent')
+    cmd = Path(f'/proc/{pid}/cmdline').read_bytes().split(b'\0')
+    if not any(Path(os.fsdecode(arg)).name == 'm0_5_start.py' for arg in cmd if arg):
+        raise RuntimeError('supervisor identity does not match command; no signal sent')
+    os.kill(pid, signal.SIGTERM)
+    print(f'Stopping supervisor {pid}; its own processes will be cleaned up.')
+
+
+def render_world(project, dest):
+    package = project / 'drone_ws/src/sky_sentinel_world'
+    sys.path.insert(0, str(package / 'scripts'))
+    from device_state import build_model, read_configuration
+    targets, truth = read_configuration(package/'config/inspection_targets.yaml', package/'config/anomaly_ground_truth.yaml')
+    tree = ET.parse(package/'worlds/sky_sentinel_utility_tunnel_world.world')
+    world = tree.getroot().find('world')
+    for target in targets:
+        world.append(build_model(target, truth[target['device_id']]['current_state']).find('model'))
+    tree.write(dest, encoding='utf-8', xml_declaration=True)
+
+
+def command(args, timeout=10):
+    try:
+        return subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=timeout, check=True).stdout
+    except (subprocess.SubprocessError, OSError) as exc:
+        raise RuntimeError(f'command failed: {args}: {exc}') from exc
+
+
+def check_ros_graph():
+    nodes = command(['ros2', 'node', 'list'])
+    blocked = ('/gazebo', '/laser_mapping', '/lio_px4_bridge', '/mode_a', '/mode_b', 'offboard')
+    matches = [line for line in nodes.splitlines() if any(k in line.lower() for k in blocked)]
+    if matches:
+        raise RuntimeError('Existing ROS nodes: ' + ', '.join(matches))
+    topics = command(['ros2', 'topic', 'list']).splitlines()
+    for topic in ('/clock', '/livox/lidar', '/drone/imu/data', '/Odometry', '/cloud_registered', '/fmu/in/vehicle_visual_odometry', '/fmu/in/offboard_control_mode', '/fmu/in/trajectory_setpoint', '/fmu/in/vehicle_command'):
+        if topic not in topics:
+            continue
+        text = command(['ros2', 'topic', 'info', topic])
+        import re
+        match = re.search(r'Publisher count:\s*(\d+)', text)
+        if not match or int(match.group(1)):
+            raise RuntimeError(f'Existing or indeterminate publisher on {topic}: {text}')
+
+
+def validate_vehicle_status(text):
+    import re
+    arm = re.search(r'^arming_state:\s*(\d+)\s*$', text, re.MULTILINE)
+    nav = re.search(r'^nav_state:\s*(\d+)\s*$', text, re.MULTILINE)
+    if not arm or not nav or int(arm.group(1)) not in (0, 1, 3) or int(nav.group(1)) == 14:
+        raise RuntimeError('PX4 status unknown, armed, or in Offboard; stop startup')
+
+
+def preflight():
+    check_processes()
+    for port, kind in ((11345, socket.SOCK_STREAM), (4560, socket.SOCK_STREAM), (8888, socket.SOCK_DGRAM), (14560, socket.SOCK_DGRAM), (14580, socket.SOCK_DGRAM), (14280, socket.SOCK_DGRAM), (13030, socket.SOCK_DGRAM), (18570, socket.SOCK_DGRAM)):
+        check_port(port, kind)
+    paths = [OLD/'PX4-Autopilot/build/px4_sitl_default/bin/px4', OLD/'PX4-Autopilot/build/px4_sitl_default/etc/init.d-posix/rcS', OLD/'PX4-Autopilot/Tools/simulation/gazebo-classic/sitl_gazebo-classic/models/iris_mid360/iris_mid360.sdf', OLD/'mid360_gazebo11_ws/install/livox_laser_simulation/lib/liblivox_laser_gpu_simulation.so', Path('/home/sim/mid360_gazebo11_ws/install/livox_laser_simulation/share/livox_laser_simulation/scan_mode/mid360.csv')]
+    missing = [str(p) for p in paths if not p.is_file()]
+    if missing:
+        raise RuntimeError('Missing resources: ' + ', '.join(missing))
+    if os.environ.get('ROS_DISTRO') != 'humble':
+        raise RuntimeError('ROS Humble environment not loaded')
+    for package, expected in (('fast_lio', str(OLD)), ('livox_ros_driver2', str(OLD)), ('livox_laser_simulation', str(OLD)), ('lio_px4_bridge', str(OLD)), ('sky_sentinel_world', str(PROJECT))):
+        actual = command(['ros2', 'pkg', 'prefix', package]).strip()
+        if not actual.startswith(expected + '/'):
+            raise RuntimeError(f'Unexpected package prefix for {package}: {actual}')
+    check_ros_graph()
+
+
+class Supervisor:
+    def __init__(self, run):
+        self.run = run
+        self.children = []
+
+    def launch(self, name, args, **kwargs):
+        log = (self.run / f'{name}.log').open('w')
+        proc = subprocess.Popen(args, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True, **kwargs)
+        log.close()
+        self.children.append((name, proc))
+        print(f'{name}: pid={proc.pid}; log={self.run/name}.log', flush=True)
+        return proc
+
+    def check_children(self):
+        for name, proc in self.children:
+            if proc.poll() is not None:
+                raise RuntimeError(f'{name} exited with {proc.returncode}; see {self.run/name}.log')
+
+    def wait_ros(self, args, label, timeout=60):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            self.check_children()
+            try:
+                result = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=4, text=True)
+                if result.returncode == 0:
+                    return result.stdout
+            except subprocess.TimeoutExpired:
+                pass
+        raise RuntimeError(f'timeout waiting for {label}')
+
+    @staticmethod
+    def _group_has_owned_session(pgid):
+        # A launched session may outlive its leader (e.g. a ROS launch child).
+        for entry in Path('/proc').iterdir():
+            if not entry.name.isdigit():
+                continue
+            try:
+                pid = int(entry.name)
+                if entry.stat().st_uid == os.getuid() and os.getsid(pid) == pgid and os.getpgid(pid) == pgid:
+                    return True
+            except (OSError, ProcessLookupError):
+                continue
+        return False
+
+    def close(self):
+        # Only sessions created by this supervisor are signalled, even if the
+        # group leader exited before a child. Unrelated sessions are untouched.
+        for name, proc in reversed(self.children):
+            if self._group_has_owned_session(proc.pid):
+                try:
+                    os.killpg(proc.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+        deadline = time.monotonic() + 8
+        while time.monotonic() < deadline:
+            live = []
+            for name, proc in self.children:
+                proc.poll()
+                if self._group_has_owned_session(proc.pid):
+                    live.append(proc.pid)
+            if not live:
+                break
+            time.sleep(.1)
+        for name, proc in reversed(self.children):
+            if self._group_has_owned_session(proc.pid):
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+            try:
+                proc.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                pass
+
+
+def run():
+    spawn = json.loads((PROJECT/'config/m0_5_spawn.json').read_text())
+    validate_spawn(spawn)
+    preflight()
+    RUN.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if MARKER.exists():
+        raise RuntimeError(f'Existing supervisor marker {MARKER}; inspect it before proceeding')
+    # Exclusive creation makes simultaneous starts fail closed.
+    fd = os.open(MARKER, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, 'w') as marker:
+        json.dump({'pid': os.getpid(), 'start_time': proc_start(os.getpid())}, marker)
+    logdir = Path(tempfile.mkdtemp(prefix='run-', dir=RUN))
+    manager = Supervisor(logdir)
+    def interrupted(signum, frame):
+        raise KeyboardInterrupt()
+    signal.signal(signal.SIGTERM, interrupted)
+    try:
+        world = logdir/'world.sdf'
+        render_world(PROJECT, world)
+        env = os.environ.copy()
+        env['GAZEBO_MODEL_DATABASE_URI'] = ''
+        build = OLD/'PX4-Autopilot/build/px4_sitl_default'
+        model = OLD/'PX4-Autopilot/Tools/simulation/gazebo-classic/sitl_gazebo-classic/models/iris_mid360/iris_mid360.sdf'
+        manager.launch('agent', ['MicroXRCEAgent', 'udp4', '-p', '8888'], env=env)
+        manager.launch('gazebo', ['gzserver', '--verbose', '-s', 'libgazebo_ros_init.so', '-s', 'libgazebo_ros_factory.so', str(world)], env=env)
+        manager.wait_ros(['ros2', 'service', 'type', '/spawn_entity'], '/spawn_entity')
+        px4dir = logdir/'px4'
+        px4dir.mkdir()
+        px4env = dict(env, PX4_SYS_AUTOSTART='10020')
+        manager.launch('px4', [str(build/'bin/px4'), '-d', '-w', str(px4dir), '-s', 'etc/init.d-posix/rcS', str(build/'etc')], env=px4env)
+        command(['ros2', 'run', 'gazebo_ros', 'spawn_entity.py', '-entity', 'iris_mid360', '-file', str(model), '-x', str(spawn['x']), '-y', str(spawn['y']), '-z', str(spawn['z']), '-R', str(spawn['roll']), '-P', str(spawn['pitch']), '-Y', str(spawn['yaw'])], timeout=60)
+        status = manager.wait_ros(['ros2', 'topic', 'echo', '--once', '/fmu/out/vehicle_status', 'px4_msgs/msg/VehicleStatus'], '/fmu/out/vehicle_status', timeout=90)
+        validate_vehicle_status(status)
+        for topic, msg in (('/livox/lidar', 'livox_ros_driver2/msg/CustomMsg'), ('/drone/imu/data', 'sensor_msgs/msg/Imu')):
+            manager.wait_ros(['ros2', 'topic', 'echo', '--once', topic, msg], topic, timeout=90)
+        manager.launch('fast_lio', ['ros2', 'launch', 'fast_lio', 'mapping.launch.py', 'config_file:=mid360.yaml', 'use_sim_time:=true', 'rviz:=false'], env=env, cwd=str(logdir))
+        manager.wait_ros(['ros2', 'topic', 'echo', '--once', '/Odometry', 'nav_msgs/msg/Odometry'], '/Odometry', timeout=90)
+        manager.wait_ros(['ros2', 'topic', 'echo', '--once', '--field', 'header', '/cloud_registered', 'sensor_msgs/msg/PointCloud2'], '/cloud_registered', timeout=90)
+        manager.launch('lio_px4_bridge', ['ros2', 'run', 'lio_px4_bridge', 'lio_px4_bridge'], env=env)
+        manager.wait_ros(['ros2', 'topic', 'echo', '--once', '/fmu/in/vehicle_visual_odometry', 'px4_msgs/msg/VehicleOdometry'], '/fmu/in/vehicle_visual_odometry', timeout=90)
+        print('Processes started and initial inputs/Odometry observed; full frame, PX4 fusion and perception acceptance still required.', flush=True)
+        while True:
+            manager.check_children()
+            time.sleep(1)
+    finally:
+        manager.close()
+        MARKER.unlink(missing_ok=True)
+        print(f'Owned processes stopped; logs retained: {logdir}', flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--stop', action='store_true')
+    parser.add_argument('--check', action='store_true')
+    args = parser.parse_args()
+    try:
+        if args.stop:
+            stop()
+        elif args.check:
+            validate_spawn(json.loads((PROJECT/'config/m0_5_spawn.json').read_text()))
+            preflight()
+            print('Preflight passed; runtime validation has not run.')
+        else:
+            run()
+    except (RuntimeError, OSError, ValueError, json.JSONDecodeError) as exc:
+        print(f'M0.5 stopped: {exc}', file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        return 0
+    return 0
+
+if __name__ == '__main__':
+    raise SystemExit(main())
