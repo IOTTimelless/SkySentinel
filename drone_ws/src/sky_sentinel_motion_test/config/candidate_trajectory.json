@@ -1,0 +1,42 @@
+{
+  "config_version": "m0.6.2-candidate-v1",
+  "approval_status": "CANDIDATE_UNAPPROVED",
+  "provenance": "Inherited from M0.6.1-R1 candidate trajectory. Candidate values are NOT flight-approved parameters.",
+  "frame": "world_enu",
+  "bounds_world_enu": {
+    "x_min": 3.2,
+    "x_max": 5.3,
+    "y_min": 13.2,
+    "y_max": 14.8,
+    "z_min": 0.0,
+    "z_max": 1.8
+  },
+  "kinematic_limits": {
+    "max_speed_mps": 0.15,
+    "max_accel_mps2": 0.30,
+    "min_altitude_world_m": 0.0,
+    "max_altitude_world_m": 1.8
+  },
+  "unapproved_safety_thresholds": {
+    "approved_position_tolerance_m": null,
+    "approved_altitude_tolerance_m": null,
+    "approved_attitude_limit_rad": null,
+    "approved_min_clearance_m": null
+  },
+  "offline_simulation_defaults": {
+    "position_arrival_radius_m": 0.10,
+    "altitude_arrival_tolerance_m": 0.08,
+    "settle_speed_mps": 0.05,
+    "settle_duration_s": 1.0,
+    "hover_duration_s": 10.0,
+    "note": "Used strictly for offline mock validation; NOT flight-approved thresholds."
+  },
+  "waypoints": [
+    {"phase": "START", "world_enu": [4.0, 14.0, 0.055], "yaw_enu": 0.0},
+    {"phase": "TAKEOFF", "world_enu": [4.0, 14.0, 1.0], "yaw_enu": 0.0},
+    {"phase": "HOVER", "world_enu": [4.0, 14.0, 1.0], "yaw_enu": 0.0, "hold_s": 10.0},
+    {"phase": "TRANSLATE", "world_enu": [4.5, 14.0, 1.0], "yaw_enu": 0.0},
+    {"phase": "RETURN", "world_enu": [4.0, 14.0, 1.0], "yaw_enu": 0.0},
+    {"phase": "LAND", "world_enu": [4.0, 14.0, 0.055], "yaw_enu": 0.0}
+  ]
+}
