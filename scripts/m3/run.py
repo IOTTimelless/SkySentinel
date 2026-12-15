@@ -53,6 +53,8 @@ class Mission(Trial):
         self.overlay=self.create_publisher(Marker,'/m3/view',20)
         self.create_subscription(Marker,'/planning_vis/frontier',self.frontier,30)
         self.drawn=None
+        self.server=None
+        self.model_ready=False
         self.cfg=cfg
         self.follow_timeout=cfg['timeout_s']
         self.deadline=time.monotonic()+cfg['timeout_s']
@@ -89,6 +91,10 @@ class Mission(Trial):
             self.event('snapshot_retry',attempt=attempt+1,name=path.name)
         raise RuntimeError('MAP_CAPTURE_FAILED')
 
+    def poll(self):
+        if self.model_ready:
+            super().poll()
+
     def warm(self):
         now=time.monotonic()
         return (self.tree.service_is_ready() and self.rays.get_subscription_count()>0
@@ -105,6 +111,8 @@ class Mission(Trial):
     def guard(self):
         if self.cancelled or (self.out/'CANCEL').exists():
             raise InterruptedError('CANCELLED')
+        if self.server is not None and self.server.poll() is not None:
+            raise RuntimeError(f'GAZEBO_EXIT:{self.server.returncode}')
         if time.monotonic()>self.deadline:
             raise TimeoutError('MISSION_TIMEOUT')
         if self.count_publishers(CMD)>1 or any(t.startswith('/fmu/in/') and self.count_publishers(t) for t,_ in self.get_topic_names_and_types()):
@@ -166,6 +174,9 @@ class Mission(Trial):
             msg.header.frame_id='camera_init'
             msg.header.stamp.sec=msg.header.stamp.nanosec=0
             msg.color.a=.42
+            if msg.points and not getattr(self,'seen_frontier',False):
+                self.event('frontier_marker',points=len(msg.points))
+                self.seen_frontier=True
             self.overlay.publish(msg)
 
     def draw(self):
@@ -197,9 +208,12 @@ class Mission(Trial):
         self.spin(.7)
         if self.count_publishers(CMD) or self.get.service_is_ready() or find_conflicting_processes():
             raise RuntimeError('BUSY')
-        spawn('gz',['gzserver','-s','libgazebo_ros_init.so','-s','libgazebo_ros_factory.so',str(world.resolve())])
-        self.spin(40,self.entity.service_is_ready)
+        self.server=spawn('gz',['gzserver','-s','libgazebo_ros_init.so','-s','libgazebo_ros_factory.so',str(world.resolve())])
+        self.spin(40,lambda:self.entity.service_is_ready() and self.get.service_is_ready()
+                  and self.clock>=2.)
+        self.event('world_ready')
         self.spawn('iris_mid360',model.read_text(),4.,14.,.855)
+        self.model_ready=True
         spawn('driver',['ros2','run','sky_sentinel_exploration','gazebo_kinematic_driver',*SIM,'-p','initial_hover_z_cam:=0.8'])
         spawn('tf',['ros2','run','tf2_ros','static_transform_publisher','0','0','0.16','0','0','0','body','mid360_s1_sensor'])
         spawn('octo',['ros2','run','octomap_server','octomap_server_node',*SIM,'-p','frame_id:=camera_init','-p','base_frame_id:=body','-p','resolution:=0.15','-p','sensor_model.max_range:=5.0','-r','cloud_in:=/m3/rays'])

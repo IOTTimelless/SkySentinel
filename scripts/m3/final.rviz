@@ -10,7 +10,10 @@ Visualization Manager:
       Topic:
         Value: /cloud_registered
         Reliability Policy: Best Effort
-      Size (m): 0.045
+      Color Transformer: FlatColor
+      Color: 125; 206; 221
+      Alpha: 0.45
+      Size (m): 0.032
       Style: Flat Squares
     - Class: rviz_default_plugins/PointCloud2
       Enabled: true
