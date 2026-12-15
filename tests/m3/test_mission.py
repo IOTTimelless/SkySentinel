@@ -94,3 +94,19 @@ class TestMission(unittest.TestCase):
         self.assertTrue(chain(rows)[1])
         del rows[11]
         self.assertFalse(chain(rows)[1])
+
+    def test_viewer_cannot_replace_apf_subscriber(self):
+        from unittest.mock import Mock
+        node=Mock()
+        node.pub.get_subscription_count.return_value=1
+        node.cmd.get_subscription_count.return_value=1
+        node.goal.get_subscription_count.return_value=2
+        node.count_publishers.return_value=1
+        node.route.get_subscription_count.return_value=2
+        subscribers=[SimpleNamespace(node_name=n) for n in ('rviz2','global_replan_manager')]
+        node.get_subscriptions_info_by_topic.return_value=subscribers
+        self.assertFalse(Mission.planner_ready(node))
+        subscribers.append(SimpleNamespace(node_name='local_cost_volume_apf'))
+        self.assertFalse(Mission.planner_ready(node))
+        node.route.get_subscription_count.return_value=3
+        self.assertTrue(Mission.planner_ready(node))

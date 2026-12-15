@@ -278,13 +278,24 @@ class Mission(Trial):
             raise RuntimeError('INVALID_MAP')
         return bt
 
+    def planner_ready(self):
+        # RViz and the replan manager also subscribe to the volatile path.
+        # Their presence cannot prove that APF will receive the first route.
+        subscribers=self.get_subscriptions_info_by_topic('/layered_path')
+        return (self.pub.get_subscription_count()>0 and self.cmd.get_subscription_count()>0
+                and self.goal.get_subscription_count()>=2
+                and any(s.node_name=='local_cost_volume_apf' for s in subscribers)
+                and self.route.get_subscription_count()>=len(subscribers)
+                and self.count_publishers('/mode_b/local_cost_points')==1)
+
     def navigate(self,bt,inject):
         self.cmd=self.create_publisher(PositionCommand,CMD,1)
         spawn=self.sup.spawn
         spawn('apf',['ros2','run','my_mission','local_cost_volume_apf',*SIM])
         spawn('manager',[sys.executable,'/workspace/mid360-uav-sim/drone_ws/src/my_mission/my_mission/global_replan_manager.py'])
         spawn('worker',[sys.executable,str(HERE.parent/'m2r1/live.py'),'--worker','--map',str(bt)])
-        self.spin(20,lambda:self.pub.get_subscription_count() and self.cmd.get_subscription_count() and self.goal.get_subscription_count()>=2)
+        self.spin(20,self.planner_ready)
+        self.event('apf_ready',subscribers=self.route.get_subscription_count())
         self.event('owner_acquired',sources=self.count_publishers(CMD))
         for i,g in enumerate(self.results):
             self.safe()
