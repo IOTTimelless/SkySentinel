@@ -59,3 +59,38 @@ class TestMission(unittest.TestCase):
         self.assertIsNotNone(obstruction(cloud,path,.454))
         self.assertIsNone(obstruction(cloud+[0,1,0],path,.454))
         self.assertIsNone(obstruction(cloud[:1],path,.454))
+
+    def test_stream_warmup_requires_continuity(self):
+        from unittest.mock import patch
+        node=SimpleNamespace(tree=SimpleNamespace(service_is_ready=lambda:True),
+            rays=SimpleNamespace(get_subscription_count=lambda:1),p=[0,0,.8],last_gt=9.95,
+            last_rx=dict(raw=9.9,registered=9.9,odom=9.9),stream_start=dict(raw=9.5,registered=7))
+        with patch('run.time.monotonic',return_value=10):
+            self.assertFalse(Mission.warm(node))
+            node.stream_start['raw']=7
+            self.assertTrue(Mission.warm(node))
+            node.last_rx['registered']=9
+            self.assertFalse(Mission.warm(node))
+
+    def test_map_timeout_has_bounded_retries(self):
+        from unittest.mock import Mock
+        tree=Mock()
+        tree.call_async.return_value.done.return_value=False
+        node=SimpleNamespace(tree=tree,spin=Mock(),event=Mock())
+        with self.assertRaisesRegex(RuntimeError,'MAP_CAPTURE_FAILED'):
+            Mission.capture(node,Path('unwritten.bt'))
+        self.assertEqual(tree.remove_pending_request.call_count,3)
+        self.assertEqual(node.event.call_count,3)
+
+    def test_missing_first_recovery_cannot_borrow_second_motion(self):
+        from audit import chain
+        rows=[]
+        for i in (0,1):
+            for key in ('spawn_request','raw_hit','registered_hit','cost_hit','map_update',
+                        'invalid','revoked','stale_rejected','apf_input','apf','accepted','motion'):
+                rows.append(dict(event=key,wall=len(rows),revision=i+int(key=='map_update'),
+                    version=i+int(key in ('accepted','motion')),old=i,delta=[[1,2,3]],
+                    digest='base:version',kind='GLOBAL',reason='BLOCKED_STEP',path=[[0,0,0]],p=[.1,0,0]))
+        self.assertTrue(chain(rows)[1])
+        del rows[11]
+        self.assertFalse(chain(rows)[1])
