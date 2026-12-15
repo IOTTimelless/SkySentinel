@@ -21,6 +21,7 @@ from sensor_msgs.msg import PointCloud2
 from sensor_msgs_py.point_cloud2 import read_points
 from std_msgs.msg import String,Bool
 from gazebo_msgs.srv import SpawnEntity
+from rosgraph_msgs.msg import Clock
 
 ROOT=Path(__file__).resolve().parents[2]
 sys.path[:0]=[str(ROOT/'scripts'),str(ROOT/'scripts/m2')]
@@ -85,7 +86,21 @@ def main(out):
     state=dict(revision=0,active=None,requested=False,spawned=False)
     keys=set()
     samples={}
+    def clock(msg):
+        state['clock']=msg.clock.sec+msg.clock.nanosec/1e9
+    node.create_subscription(Clock,'/clock',clock,qos_profile_sensor_data)
+    def fresh(name,msg):
+        t=stamp(msg)
+        if 'clock' not in state or t<=samples.get(name,-1):
+            return False
+        age=state['clock']-t
+        if abs(age)>.60:
+            event('clock_mismatch',source=name,stamp=t,age=age)
+            return False
+        samples[name]=t
+        return True
     def raw(msg):
+        if not fresh('raw',msg) or msg.header.frame_id!='mid360_s1_sensor':return
         pts=voxels(msg)
         # Sensor rig has zero yaw, fixed position; front of post is at x=0.84.
         hit=pts[(abs(pts[:,0]-.84)<.10)&(abs(pts[:,1])<.20)&(abs(pts[:,2])<.6)]
@@ -115,6 +130,12 @@ def main(out):
         if not r['feasible']:
             event('no_route',reason=r['reason'])
             return
+        path=r['path']
+        if (len(path)<2 or path[0]!=START or path[-1]!=GOAL or r['frame']!='camera_init'
+                or not np.isfinite(path).all()
+                or any(vol.segment(a,b)<=0 for a,b in zip(path,path[1:]))):
+            event('invalid_candidate',revision=d['revision'])
+            return
         state['active']=r
         publish(r['path'])
         (out/f'path_{d["revision"]}.json').write_text(json.dumps(r))
@@ -124,8 +145,7 @@ def main(out):
     def cloud(msg,local):
         name='cost' if local else 'registered'
         t=stamp(msg)
-        if t <= samples.get(name,-1):return
-        samples[name]=t
+        if not fresh(name,msg):return
         if msg.header.frame_id!='camera_init':return
         pts=voxels(msg)
         # Test instrument: predeclared ROI around the inserted column. Use only returns,
@@ -136,7 +156,7 @@ def main(out):
             state['background_'+name]=len(hit)
             return
         if not state.get(name):
-            state[name]=True;event(name+'_hit',stamp=t,count=len(hit))
+            state[name]=t;event(name+'_hit',stamp=t,count=len(hit),age=state['clock']-t)
         if local and state.get('registered'):
             ijk=np.floor((hit-vol.origin)/vol.res).astype(int)
             delta={tuple(map(int,q)) for q in ijk if np.all(q>=0) and np.all(q<vol.cells.shape[::-1])}-keys
@@ -153,9 +173,14 @@ def main(out):
                 event('revoked',blocked=blocked,revision=state['revision'])
             if state['requested']:request()
     def velocity(msg):
-        if state.get('cost') and not state.get('velocity_seen'):
-            state['velocity_seen']=True
-            event('apf_suggestion',stamp=stamp(msg),vx=msg.twist.linear.x,vy=msg.twist.linear.y)
+        if not state.get('cost') or 'proposal' in state or stamp(msg)<state['cost']:
+            return
+        if msg.header.frame_id!='camera_init' or not fresh('velocity',msg):return
+        v=msg.twist.linear
+        step=np.array(START)+.2*np.array([v.x,v.y,v.z])
+        if not np.isfinite(step).all():return
+        state['proposal']=step.tolist()
+        event('apf_suggestion',stamp=stamp(msg),vx=v.x,vy=v.y,vz=v.z)
     def on_goal(msg):
         if state['requested']: request()
     node.create_subscription(String,'/r1/candidate',candidate,10)
@@ -206,10 +231,20 @@ def main(out):
             event('spawn_request');entity('r1_post',xml,5.,14.,1.4);state['spawned']=True
             if not spin(8,lambda:state['revision']>0):raise RuntimeError('no new sensor-supported cells')
             pub.publish(packet(dict(revision=0,keys=[])))  # delayed old request; its real DDS reply must be rejected
-            event('local_abort',reason='original corridor invalid; no certified local bypass')
+            if not spin(2,lambda:'proposal' in state and state.get('raw')):
+                raise RuntimeError('missing raw hit or post-update APF evidence')
+            # The rig is stationary. A velocity alone cannot certify an entire bypass.
+            step=state['proposal']
+            bound=min(vol.segment(START,step),vol.segment(step,GOAL))
+            if bound>0:
+                event('local_candidate',path=[START,step,GOAL],bound=bound)
+                raise RuntimeError('local route available, global failure case not exercised')
+            event('local_abort',reason='APF step and straight continuation blocked',bound=bound)
             state['requested']=True;notice.publish(Bool(data=True))
             if not spin(10,lambda:bool(state['active'])):raise RuntimeError('replacement missing')
             spin(3)
+            if not state['active']:
+                raise RuntimeError('no current route after map updates')
             event('end',keys=sorted(keys),active=bool(state['active']),stamp_last=samples)
     finally:
         isolation()
