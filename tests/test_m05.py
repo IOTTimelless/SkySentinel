@@ -89,10 +89,33 @@ class PreflightTests(unittest.TestCase):
             self.assertIsNone(other.poll())
             other.terminate(); other.wait(timeout=5)
 
+    def test_stationarity_requires_consecutive_stable_poses(self):
+        unstable=['4 14 0.3 0 0 0','4 14 0.06 0 0 0','4 14 0.055 0 0 0','4 14 0.055 0 0 0','4 14 0.055 0 0 0']
+        with mock.patch.object(m05,'command',side_effect=unstable), mock.patch.object(m05.time,'sleep'):
+            m05.wait_for_model_settled(attempts=5)
+        with mock.patch.object(m05,'command',return_value='4 14 0.3 0 0 0'), mock.patch.object(m05.time,'sleep'):
+            with self.assertRaises(RuntimeError):m05.wait_for_model_settled(attempts=2)
+
     def test_existing_clock_publisher_blocks_start(self):
         with mock.patch.object(m05, 'command', side_effect=['', '/clock\n', 'Type: rosgraph_msgs/msg/Clock\nPublisher count: 1\nSubscription count: 0\n']):
             with self.assertRaisesRegex(RuntimeError, '/clock'):
                 m05.check_ros_graph()
+
+    def test_temporary_imu_adapter_keeps_existing_noise_and_supplies_missing_axes(self):
+        import xml.etree.ElementTree as ET
+        tree=ET.ElementTree(ET.fromstring("<sdf><model><link name='ros_imu_link'><sensor name='ros_imu_sensor' type='imu'><imu><angular_velocity><x><noise type='gaussian'><stddev>0.02</stddev></noise></x></angular_velocity></imu></sensor></link></model></sdf>"))
+        m05.ensure_imu_noise_entries(tree)
+        imu=tree.getroot().find('.//sensor/imu')
+        self.assertEqual(imu.findtext('angular_velocity/x/noise/stddev'),'0.02')
+        self.assertEqual(len(imu.findall('.//noise')),6)
+        self.assertEqual(imu.find('linear_acceleration/z/noise').get('type'),'none')
+
+    def test_sensor_extrinsics_derived_from_model(self):
+        import xml.etree.ElementTree as ET
+        model=ET.fromstring("<model><link name='ros_imu_link'><pose>0 0 0.02 0 0 0</pose></link><link name='mid360_link'><pose>0 0 0.16 0 0 0</pose></link></model>")
+        self.assertAlmostEqual(m05.lidar_imu_offset(model), 0.14)
+        model.find("link[@name='mid360_link']/pose").text='0 0 0.16 0 0 1'
+        with self.assertRaises(ValueError):m05.lidar_imu_offset(model)
 
     def test_px4_status_refuses_armed_or_offboard(self):
         m05.validate_vehicle_status('arming_state: 1\nnav_state: 0\n')
