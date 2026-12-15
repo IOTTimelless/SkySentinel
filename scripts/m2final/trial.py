@@ -27,13 +27,16 @@ def xyz(p):
     return np.array([p.x,p.y,p.z])
 
 class Trial(Node):
-    def __init__(self,out,case):
+    def __init__(self,out,case,*,defer=False):
         super().__init__('final_feedback')
         self.out,self.case=out,case
         out.mkdir(parents=True,exist_ok=False)
         self.sup=ProcessGroupSupervisor(out)
         self.log=(out/'events.jsonl').open('w',buffering=1)
-        self.vol=Volume(BT,None)
+        self.vol=None if defer else Volume(BT)
+        self.target=GOAL
+        self.yaw=0.
+        self.goal_id=""
         self.keys=set()
         self.rev=self.version=0
         self.clock=0.
@@ -46,7 +49,7 @@ class Trial(Node):
         self.boxes=[]
         self.state='WAIT'
         self.goal_rx=0
-        self.cmd=self.create_publisher(PositionCommand,'/planning/pos_cmd',1)
+        self.cmd=None if defer else self.create_publisher(PositionCommand,'/planning/pos_cmd',1)
         self.pub=self.create_publisher(String,'/r1/request',10)
         self.route=self.create_publisher(RosPath,'/layered_path',10)
         self.goal=self.create_publisher(PoseStamped,'/mode_b/goal',10)
@@ -94,6 +97,8 @@ class Trial(Node):
                     self.event(key,t=stamp(m),p=p.tolist())
                     if key=='gt':
                         self.p=p
+                        q=m.state.pose.orientation
+                        self.actual_yaw=2*math.atan2(q.z,q.w)
                         self.last_gt=time.monotonic()
                         self.points.append(p.tolist())
             self.pending[key]=self.get.call_async(GetEntityState.Request(name=name,reference_frame='world'))
@@ -110,7 +115,10 @@ class Trial(Node):
         pts=voxels(m)
         if self.case=='geometry' and n!='cost':
             np.save(self.out/f'{n}_{round(t*1e9)}.npy',pts)
-        if n=='raw':pts=pts+self.p+[0,0,.16]
+        if n=='raw':
+            yaw=getattr(self,'actual_yaw',0.)
+            c,s=math.cos(yaw),math.sin(yaw)
+            pts=pts@np.array([[c,s,0],[-s,c,0],[0,0,1]])+self.p+[0,0,.16]
         if self.watch is None:return
         x,y,w=self.watch
         hit=pts[(abs(pts[:,0]-x)<.32)&(abs(pts[:,1]-y)<w/2+.14)&(abs(pts[:,2]-1.5)<1.1)]
@@ -141,7 +149,7 @@ class Trial(Node):
     def receive(self,m):
         d=json.loads(m.data)
         r=d['route']
-        if d['revision']!=self.rev or r['map_version']!=self.vol.version_id:
+        if d.get('goal_id','')!=self.goal_id or d['revision']!=self.rev or r['map_version']!=self.vol.version_id:
             self.event('stale_rejected',old=d['revision'])
         elif self.active or self.replies:
             self.event('duplicate_rejected')
@@ -150,12 +158,13 @@ class Trial(Node):
             self.replies.append(r)
 
     def echo(self,m):
-        if m.header.frame_id=='camera_init' and math.dist(xyz(m.pose.position),GOAL)<1e-6:
+        if m.header.frame_id=='camera_init' and math.dist(xyz(m.pose.position),self.target)<1e-6:
             self.goal_rx+=1
 
     def send(self,p):
         m=PositionCommand()
         m.header.frame_id='camera_init'
+        m.yaw=float(self.yaw)
         m.trajectory_id=self.version
         m.trajectory_flag=m.TRAJECTORY_STATUS_READY
         m.position.x,m.position.y,m.position.z=map(float,p)
@@ -183,7 +192,7 @@ class Trial(Node):
         self.event('revoked')
 
     def accept(self,path,kind):
-        if len(path)<2 or not np.isfinite(path).all() or path[-1]!=GOAL or math.dist(self.p,path[0])>.02:
+        if len(path)<2 or not np.isfinite(path).all() or path[-1]!=self.target or math.dist(self.p,path[0])>.02:
             raise ValueError('invalid endpoints')
         path=[self.p.tolist()]+path[1:]
         gap=min(self.vol.segment(a,b) for a,b in zip(path,path[1:]))
@@ -198,7 +207,7 @@ class Trial(Node):
 
     def request(self):
         self.replies.clear()
-        req=dict(revision=self.rev,keys=sorted(self.keys),start=self.p.tolist(),goal=GOAL)
+        req=dict(goal_id=self.goal_id,revision=self.rev,keys=sorted(self.keys),start=self.p.tolist(),goal=self.target)
         self.pub.publish(packet(req))
         self.pub.publish(packet(req))
         self.event('request')
@@ -273,27 +282,33 @@ class Trial(Node):
         self.hits={}
         old=self.rev
         self.spawn(name,xml,x+4,y+14,1.4)
+        self.recover_route(old)
+
+    def compute(self,fn,*args,**kwargs):
+        return fn(*args,**kwargs)
+
+    def recover_route(self,old):
         self.spin(4,lambda:self.rev>old and not self.active)
-        self.pub.publish(packet(dict(revision=old,keys=[])))
+        self.pub.publish(packet(dict(goal_id=self.goal_id,revision=old,keys=[])))
         self.spin(.85)
         self.watch=None
         self.event('snapshot',count=len(self.keys))
         self.event("apf_input",stamp=stamp(self.measured),points=self.measured.width)
         start=self.p.tolist()
-        route=dict(path=[start]+self.paths[1][self.index:],goal=GOAL,start=start)
-        trace,reason=local_trial(self.vol,route,measured_cloud=self.measured)
+        route=dict(path=[start]+self.paths[1][self.index:],goal=self.target,start=start)
+        trace,reason=self.compute(local_trial,self.vol,route,measured_cloud=self.measured)
         self.event('apf',reason=reason,trace=trace)
-        if reason=='ARRIVED' and self.vol.segment(trace[-1],GOAL)>0:
-            self.accept(trace+[GOAL],'APF')
+        if reason=='ARRIVED' and self.vol.segment(trace[-1],self.target)>0:
+            self.accept(trace+[self.target],'APF')
             return
         # Preserve safe APF progress even when it cannot finish on its own.
         if self.case=='offset' and len(trace)>1:
-            tail=recover(self.vol,trace[-1],GOAL)
+            tail=recover(self.vol,trace[-1],self.target)
             if tail:
                 self.accept(trace+tail[1:],'APF + LOCAL RECOVERY')
                 return
-        local=recover(self.vol,start,GOAL)
-        if local and len(self.boxes)==1:
+        local=self.compute(recover,self.vol,start,self.target)
+        if local and (self.rev==1 if self.case=="mission" else len(self.boxes)==1):
             self.accept(local,'LOCAL RECOVERY')
             return
         self.event('global_required',fallback_available=local is not None)
@@ -318,7 +333,7 @@ class Trial(Node):
         self.spin(3,lambda:self.samples.get('cost',0.)>after and time.monotonic()-self.last_gt<.2)
         initial=self.p.copy()
         moved=False
-        end=time.monotonic()+65
+        end=time.monotonic()+getattr(self,"follow_timeout",65)
         while self.active and time.monotonic()<end:
             self.spin(.065)
             if not self.active:return
@@ -368,7 +383,7 @@ class Trial(Node):
         self.event('isolated',sources=self.count_publishers('/planning/pos_cmd'))
         g=PoseStamped()
         g.header.frame_id='camera_init'
-        g.pose.position=Point(x=GOAL[0],z=GOAL[2])
+        g.pose.position=Point(x=self.target[0],z=self.target[2])
         self.goal.publish(g)
         if not self.request():raise RuntimeError('initial route')
         self.spin(4 if viz else 1.)

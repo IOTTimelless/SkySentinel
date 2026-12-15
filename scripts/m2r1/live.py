@@ -51,9 +51,9 @@ def apply_snapshot(v, keys):
 
 
 class Worker(Node):
-    def __init__(self):
+    def __init__(self,bt=BT):
         super().__init__('r1_planning_worker')
-        self.vol=Volume(BT,None)
+        self.vol=Volume(bt)
         self.baseline=self.vol.cells.copy()
         self.planner=Planner(self.vol)
         self.pub=self.create_publisher(String,'/r1/candidate',10)
@@ -71,7 +71,7 @@ class Worker(Node):
                 route=self.planner.plan(start,goal,0.,edge_margin=margin)
                 if route['feasible'] or route.get('reason')=='no layered route':
                     break
-        self.pub.publish(packet(dict(revision=req['revision'],route=route,generated=time.monotonic())))
+        self.pub.publish(packet(dict(goal_id=req.get('goal_id',''),revision=req['revision'],route=route,generated=time.monotonic())))
 
 
 def main(out):
@@ -256,12 +256,13 @@ def main(out):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
+    parser.add_argument('--map',type=Path,default=BT)
     parser.add_argument('--worker',action='store_true')
     parser.add_argument('--out',type=Path)
     args=parser.parse_args()
     rclpy.init()
     try:
-        if args.worker:rclpy.spin(Worker())
+        if args.worker:rclpy.spin(Worker(args.map))
         else:main(args.out)
     finally:
         if rclpy.ok():rclpy.shutdown()
