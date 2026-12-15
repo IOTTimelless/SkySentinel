@@ -1,0 +1,100 @@
+{
+  "timestamp_wall_elapsed_s": 3.812,
+  "sim_time_s": null,
+  "enable_real_control": false,
+  "triggered": true,
+  "terminated": true,
+  "termination_reason": "COVERAGE_TARGET_REACHED",
+  "termination_detail": "coverage_ratio=0.922 >= target=0.900",
+  "counts": {
+    "odom": 76,
+    "cloud_registered": 38,
+    "sdf_map_local": 58,
+    "bspline": 0,
+    "pos_cmd": 0
+  },
+  "active_frontier_clusters": 10,
+  "active_frontier_cells": 2012,
+  "last_pos_cmd_speed_mps": 0.0,
+  "last_pos_cmd_flag": 0,
+  "latest_odom_world": [
+    4.0,
+    14.0,
+    0.855
+  ],
+  "isolation_audit": {
+    "ok": true,
+    "enable_real_control": false,
+    "px4_control_publishers": {
+      "/fmu/in/offboard_control_mode": 0,
+      "/fmu/in/trajectory_setpoint": 0,
+      "/fmu/in/vehicle_command": 0
+    },
+    "conflicting_nodes": [],
+    "reasons": []
+  },
+  "coverage": {
+    "covered_2d_cells": 166,
+    "total_box_2d_cells": 180,
+    "covered_area_m2": 41.5,
+    "total_box_area_m2": 45.0,
+    "coverage_ratio": 0.9222,
+    "occupied_3d_voxels": 240,
+    "occupied_volume_m3": 3.75,
+    "path_length_m": 0.0,
+    "elapsed_s": 3.812,
+    "efficiency_m2_per_s": 10.886,
+    "efficiency_m2_per_m": 0.0,
+    "visited_zones": [
+      "A"
+    ],
+    "zone_coverage": {
+      "A": {
+        "name": "takeoff_landing",
+        "covered_area_m2": 25.0,
+        "box_zone_area_m2": 25.0,
+        "coverage_ratio": 1.0,
+        "robot_samples": 76
+      },
+      "B": {
+        "name": "main_corridor",
+        "covered_area_m2": 16.0,
+        "box_zone_area_m2": 16.0,
+        "coverage_ratio": 1.0,
+        "robot_samples": 0
+      }
+    }
+  },
+  "history": {
+    "trajectory_count": 0,
+    "unique_traj_ids": [],
+    "unique_target_zones": [],
+    "zone_transitions": [
+      {
+        "timestamp_s": 0.035,
+        "from_zone": "INIT",
+        "to_zone": "A",
+        "world_xyz": [
+          4.0,
+          14.0,
+          0.855
+        ]
+      }
+    ],
+    "frontier_snapshot_count": 200,
+    "max_active_frontier_clusters": 10,
+    "trajectories": [],
+    "events": [
+      {
+        "timestamp_s": 3.812,
+        "kind": "FUEL_TRIGGERED",
+        "detail": "Published /move_base_simple/goal at camera_init=(0.0, 0.0, 0.8)"
+      },
+      {
+        "timestamp_s": 3.812,
+        "kind": "TERMINATED:COVERAGE_TARGET_REACHED",
+        "detail": "coverage_ratio=0.922 >= target=0.900"
+      }
+    ]
+  }
+}

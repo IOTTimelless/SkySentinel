@@ -1,0 +1,83 @@
+{
+  "result": {
+    "state": "ABORTED",
+    "error": "TimeoutError('<function Trial.follow.<locals>.<lambda> at 0x7098d53515a0>')",
+    "targets": [
+      {
+        "id": "A1",
+        "xyz": [
+          0.0,
+          0.0,
+          2.0
+        ],
+        "yaw": 0.0,
+        "type": "station",
+        "status": "ABORTED"
+      },
+      {
+        "id": "A2",
+        "xyz": [
+          2.1,
+          0.0,
+          2.0
+        ],
+        "yaw": 0.0,
+        "type": "inspection",
+        "status": "PENDING"
+      },
+      {
+        "id": "A3",
+        "xyz": [
+          2.1,
+          -1.0,
+          2.0
+        ],
+        "yaw": 0.5,
+        "type": "inspection",
+        "status": "PENDING"
+      }
+    ]
+  },
+  "exploration": [
+    {
+      "event": "exploration_end",
+      "wall": 11613.659487936,
+      "sim": 10.0,
+      "revision": 0,
+      "version": 0,
+      "reason": "COVERAGE_TARGET_REACHED",
+      "p": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "coverage": 0.9222
+    }
+  ],
+  "map": [
+    {
+      "event": "snapshot_ready",
+      "wall": 11618.289526772,
+      "sim": 14.6,
+      "revision": 0,
+      "version": 0,
+      "digest": "0470a9eee0eb7ad353e7f0eb00cccf0f59391836d3a3dd10e87270014ccc7b7a:b26e2f224e058258",
+      "counts": [
+        27694,
+        54955,
+        6451
+      ],
+      "p": [
+        -1.111423547989153,
+        0.5251896344750708,
+        1.5706445127330189
+      ],
+      "gaps": [
+        0.3018369370055833,
+        0.2071237158438171,
+        0.8071237158438171,
+        0.5047180210594471
+      ]
+    }
+  ]
+}

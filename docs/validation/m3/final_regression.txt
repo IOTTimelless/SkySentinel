@@ -1,0 +1,17 @@
+Finished <<< sky_sentinel_exploration [1.60s]
+Finished <<< sky_sentinel_motion_test [1.62s]
+Finished <<< sky_sentinel_world [1.68s]
+CMake Warning (dev) at /usr/share/cmake-3.22/Modules/FindPackageHandleStandardArgs.cmake:438 (message):
+Finished <<< sky_sentinel_gt_plugin [13.2s]
+Summary: 4 packages finished [13.5s]
+/workspace/SkySentinel/logs/m3-clean-0413e79/drone_ws/install/sky_sentinel_exploration
+Ran 12 tests in 0.041s
+OK
+Ran 27 tests in 0.365s
+OK
+Ran 2 tests in 0.003s
+OK
+Ran 2 tests in 0.000s
+OK
+Ran 10 tests in 0.025s
+OK

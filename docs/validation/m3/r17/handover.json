@@ -1,0 +1,161 @@
+{
+  "timestamp_wall_elapsed_s": 5.425,
+  "sim_time_s": null,
+  "enable_real_control": false,
+  "triggered": true,
+  "terminated": true,
+  "termination_reason": "COVERAGE_TARGET_REACHED",
+  "termination_detail": "coverage_ratio=0.922 >= target=0.900",
+  "counts": {
+    "odom": 108,
+    "cloud_registered": 54,
+    "sdf_map_local": 86,
+    "bspline": 3,
+    "pos_cmd": 177
+  },
+  "active_frontier_clusters": 8,
+  "active_frontier_cells": 1687,
+  "last_pos_cmd_speed_mps": 1.183,
+  "last_pos_cmd_flag": 1,
+  "latest_odom_world": [
+    3.403,
+    14.83,
+    1.421
+  ],
+  "isolation_audit": {
+    "ok": true,
+    "enable_real_control": false,
+    "px4_control_publishers": {
+      "/fmu/in/offboard_control_mode": 0,
+      "/fmu/in/trajectory_setpoint": 0,
+      "/fmu/in/vehicle_command": 0
+    },
+    "conflicting_nodes": [],
+    "reasons": []
+  },
+  "coverage": {
+    "covered_2d_cells": 166,
+    "total_box_2d_cells": 180,
+    "covered_area_m2": 41.5,
+    "total_box_area_m2": 45.0,
+    "coverage_ratio": 0.9222,
+    "occupied_3d_voxels": 252,
+    "occupied_volume_m3": 3.938,
+    "path_length_m": 1.191,
+    "elapsed_s": 5.425,
+    "efficiency_m2_per_s": 7.6497,
+    "efficiency_m2_per_m": 34.8435,
+    "visited_zones": [
+      "A"
+    ],
+    "zone_coverage": {
+      "A": {
+        "name": "takeoff_landing",
+        "covered_area_m2": 25.0,
+        "box_zone_area_m2": 25.0,
+        "coverage_ratio": 1.0,
+        "robot_samples": 108
+      },
+      "B": {
+        "name": "main_corridor",
+        "covered_area_m2": 16.0,
+        "box_zone_area_m2": 16.0,
+        "coverage_ratio": 1.0,
+        "robot_samples": 0
+      }
+    }
+  },
+  "history": {
+    "trajectory_count": 3,
+    "unique_traj_ids": [
+      1,
+      2,
+      3
+    ],
+    "unique_target_zones": [
+      "A"
+    ],
+    "zone_transitions": [
+      {
+        "timestamp_s": 0.037,
+        "from_zone": "INIT",
+        "to_zone": "A",
+        "world_xyz": [
+          4.0,
+          14.0,
+          0.855
+        ]
+      }
+    ],
+    "frontier_snapshot_count": 158,
+    "max_active_frontier_clusters": 10,
+    "trajectories": [
+      {
+        "traj_id": 1,
+        "timestamp_s": 3.65,
+        "start_world": [
+          3.982,
+          14.026,
+          0.834
+        ],
+        "end_world": [
+          3.074,
+          16.4,
+          1.476
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 2.621
+      },
+      {
+        "traj_id": 2,
+        "timestamp_s": 4.55,
+        "start_world": [
+          3.85,
+          14.209,
+          0.984
+        ],
+        "end_world": [
+          2.917,
+          15.222,
+          1.949
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.681
+      },
+      {
+        "traj_id": 3,
+        "timestamp_s": 5.26,
+        "start_world": [
+          3.611,
+          14.63,
+          1.205
+        ],
+        "end_world": [
+          2.68,
+          15.774,
+          1.372
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.484
+      }
+    ],
+    "events": [
+      {
+        "timestamp_s": 3.422,
+        "kind": "FUEL_TRIGGERED",
+        "detail": "Published /move_base_simple/goal at camera_init=(0.0, 0.0, 0.8)"
+      },
+      {
+        "timestamp_s": 3.424,
+        "kind": "TERMINATED:COVERAGE_TARGET_REACHED",
+        "detail": "coverage_ratio=0.922 >= target=0.900"
+      }
+    ]
+  }
+}

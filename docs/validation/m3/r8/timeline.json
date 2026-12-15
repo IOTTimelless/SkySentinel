@@ -1,0 +1,291 @@
+[
+  {
+    "event": "world_ready",
+    "wall": 11605.048469336,
+    "sim": 2.0,
+    "revision": 0,
+    "version": 0
+  },
+  {
+    "event": "spawn_response",
+    "wall": 11605.749728429,
+    "sim": 2.1,
+    "revision": 0,
+    "version": 0,
+    "name": "iris_mid360",
+    "success": true
+  },
+  {
+    "event": "exploring",
+    "wall": 11609.29877092,
+    "sim": 5.6,
+    "revision": 0,
+    "version": 0,
+    "args": [
+      "coverage_target_ratio:=0.9",
+      "max_duration_s:=60.0",
+      "no_frontier_idle_s:=18.0",
+      "planning_stall_s:=30.0",
+      "box_min_x:=-2.0",
+      "box_min_world_x:=2.0",
+      "box_min_y:=-2.5",
+      "box_min_world_y:=11.5",
+      "box_min_z:=0.65",
+      "box_min_world_z:=0.7050000000000001",
+      "box_max_x:=7.0",
+      "box_max_world_x:=11.0",
+      "box_max_y:=2.5",
+      "box_max_world_y:=16.5",
+      "box_max_z:=2.2",
+      "box_max_world_z:=2.2550000000000003"
+    ]
+  },
+  {
+    "event": "frontier_marker",
+    "wall": 11612.927098152,
+    "sim": 9.2,
+    "revision": 0,
+    "version": 0,
+    "points": 541
+  },
+  {
+    "event": "exploration_end",
+    "wall": 11613.659487936,
+    "sim": 10.0,
+    "revision": 0,
+    "version": 0,
+    "reason": "COVERAGE_TARGET_REACHED",
+    "p": [
+      0.0,
+      0.0,
+      0.8
+    ],
+    "coverage": 0.9222
+  },
+  {
+    "event": "handover_probe",
+    "wall": 11615.801115181,
+    "sim": 12.1,
+    "revision": 0,
+    "version": 0,
+    "gap": -0.32407233813128944,
+    "p": [
+      -0.45161851289061206,
+      0.0773473931804407,
+      1.1070614759568564
+    ]
+  },
+  {
+    "event": "handover_probe",
+    "wall": 11616.316202423,
+    "sim": 12.6,
+    "revision": 0,
+    "version": 0,
+    "gap": -0.07032318598647919,
+    "p": [
+      -0.7201599457167989,
+      0.21604762928075338,
+      1.2873560109303646
+    ]
+  },
+  {
+    "event": "handover_probe",
+    "wall": 11616.844406552,
+    "sim": 13.1,
+    "revision": 0,
+    "version": 0,
+    "gap": 0.1963091847041542,
+    "p": [
+      -1.0657956615789645,
+      0.4825897388579623,
+      1.5384786999354891
+    ]
+  },
+  {
+    "event": "handover_start",
+    "wall": 11616.845281436,
+    "sim": 13.1,
+    "revision": 0,
+    "version": 0,
+    "counts": {
+      "odom": 132,
+      "cloud_registered": 66,
+      "sdf_map_local": 116,
+      "bspline": 4,
+      "pos_cmd": 280
+    },
+    "coverage": 0.9222
+  },
+  {
+    "event": "owner_released",
+    "wall": 11618.221045997,
+    "sim": 14.5,
+    "revision": 0,
+    "version": 0,
+    "sources": 0
+  },
+  {
+    "event": "snapshot_ready",
+    "wall": 11618.289526772,
+    "sim": 14.6,
+    "revision": 0,
+    "version": 0,
+    "digest": "0470a9eee0eb7ad353e7f0eb00cccf0f59391836d3a3dd10e87270014ccc7b7a:b26e2f224e058258",
+    "counts": [
+      27694,
+      54955,
+      6451
+    ],
+    "p": [
+      -1.111423547989153,
+      0.5251896344750708,
+      1.5706445127330189
+    ],
+    "gaps": [
+      0.3018369370055833,
+      0.2071237158438171,
+      0.8071237158438171,
+      0.5047180210594471
+    ]
+  },
+  {
+    "event": "owner_acquired",
+    "wall": 11619.442743182,
+    "sim": 15.7,
+    "revision": 0,
+    "version": 0,
+    "sources": 1
+  },
+  {
+    "event": "target",
+    "wall": 11619.443151524,
+    "sim": 15.7,
+    "revision": 0,
+    "version": 0,
+    "target": {
+      "id": "A1",
+      "xyz": [
+        0.0,
+        0.0,
+        2.0
+      ],
+      "yaw": 0.0,
+      "type": "station",
+      "status": "ACTIVE"
+    },
+    "digest": "0470a9eee0eb7ad353e7f0eb00cccf0f59391836d3a3dd10e87270014ccc7b7a:b26e2f224e058258"
+  },
+  {
+    "event": "request",
+    "wall": 11619.443634488,
+    "sim": 15.7,
+    "revision": 0,
+    "version": 0
+  },
+  {
+    "event": "generated",
+    "wall": 11619.471424824,
+    "sim": 15.8,
+    "revision": 0,
+    "version": 0,
+    "generated": 11619.470896349
+  },
+  {
+    "event": "accepted",
+    "wall": 11619.475088909,
+    "sim": 15.8,
+    "revision": 0,
+    "version": 1,
+    "kind": "GLOBAL",
+    "path": [
+      [
+        -1.111423547989153,
+        0.5251896344750708,
+        1.5706445127330189
+      ],
+      [
+        -1.125,
+        0.5250000000000004,
+        1.5
+      ],
+      [
+        -0.9750000000000001,
+        0.5250000000000004,
+        1.5
+      ],
+      [
+        -0.8250000000000002,
+        0.5250000000000004,
+        1.5
+      ],
+      [
+        -0.6749999999999998,
+        0.5250000000000004,
+        1.5
+      ],
+      [
+        -0.5249999999999999,
+        0.375,
+        1.75
+      ],
+      [
+        -0.375,
+        0.375,
+        1.75
+      ],
+      [
+        -0.2250000000000001,
+        0.22499999999999964,
+        1.75
+      ],
+      [
+        -0.07500000000000018,
+        0.22499999999999964,
+        1.75
+      ],
+      [
+        0.07500000000000018,
+        0.07500000000000018,
+        2.0
+      ],
+      [
+        0.0,
+        0.0,
+        2.0
+      ]
+    ],
+    "gap": 0.06458441852715778,
+    "digest": "0470a9eee0eb7ad353e7f0eb00cccf0f59391836d3a3dd10e87270014ccc7b7a:b26e2f224e058258"
+  },
+  {
+    "event": "duplicate_rejected",
+    "wall": 11619.495566414,
+    "sim": 15.8,
+    "revision": 0,
+    "version": 1
+  },
+  {
+    "event": "abort",
+    "wall": 11622.495360335,
+    "sim": 18.8,
+    "revision": 0,
+    "version": 1,
+    "reason": "TimeoutError('<function Trial.follow.<locals>.<lambda> at 0x7098d53515a0>')"
+  },
+  {
+    "event": "revoked",
+    "wall": 11622.495899263,
+    "sim": 18.8,
+    "revision": 0,
+    "version": 1
+  },
+  {
+    "event": "end",
+    "wall": 11622.495922741,
+    "sim": 18.8,
+    "revision": 0,
+    "version": 1,
+    "state": "ABORTED",
+    "error": "TimeoutError('<function Trial.follow.<locals>.<lambda> at 0x7098d53515a0>')"
+  }
+]

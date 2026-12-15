@@ -1,0 +1,39 @@
+{
+  "state": "ABORTED",
+  "error": "TimeoutError('<function Trial.follow.<locals>.<lambda> at 0x7098d53515a0>')",
+  "targets": [
+    {
+      "id": "A1",
+      "xyz": [
+        0.0,
+        0.0,
+        2.0
+      ],
+      "yaw": 0.0,
+      "type": "station",
+      "status": "ABORTED"
+    },
+    {
+      "id": "A2",
+      "xyz": [
+        2.1,
+        0.0,
+        2.0
+      ],
+      "yaw": 0.0,
+      "type": "inspection",
+      "status": "PENDING"
+    },
+    {
+      "id": "A3",
+      "xyz": [
+        2.1,
+        -1.0,
+        2.0
+      ],
+      "yaw": 0.5,
+      "type": "inspection",
+      "status": "PENDING"
+    }
+  ]
+}

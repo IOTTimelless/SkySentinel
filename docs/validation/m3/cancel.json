@@ -1,0 +1,92 @@
+{
+  "result": {
+    "state": "CANCELLED",
+    "error": "InterruptedError('CANCELLED')",
+    "targets": [
+      {
+        "id": "A1",
+        "xyz": [
+          0.0,
+          0.0,
+          2.0
+        ],
+        "yaw": 0.0,
+        "type": "station",
+        "status": "CANCELLED"
+      },
+      {
+        "id": "A2",
+        "xyz": [
+          2.1,
+          0.0,
+          2.0
+        ],
+        "yaw": 0.0,
+        "type": "inspection",
+        "status": "PENDING"
+      },
+      {
+        "id": "A3",
+        "xyz": [
+          2.1,
+          -1.0,
+          2.0
+        ],
+        "yaw": 0.5,
+        "type": "inspection",
+        "status": "PENDING"
+      }
+    ]
+  },
+  "events": [
+    {
+      "event": "motion",
+      "wall": 12323.786643559,
+      "sim": 15.5,
+      "revision": 0,
+      "version": 1,
+      "p": [
+        1.673949764793245,
+        0.053145623222722094,
+        1.5061215445788148
+      ]
+    },
+    {
+      "event": "abort",
+      "wall": 12323.881118729,
+      "sim": 15.6,
+      "revision": 0,
+      "version": 1,
+      "reason": "InterruptedError('CANCELLED')"
+    },
+    {
+      "event": "command",
+      "wall": 12323.881409285,
+      "sim": 15.6,
+      "revision": 0,
+      "version": 1,
+      "ref": [
+        1.673949764793245,
+        0.053145623222722094,
+        1.5061215445788148
+      ],
+      "hold": true
+    },
+    {
+      "event": "revoked",
+      "wall": 12323.881432615,
+      "sim": 15.6,
+      "revision": 0,
+      "version": 1
+    },
+    {
+      "event": "end",
+      "wall": 12323.88144457,
+      "sim": 15.6,
+      "revision": 0,
+      "version": 1,
+      "state": "CANCELLED",
+      "error": "InterruptedError('CANCELLED')"
+    }
+  ]
+}

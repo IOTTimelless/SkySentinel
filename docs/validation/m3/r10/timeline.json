@@ -1,0 +1,109 @@
+[
+  {
+    "event": "world_ready",
+    "wall": 11809.904031601,
+    "sim": 2.0,
+    "revision": 0,
+    "version": 0
+  },
+  {
+    "event": "spawn_response",
+    "wall": 11810.6283519,
+    "sim": 2.1,
+    "revision": 0,
+    "version": 0,
+    "name": "iris_mid360",
+    "success": true
+  },
+  {
+    "event": "exploring",
+    "wall": 11813.972387853,
+    "sim": 5.4,
+    "revision": 0,
+    "version": 0,
+    "args": [
+      "coverage_target_ratio:=0.9",
+      "max_duration_s:=60.0",
+      "no_frontier_idle_s:=18.0",
+      "planning_stall_s:=30.0",
+      "box_min_x:=-2.0",
+      "box_min_world_x:=2.0",
+      "box_min_y:=-2.5",
+      "box_min_world_y:=11.5",
+      "box_min_z:=0.65",
+      "box_min_world_z:=0.7050000000000001",
+      "box_max_x:=7.0",
+      "box_max_world_x:=11.0",
+      "box_max_y:=2.5",
+      "box_max_world_y:=16.5",
+      "box_max_z:=2.2",
+      "box_max_world_z:=2.2550000000000003"
+    ]
+  },
+  {
+    "event": "frontier_marker",
+    "wall": 11817.466152492,
+    "sim": 8.9,
+    "revision": 0,
+    "version": 0,
+    "points": 275
+  },
+  {
+    "event": "exploration_end",
+    "wall": 11818.528806119,
+    "sim": 10.0,
+    "revision": 0,
+    "version": 0,
+    "reason": "COVERAGE_TARGET_REACHED",
+    "p": [
+      0.0,
+      0.0,
+      0.8
+    ],
+    "coverage": 0.9222
+  },
+  {
+    "event": "snapshot_retry",
+    "wall": 11823.556683697,
+    "sim": 15.0,
+    "revision": 0,
+    "version": 0,
+    "attempt": 1,
+    "name": "probe1.bt"
+  },
+  {
+    "event": "snapshot_retry",
+    "wall": 11826.557139292,
+    "sim": 18.0,
+    "revision": 0,
+    "version": 0,
+    "attempt": 2,
+    "name": "probe1.bt"
+  },
+  {
+    "event": "snapshot_retry",
+    "wall": 11829.557349796,
+    "sim": 21.0,
+    "revision": 0,
+    "version": 0,
+    "attempt": 3,
+    "name": "probe1.bt"
+  },
+  {
+    "event": "abort",
+    "wall": 11829.557396583,
+    "sim": 21.0,
+    "revision": 0,
+    "version": 0,
+    "reason": "RuntimeError('MAP_CAPTURE_FAILED')"
+  },
+  {
+    "event": "end",
+    "wall": 11831.560914671,
+    "sim": 21.0,
+    "revision": 0,
+    "version": 0,
+    "state": "ABORTED",
+    "error": "RuntimeError('MAP_CAPTURE_FAILED')"
+  }
+]

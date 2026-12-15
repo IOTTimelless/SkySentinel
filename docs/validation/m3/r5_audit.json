@@ -1,0 +1,43 @@
+{
+  "result": {
+    "state": "ABORTED",
+    "error": "TimeoutError('<bound method Mission.warm of <__main__.Mission object at 0x7c3278c857b0>>')",
+    "targets": [
+      {
+        "id": "A1",
+        "xyz": [
+          0.0,
+          0.0,
+          2.0
+        ],
+        "yaw": 0.0,
+        "type": "station",
+        "status": "PENDING"
+      },
+      {
+        "id": "A2",
+        "xyz": [
+          2.1,
+          0.0,
+          2.0
+        ],
+        "yaw": 0.0,
+        "type": "inspection",
+        "status": "PENDING"
+      },
+      {
+        "id": "A3",
+        "xyz": [
+          2.1,
+          -1.0,
+          2.0
+        ],
+        "yaw": 0.5,
+        "type": "inspection",
+        "status": "PENDING"
+      }
+    ]
+  },
+  "exploration": [],
+  "map": []
+}

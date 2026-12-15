@@ -1,0 +1,260 @@
+{
+  "result": {
+    "state": "COMPLETE",
+    "error": null,
+    "targets": [
+      {
+        "id": "A1",
+        "xyz": [
+          0.0,
+          0.0,
+          2.0
+        ],
+        "yaw": 0.0,
+        "type": "station",
+        "status": "ARRIVED",
+        "actual": [
+          0.0,
+          0.0,
+          2.0
+        ],
+        "actual_yaw": 0.0,
+        "version": 1
+      },
+      {
+        "id": "A2",
+        "xyz": [
+          2.1,
+          0.0,
+          2.0
+        ],
+        "yaw": 0.0,
+        "type": "inspection",
+        "status": "ARRIVED",
+        "actual": [
+          2.0999999999999996,
+          0.0,
+          2.0
+        ],
+        "actual_yaw": 0.0,
+        "version": 4
+      },
+      {
+        "id": "A3",
+        "xyz": [
+          2.1,
+          -1.0,
+          2.0
+        ],
+        "yaw": 0.5,
+        "type": "inspection",
+        "status": "ARRIVED",
+        "actual": [
+          2.0999999999999996,
+          -1.0,
+          2.0
+        ],
+        "actual_yaw": 0.5,
+        "version": 5
+      }
+    ]
+  },
+  "exploration": [
+    {
+      "event": "exploration_end",
+      "wall": 12918.224934706,
+      "sim": 12.0,
+      "revision": 0,
+      "version": 0,
+      "reason": "COVERAGE_TARGET_REACHED",
+      "p": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "coverage": 0.9222
+    }
+  ],
+  "map": [
+    {
+      "event": "snapshot_ready",
+      "wall": 12922.380065994,
+      "sim": 16.1,
+      "revision": 0,
+      "version": 0,
+      "digest": "76cff6e9a2d8670449eaed2114332e242514b7bf2198487c9025c07dc1ac8e1c:450ec64a58f0c3f3",
+      "counts": [
+        42101,
+        55674,
+        12025
+      ],
+      "p": [
+        -1.4580563517087937,
+        1.259791352676027,
+        1.5052737178706643
+      ],
+      "gaps": [
+        0.26210856157999246,
+        0.5071237158438175,
+        0.8071237158438171,
+        0.4148459523126458
+      ]
+    }
+  ],
+  "reference_speed_wall": {
+    "n": 1127,
+    "mean": 0.08716779920197289,
+    "p95": 0.20824114811689956,
+    "max": 0.2133204057061155
+  },
+  "paths": [
+    [
+      1,
+      "GLOBAL",
+      0.9729436482912063
+    ],
+    [
+      2,
+      "GLOBAL",
+      1.5338105252369734
+    ],
+    [
+      3,
+      "LOCAL RECOVERY",
+      0.2715508005433724
+    ],
+    [
+      4,
+      "GLOBAL",
+      0.08961435713737205
+    ],
+    [
+      5,
+      "GLOBAL",
+      0.30099999999999966
+    ]
+  ],
+  "actual_gap": [
+    0.38599999999999995,
+    0.32599999999999824,
+    0.08961435713737205
+  ],
+  "tracking": {
+    "n": 2343,
+    "mean": 0.007599133399480433,
+    "p95": 0.014000000000000028,
+    "max": 0.014000000000000234
+  },
+  "goal_error": 4.440892098500626e-16,
+  "old_commands": 0,
+  "speed": {
+    "n": 2716,
+    "mean": 0.09063512014943853,
+    "p95": 0.358974358974337,
+    "max": 2.97304927398826
+  },
+  "accel": {
+    "n": 2715,
+    "mean": 4.545004074244694,
+    "p95": 9.087958455048675,
+    "max": 75.26707022755029
+  },
+  "max_gt_dt": 0.15500000000000114,
+  "events": {
+    "world_ready": 1,
+    "spawn_response": 3,
+    "gt": 2717,
+    "link": 2715,
+    "odom": 2168,
+    "cloud": 2567,
+    "exploring": 1,
+    "progress": 6,
+    "frontier_marker": 1,
+    "exploration_end": 1,
+    "handover_probe": 2,
+    "handover_start": 1,
+    "owner_released": 1,
+    "snapshot_ready": 1,
+    "apf_ready": 1,
+    "owner_acquired": 1,
+    "target": 3,
+    "request": 4,
+    "generated": 4,
+    "accepted": 5,
+    "duplicate_rejected": 4,
+    "command": 1137,
+    "motion": 5,
+    "arrived": 3,
+    "confirmed": 3,
+    "spawn_request": 2,
+    "corridor_hit": 2,
+    "raw_hit": 2,
+    "hold_pending_map": 2,
+    "registered_hit": 2,
+    "cost_hit": 2,
+    "map_update": 2,
+    "invalid": 2,
+    "revoked": 3,
+    "stale_rejected": 2,
+    "snapshot": 2,
+    "apf_input": 2,
+    "apf": 2,
+    "global_required": 1,
+    "end": 1
+  },
+  "revocation_checks": [
+    {
+      "version": 2,
+      "samples": 28,
+      "drift": 0.0,
+      "nonhold": 0
+    },
+    {
+      "version": 3,
+      "samples": 44,
+      "drift": 0.0,
+      "nonhold": 0
+    }
+  ],
+  "explore_s": 7.383415792999585,
+  "handover_s": 1.4751609730010387,
+  "mission_s": 110.06808321099925,
+  "handover_coverage": 0.9278,
+  "global_s": [
+    0.05205602699970768,
+    0.03415487500024028,
+    0.05721476100006839,
+    0.01891550500113226
+  ],
+  "latency": [
+    {
+      "detection_s": 0.17347685500135412,
+      "map_s": 0.33996159600064857,
+      "decision_s": 1.2217891060008697,
+      "planning_s": 0.36535102000016195,
+      "resume_s": 0.3735466800007998,
+      "kind": "LOCAL RECOVERY",
+      "apf": "BLOCKED_STEP"
+    },
+    {
+      "detection_s": 0.2908995150010014,
+      "map_s": 0.459534576999431,
+      "decision_s": 2.0431618119982886,
+      "planning_s": 1.1686475269998482,
+      "resume_s": 0.29599698100173555,
+      "kind": "GLOBAL",
+      "apf": "BLOCKED_STEP"
+    }
+  ],
+  "checks": {
+    "exploration": true,
+    "versions": true,
+    "snapshot": true,
+    "arrivals": true,
+    "swept": true,
+    "tracking": true,
+    "obstacle": true,
+    "hold": true,
+    "ownership": true
+  }
+}
