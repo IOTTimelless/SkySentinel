@@ -85,7 +85,17 @@ class Planner:
         # Standalone synchronous use. Candidate paths stay private until checked.
         self.node.global_pub = self.node.layered_pub = Output()
         self.node.robot_radius = self.node.obstacle_margin = 0.  # included by Volume
-        self.active = None
+        self._active = None
+
+    @property
+    def active(self):
+        if self._active and self._active["map_version"] != self.volume.version_id:
+            self._active = None
+        return self._active
+
+    @active.setter
+    def active(self, result):
+        self._active = result
 
     def plan(self, start, goal, yaw):
         self.active = None

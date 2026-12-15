@@ -61,8 +61,8 @@ def main():
                 markers.append(arrow)
             if "apf_trace" in case:
                 markers.append(points(marker("APF trial",Marker.LINE_STRIP,(1,.3,.9,1),(.15,0,0)),case["apf_trace"]))
-                column=marker("inserted column",Marker.CUBE,(1,.3,.1,.75),(.4,.4,3))
-                column.pose.position.y=.1
+                column=marker("inserted column",Marker.CUBE,(1,.3,.1,.75),(case["obstacle"]["half_xy"]*2,)*2+(3,))
+                column.pose.position.y=case["obstacle"]["center_xy"][1]
                 column.pose.position.z=1.5
                 markers.append(column)
             label=marker("status",Marker.TEXT_VIEW_FACING,(1,1,1,1),(0,0,.65))

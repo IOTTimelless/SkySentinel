@@ -29,5 +29,24 @@
   },
   "unknown": "absent OcTree node; blocked",
   "version": "6790d24c80cce1a71b704377071e6138f8f9b7e6c4f709150ff8298f3f53435c",
-  "converter_sha256": "0a56e93ce35fd2a150efaae18a0a83cf2b20a1073c6a5608c9f87b24992947a3"
+  "converter_sha256": "0a56e93ce35fd2a150efaae18a0a83cf2b20a1073c6a5608c9f87b24992947a3",
+  "grid_origin_xyz": [
+    -3.4499999999999997,
+    -5.25,
+    0.0
+  ],
+  "grid_shape_xyz": [
+    130,
+    118,
+    31
+  ],
+  "source_revision_note": "M1 files were uncommitted at capture; checkout plus per-file hashes identifies local package",
+  "layer_heights_in_map_m": [
+    1,
+    1.25,
+    1.5,
+    1.75,
+    2,
+    2.25
+  ]
 }

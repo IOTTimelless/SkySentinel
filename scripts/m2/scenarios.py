@@ -55,7 +55,7 @@ def local_trial(vol, old, points):
         apf.destroy_node()
 
 
-def obstruction(planner):
+def obstruction(planner, lateral=.10, half=.20):
     start,goal = (-1.5,0.,1.5),(1.5,0.,1.5)
     old = planner.plan(start,goal,0.)
     if not old["feasible"]:
@@ -63,13 +63,18 @@ def obstruction(planner):
     vol = planner.volume
     k,j,i = np.indices(vol.cells.shape)
     x,y,z = [vol.origin[d]+(index+.5)*vol.res for d,index in enumerate((i,j,k))]
-    column = (abs(x)<.2)&(abs(y-.10)<.2)&(z<3.)
+    column = (abs(x)<half)&(abs(y-lateral)<half)&(z<3.)
     vol.cells[column] = 2
     vol.refresh()
     planner.active = None
     invalid = any(vol.segment(a,b)<=0 for a,b in zip(old["path"],old["path"][1:]))
     begin = time.monotonic()
     trace,reason = local_trial(vol,old,np.array([x[column],y[column],z[column]]).T)
+    obstacle = {"center_xy":[0,lateral],"half_xy":half,"top_z":3.}
+    if reason == "ARRIVED":
+        return dict(status="PASS" if invalid else "FAIL", old_invalid=invalid, original=old,
+                    apf_trace=trace, apf_result=reason, obstacle=obstacle,
+                    local_min_clearance_m=min(vol.segment(a,b) for a,b in zip(trace,trace[1:])))
     manager = GlobalReplanManager()
     try:
         # Exercise the original debounced, same-goal callback chain.
@@ -88,7 +93,7 @@ def obstruction(planner):
     return dict(status="PASS" if invalid and replacement["feasible"] else "FAIL",
                 old_invalid=invalid,original=old,apf_trace=trace,apf_result=reason,
                 replan=replacement,invalidation_to_route_s=time.monotonic()-begin,
-                obstacle={"center_xy":[0,.10],"half_xy":.2,"top_z":3.})
+                obstacle=obstacle)
 
 
 def main():
@@ -126,6 +131,10 @@ def main():
                 break
         cases["waypoints"] = dict(status="PASS" if mission.state=="COMPLETE" else "FAIL",legs=legs,
                                   state=mission.state,arrival_source="endpoint replay")
+        cells = vol.cells.copy()
+        cases["local_detour"] = obstruction(planner,lateral=.50,half=.12)
+        vol.cells = cells
+        vol.refresh()
         cases["obstruction"] = obstruction(planner)
         args.output.write_text(json.dumps(cases,indent=2)+"\n")
     finally:
