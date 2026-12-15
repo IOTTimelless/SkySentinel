@@ -110,3 +110,14 @@ class TestMission(unittest.TestCase):
         self.assertFalse(Mission.planner_ready(node))
         node.route.get_subscription_count.return_value=3
         self.assertTrue(Mission.planner_ready(node))
+
+    def test_first_raw_hit_holds_before_cost_update(self):
+        import numpy as np
+        from unittest.mock import Mock
+        node=SimpleNamespace(active=[[0,0,2],[2,0,2]],index=1,p=np.array([0.,0.,2.]),
+                             watch=None,send=Mock(),event=Mock())
+        cloud=np.array([[1,.01,2],[1,-.05,2.1],[1,.04,1.9]])
+        Mission.observe(node,cloud)
+        Mission.observe(node,cloud)
+        node.send.assert_called_once_with(node.p,hold=True)
+        self.assertIsNotNone(node.active)

@@ -166,7 +166,7 @@ class Trial(Node):
         if m.header.frame_id=='camera_init' and math.dist(xyz(m.pose.position),self.target)<1e-6:
             self.goal_rx+=1
 
-    def send(self,p):
+    def send(self,p,*,hold=False):
         m=PositionCommand()
         m.header.frame_id='camera_init'
         m.yaw=float(self.yaw)
@@ -175,7 +175,7 @@ class Trial(Node):
         m.position.x,m.position.y,m.position.z=map(float,p)
         self.cmd.publish(m)
         self.ref=list(p)
-        self.event('command',ref=self.ref,hold=self.active is None)
+        self.event('command',ref=self.ref,hold=hold or self.active is None)
 
     def publish(self,path):
         m=RosPath()

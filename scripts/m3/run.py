@@ -155,6 +155,9 @@ class Mission(Trial):
             self.watch=[float(pivot[0]),float(pivot[1]),.56]
             self.hit_z=float(pivot[2])
             self.hits={}
+            # Cancel the outstanding short target immediately, before waiting
+            # for the registered and cost clouds. Keep the path for validation.
+            self.send(self.p,hold=True)
             self.event('corridor_hit',xyz=pivot.tolist())
 
     def follow(self,until):
