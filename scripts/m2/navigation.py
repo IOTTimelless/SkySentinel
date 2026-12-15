@@ -53,7 +53,7 @@ class Volume:
         # Distance to a closed obstacle is 1-Lipschitz between samples.
         return min(self.clearance(p) for p in np.linspace(a,b,n+1))-math.dist(a,b)/(2*n)
 
-    def layers(self):
+    def layers(self, edge_margin=STEP/2):
         for z in HEIGHTS:
             k = math.floor((z-self.origin[2])/self.res)
             grid = OccupancyGrid()
@@ -66,7 +66,7 @@ class Volume:
             if 0 <= k < len(self.cells):
                 shift = abs(z-self.origin[2]-(k+.5)*self.res)
                 # Extra half-edge allowance protects transitions between cells.
-                safe = self.dist[k] > RADIUS + self.res*math.sqrt(3)/2 + shift + STEP/2
+                safe = self.dist[k] > RADIUS + self.res*math.sqrt(3)/2 + shift + edge_margin
                 values[safe] = 0
                 values[self.cells[k]==2] = 100
             grid.data.frombytes(values.tobytes())
@@ -97,7 +97,7 @@ class Planner:
     def active(self, result):
         self._active = result
 
-    def plan(self, start, goal, yaw):
+    def plan(self, start, goal, yaw, *, edge_margin=STEP/2):
         self.active = None
         started = time.monotonic()
         vol = self.volume
@@ -108,7 +108,7 @@ class Planner:
         if any(not HEIGHTS[0]<=p[2]<=HEIGHTS[-1] or vol.clearance(p)<=0 for p in (start,goal)):
             result["reason"] = "endpoint outside safe volume"
         else:
-            for i, grid in enumerate(vol.layers()):
+            for i, grid in enumerate(vol.layers(edge_margin)):
                 self.node.map_callback(grid,i)
             odom, target = Odometry(), PoseStamped()
             odom.header.frame_id = target.header.frame_id = "camera_init"

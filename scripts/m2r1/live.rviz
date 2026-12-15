@@ -1,0 +1,46 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/PointCloud2
+      Enabled: true
+      Name: Mid360 registered
+      Topic:
+        Value: /cloud_registered
+        Reliability Policy: Best Effort
+      Size (m): 0.045
+      Style: Flat Squares
+    - Class: rviz_default_plugins/PointCloud2
+      Enabled: true
+      Name: Local occupied cells
+      Topic:
+        Value: /mode_b/local_cost_points
+      Size (m): 0.11
+      Color Transformer: FlatColor
+      Color: 255; 160; 52
+    - Class: rviz_default_plugins/Path
+      Enabled: true
+      Name: Current validated path
+      Topic:
+        Value: /layered_path
+      Line Style: Billboards
+      Line Width: 0.07
+      Color: 20; 255; 110
+  Global Options:
+    Background Color: 22; 29; 38
+    Fixed Frame: camera_init
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 6.5
+      Focal Point:
+        X: 1
+        Y: 0
+        Z: 1.4
+      Pitch: 0.8
+      Yaw: 1.4
+Window Geometry:
+  Height: 780
+  Width: 1160

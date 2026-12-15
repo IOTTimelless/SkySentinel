@@ -1,0 +1,30 @@
+{"event": "isolation", "monotonic": 12398.779560963, "counts": {"/fmu/in/offboard_control_mode": 0, "/fmu/in/trajectory_setpoint": 0, "/fmu/in/vehicle_command": 0}}
+{"event": "spawn_ack", "monotonic": 12402.174501891, "name": "iris_mid360"}
+{"event": "request", "monotonic": 12404.532212537, "revision": 0}
+{"event": "accepted", "monotonic": 12404.653683397, "revision": 0}
+{"event": "spawn_request", "monotonic": 12407.670081675}
+{"event": "spawn_ack", "monotonic": 12407.822275899, "name": "r1_post"}
+{"event": "mid360_hit", "monotonic": 12407.888711943, "stamp": 6.016, "frame": "mid360_s1_sensor", "count": 843}
+{"event": "registered_hit", "monotonic": 12407.915669948, "stamp": 6.016, "count": 384}
+{"event": "cost_hit", "monotonic": 12408.048599054, "stamp": 6.016, "count": 8}
+{"event": "map_update", "monotonic": 12408.201258695, "revision": 1, "keys": [[28, 34, 10], [28, 34, 11], [28, 34, 12], [28, 34, 13], [28, 35, 10], [28, 35, 11], [28, 35, 12], [28, 35, 13]]}
+{"event": "revoked", "monotonic": 12408.202094699, "blocked": true, "revision": 1}
+{"event": "local_abort", "monotonic": 12408.202228898, "reason": "original corridor invalid; no certified local bypass"}
+{"event": "apf_suggestion", "monotonic": 12408.202451429, "stamp": 6.2, "vx": -0.26728420127950225, "vy": 0.009467491656852164}
+{"event": "stale_rejected", "monotonic": 12408.333320918, "revision": 0}
+{"event": "request", "monotonic": 12408.802887039, "revision": 1}
+{"event": "accepted", "monotonic": 12408.957323227, "revision": 1}
+{"event": "map_update", "monotonic": 12409.143728362, "revision": 2, "keys": [[28, 33, 10], [28, 33, 12], [28, 33, 13], [28, 34, 10], [28, 34, 11], [28, 34, 12], [28, 34, 13], [28, 35, 10], [28, 35, 11], [28, 35, 12], [28, 35, 13], [28, 36, 10], [28, 36, 11]]}
+{"event": "revoked", "monotonic": 12409.145508726, "blocked": true, "revision": 2}
+{"event": "request", "monotonic": 12409.145621864, "revision": 2}
+{"event": "accepted", "monotonic": 12409.26455307, "revision": 2}
+{"event": "map_update", "monotonic": 12409.969776395, "revision": 3, "keys": [[28, 33, 10], [28, 33, 12], [28, 33, 13], [28, 34, 10], [28, 34, 11], [28, 34, 12], [28, 34, 13], [28, 35, 10], [28, 35, 11], [28, 35, 12], [28, 35, 13], [28, 36, 10], [28, 36, 11], [28, 36, 12]]}
+{"event": "revoked", "monotonic": 12409.973911738, "blocked": false, "revision": 3}
+{"event": "request", "monotonic": 12409.974025456, "revision": 3}
+{"event": "accepted", "monotonic": 12410.13088532, "revision": 3}
+{"event": "map_update", "monotonic": 12410.36902606, "revision": 4, "keys": [[28, 33, 10], [28, 33, 11], [28, 33, 12], [28, 33, 13], [28, 34, 10], [28, 34, 11], [28, 34, 12], [28, 34, 13], [28, 35, 10], [28, 35, 11], [28, 35, 12], [28, 35, 13], [28, 36, 10], [28, 36, 11], [28, 36, 12], [28, 36, 13]]}
+{"event": "revoked", "monotonic": 12410.379330759, "blocked": false, "revision": 4}
+{"event": "request", "monotonic": 12410.379578637, "revision": 4}
+{"event": "accepted", "monotonic": 12410.537919953, "revision": 4}
+{"event": "end", "monotonic": 12411.974806245, "keys": [[28, 33, 10], [28, 33, 11], [28, 33, 12], [28, 33, 13], [28, 34, 10], [28, 34, 11], [28, 34, 12], [28, 34, 13], [28, 35, 10], [28, 35, 11], [28, 35, 12], [28, 35, 13], [28, 36, 10], [28, 36, 11], [28, 36, 12], [28, 36, 13]], "active": true, "stamp_last": {"registered": 10.036, "cost": 9.833}}
+{"event": "isolation", "monotonic": 12411.975475841, "counts": {"/fmu/in/offboard_control_mode": 0, "/fmu/in/trajectory_setpoint": 0, "/fmu/in/vehicle_command": 0}}

@@ -1,0 +1,12 @@
+{"event": "isolation", "monotonic": 12089.149276543, "counts": {"/fmu/in/offboard_control_mode": 0, "/fmu/in/trajectory_setpoint": 0, "/fmu/in/vehicle_command": 0}}
+{"event": "spawn_ack", "monotonic": 12092.20818468, "name": "iris_mid360"}
+{"event": "request", "monotonic": 12094.547361641, "revision": 0}
+{"event": "accepted", "monotonic": 12094.665328314, "revision": 0}
+{"event": "spawn_request", "monotonic": 12096.722671839}
+{"event": "spawn_ack", "monotonic": 12096.854836887, "name": "r1_post"}
+{"event": "apf_suggestion", "monotonic": 12096.993321252, "stamp": 5.0, "vx": 0.29911634565047446, "vy": 0.023008949665421163}
+{"event": "registered_hit", "monotonic": 12097.327705669, "stamp": 5.221, "count": 368}
+{"event": "cost_hit", "monotonic": 12097.407308378, "stamp": 5.221, "count": 10}
+{"event": "revoked", "monotonic": 12097.530834607, "blocked": true, "revision": 1}
+{"event": "local_abort", "monotonic": 12097.530947226, "reason": "original corridor invalid; no certified local bypass"}
+{"event": "isolation", "monotonic": 12107.543165097, "counts": {"/fmu/in/offboard_control_mode": 0, "/fmu/in/trajectory_setpoint": 0, "/fmu/in/vehicle_command": 0}}
