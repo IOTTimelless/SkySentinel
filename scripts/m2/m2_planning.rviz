@@ -1,0 +1,28 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/MarkerArray
+      Enabled: true
+      Name: Industrial OctoMap and Mode B routes
+      Topic:
+        Value: /skysentinel/m2/replay
+  Global Options:
+    Background Color: 23; 29; 36
+    Fixed Frame: camera_init
+    Frame Rate: 30
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 26
+      Focal Point:
+        X: 5.0
+        Y: 3.0
+        Z: 1.0
+      Pitch: 1.03
+      Yaw: 0.4
+Window Geometry:
+  Height: 780
+  Width: 1160

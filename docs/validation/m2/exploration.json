@@ -1,0 +1,23 @@
+{
+  "counts": {
+    "odom": 1586,
+    "cloud_registered": 792,
+    "sdf_map_local": 1537,
+    "bspline": 97,
+    "pos_cmd": 7590
+  },
+  "isolation_audit": {
+    "ok": true,
+    "enable_real_control": false,
+    "px4_control_publishers": {
+      "/fmu/in/offboard_control_mode": 0,
+      "/fmu/in/trajectory_setpoint": 0,
+      "/fmu/in/vehicle_command": 0
+    },
+    "conflicting_nodes": [],
+    "reasons": []
+  },
+  "termination_reason": "MAX_DURATION_REACHED",
+  "termination_detail": "elapsed=75.2s >= max_duration=75.0s",
+  "timestamp_wall_elapsed_s": 79.441
+}
