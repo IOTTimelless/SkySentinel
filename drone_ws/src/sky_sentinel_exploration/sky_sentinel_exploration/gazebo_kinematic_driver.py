@@ -42,7 +42,7 @@ class GazeboKinematicDriver(Node):
         self.declare_parameter("origin_y", 14.0)
         self.declare_parameter("origin_z", 0.055)
         self.declare_parameter("initial_hover_z_cam", 1.45)
-        self.declare_parameter("sensor_z_offset", 0.14)
+        self.declare_parameter("sensor_z_offset", 0.16)
         self.declare_parameter("max_speed_mps", 1.0)
         self.declare_parameter("min_z_cam", 0.6)
         self.declare_parameter("max_z_cam", 3.0)

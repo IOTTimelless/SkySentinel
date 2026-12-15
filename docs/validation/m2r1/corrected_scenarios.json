@@ -1,0 +1,182 @@
+{
+  "simple": {
+    "status": "FAIL",
+    "route": {
+      "start": [
+        0,
+        0,
+        1.5
+      ],
+      "goal": [
+        2,
+        0,
+        1.5
+      ],
+      "yaw_rad": 0.5,
+      "map_version": "96e5366290a8e697ff204cfed58190415d4876e8f5aba47da4d435a491094ac0:1924f71198fe1569",
+      "frame": "camera_init",
+      "path": [],
+      "feasible": false,
+      "reason": "endpoint outside safe volume",
+      "elapsed_s": 0.00012255900037416723
+    }
+  },
+  "branch": {
+    "status": "FAIL",
+    "route": {
+      "start": [
+        10,
+        2,
+        1.5
+      ],
+      "goal": [
+        8,
+        8,
+        1.5
+      ],
+      "yaw_rad": 0.5,
+      "map_version": "96e5366290a8e697ff204cfed58190415d4876e8f5aba47da4d435a491094ac0:1924f71198fe1569",
+      "frame": "camera_init",
+      "path": [],
+      "feasible": false,
+      "reason": "endpoint outside safe volume",
+      "elapsed_s": 3.86240008083405e-05
+    }
+  },
+  "low_endpoint": {
+    "status": "PASS",
+    "route": {
+      "start": [
+        0,
+        0,
+        1.0
+      ],
+      "goal": [
+        1.5,
+        0,
+        2.25
+      ],
+      "yaw_rad": 0.5,
+      "map_version": "96e5366290a8e697ff204cfed58190415d4876e8f5aba47da4d435a491094ac0:1924f71198fe1569",
+      "frame": "camera_init",
+      "path": [],
+      "feasible": false,
+      "reason": "endpoint outside safe volume",
+      "elapsed_s": 2.3746999431750737e-05
+    }
+  },
+  "vertical": {
+    "status": "FAIL",
+    "route": {
+      "start": [
+        -1,
+        0,
+        1.25
+      ],
+      "goal": [
+        1.5,
+        0,
+        2.25
+      ],
+      "yaw_rad": 0.5,
+      "map_version": "96e5366290a8e697ff204cfed58190415d4876e8f5aba47da4d435a491094ac0:1924f71198fe1569",
+      "frame": "camera_init",
+      "path": [],
+      "feasible": false,
+      "reason": "endpoint outside safe volume",
+      "elapsed_s": 2.2300000637187622e-05
+    }
+  },
+  "unreachable": {
+    "status": "PASS",
+    "route": {
+      "start": [
+        0,
+        0,
+        1.5
+      ],
+      "goal": [
+        35,
+        11,
+        1.5
+      ],
+      "yaw_rad": 0.5,
+      "map_version": "96e5366290a8e697ff204cfed58190415d4876e8f5aba47da4d435a491094ac0:1924f71198fe1569",
+      "frame": "camera_init",
+      "path": [],
+      "feasible": false,
+      "reason": "endpoint outside safe volume",
+      "elapsed_s": 2.009799936786294e-05
+    }
+  },
+  "waypoints": {
+    "status": "FAIL",
+    "legs": [
+      {
+        "start": [
+          0,
+          0,
+          1.5
+        ],
+        "goal": [
+          1.0,
+          0,
+          1.5
+        ],
+        "yaw_rad": 0.5,
+        "map_version": "96e5366290a8e697ff204cfed58190415d4876e8f5aba47da4d435a491094ac0:1924f71198fe1569",
+        "frame": "camera_init",
+        "path": [],
+        "feasible": false,
+        "reason": "endpoint outside safe volume",
+        "elapsed_s": 2.358799974899739e-05
+      }
+    ],
+    "state": "UNREACHABLE",
+    "arrival_source": "endpoint replay"
+  },
+  "local_detour": {
+    "status": "FAIL",
+    "original": {
+      "start": [
+        -1.5,
+        0.0,
+        1.5
+      ],
+      "goal": [
+        1.5,
+        0.0,
+        1.5
+      ],
+      "yaw_rad": 0.0,
+      "map_version": "96e5366290a8e697ff204cfed58190415d4876e8f5aba47da4d435a491094ac0:1924f71198fe1569",
+      "frame": "camera_init",
+      "path": [],
+      "feasible": false,
+      "reason": "endpoint outside safe volume",
+      "elapsed_s": 1.7982998542720452e-05
+    }
+  },
+  "obstruction": {
+    "status": "FAIL",
+    "original": {
+      "start": [
+        -1.5,
+        0.0,
+        1.5
+      ],
+      "goal": [
+        1.5,
+        0.0,
+        1.5
+      ],
+      "yaw_rad": 0.0,
+      "map_version": "96e5366290a8e697ff204cfed58190415d4876e8f5aba47da4d435a491094ac0:1924f71198fe1569",
+      "frame": "camera_init",
+      "path": [],
+      "feasible": false,
+      "reason": "endpoint outside safe volume",
+      "elapsed_s": 0.00010787400060507935
+    }
+  }
+}

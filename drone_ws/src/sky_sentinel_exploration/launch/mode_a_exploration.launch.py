@@ -26,6 +26,7 @@ def _prepare_tsp_dir() -> str:
 def generate_launch_description():
     declared_arguments = [
         DeclareLaunchArgument("use_sim_time", default_value="true"),
+        DeclareLaunchArgument("sensor_z_offset", default_value="0.14"),
         DeclareLaunchArgument("map_size_x", default_value="76.0"),
         DeclareLaunchArgument("map_size_y", default_value="32.0"),
         DeclareLaunchArgument("map_size_z", default_value="6.0"),
@@ -46,13 +47,13 @@ def generate_launch_description():
 
     use_sim_time = LaunchConfiguration("use_sim_time")
 
-    # 1. Reused Underlay fuel_input_bridge (/Odometry -> /fuel/map_pose with +0.14m Mid-360 Z offset)
+    # 1. Reused Underlay fuel_input_bridge (/Odometry -> /fuel/map_pose with offset from the selected odometry reference)
     fuel_input_bridge = Node(
         package="my_mission",
         executable="fuel_input_bridge",
         name="fuel_input_bridge",
         output="screen",
-        parameters=[{"use_sim_time": use_sim_time}],
+        parameters=[{"use_sim_time": use_sim_time, "sensor_z_offset": LaunchConfiguration("sensor_z_offset")}],
     )
 
     # 2. Reused Underlay waypoint_generator (/move_base_simple/goal -> /waypoint_generator/waypoints)
