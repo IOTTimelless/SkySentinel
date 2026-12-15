@@ -1,5 +1,4 @@
 """Bounded horizontal dogleg recovery after a stalled APF, for planning only."""
-import math
 import numpy as np
 
 
@@ -7,8 +6,11 @@ def recover(volume, position, goal, radius=2.4):
     p,g=np.asarray(position,float),np.asarray(goal,float)
     displacement=g-p
     length=np.linalg.norm(displacement[:2])
-    if length<.01 or length>2*radius:
+    if length<.01 or np.linalg.norm(displacement)>2*radius:
         return None
+    # A stall between opposing walls may still have a clear straight corridor.
+    if volume.segment(p,g)>0:
+        return [p.tolist(),g.tolist()]
     lateral=np.array([-displacement[1],displacement[0],0.])/length
     # Search both directions and bound every intermediate point to the local window.
     candidates=[]
