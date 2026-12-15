@@ -17,6 +17,7 @@ from trial import (Trial, ORIGIN, PositionCommand, PoseStamped, Point, PointClou
                    String, Volume, ProcessGroupSupervisor, render_kinematic_world,
                    render_kinematic_iris_sdf, rclpy, np, create_cloud_xyz32, stamp)
 from live import voxels
+from capture import GetOctomap, save_snapshot
 from view import show, Marker
 from monitor import obstruction
 from navigation import RADIUS
@@ -59,6 +60,8 @@ class Mission(Trial):
         self.status=None
         self.cancelled=False
         self.last_rx={}
+        self.stream_start={}
+        self.tree=self.create_client(GetOctomap,'/octomap_binary')
         self.results=[dict(g,status='PENDING') for g in cfg['targets']]
         self.create_subscription(String,'/sky_sentinel/mode_a/status',self.progress,10)
         self.rays=self.create_publisher(PointCloud2,'/m3/rays',5)
@@ -70,6 +73,29 @@ class Mission(Trial):
             pending=pool.submit(fn,*args,**kwargs)
             self.spin(10,pending.done)
             return pending.result()
+
+    def capture(self,path):
+        for attempt in range(3):
+            future=self.tree.call_async(GetOctomap.Request())
+            deadline=time.monotonic()+3
+            self.spin(4,lambda:future.done() or time.monotonic()>=deadline)
+            if not future.done():
+                self.tree.remove_pending_request(future)
+            elif future.result() is not None:
+                msg=future.result().map
+                if abs(self.clock-stamp(msg))<=.6:
+                    self.compute(save_snapshot,msg,path)
+                    return
+            self.event('snapshot_retry',attempt=attempt+1,name=path.name)
+        raise RuntimeError('MAP_CAPTURE_FAILED')
+
+    def warm(self):
+        now=time.monotonic()
+        return (self.tree.service_is_ready() and self.rays.get_subscription_count()>0
+                and self.p is not None and now-self.last_gt<.3
+                and now-self.last_rx.get('odom',0)<.3
+                and all(now-self.last_rx.get(k,0)<.3 and now-self.stream_start.get(k,now)>=2
+                        for k in ('raw','registered')))
 
     def progress(self,msg):
         self.status=json.loads(msg.data)
@@ -100,7 +126,10 @@ class Mission(Trial):
         super().cloud(n,m)
         if old==self.samples.get(n):
             return
-        self.last_rx[n]=time.monotonic()
+        now=time.monotonic()
+        if n not in self.last_rx or now-self.last_rx[n]>.3:
+            self.stream_start[n]=now
+        self.last_rx[n]=now
         self.event('cloud',source=n,t=stamp(m),count=m.width)
         if n=='raw' and self.vol is None:
             pts=voxels(m)
@@ -176,7 +205,7 @@ class Mission(Trial):
         spawn('octo',['ros2','run','octomap_server','octomap_server_node',*SIM,'-p','frame_id:=camera_init','-p','base_frame_id:=body','-p','resolution:=0.15','-p','sensor_model.max_range:=5.0','-r','cloud_in:=/m3/rays'])
         if viz:
             spawn('rviz',['rviz2','-d',str(HERE/'final.rviz'),*SIM])
-        self.spin(20,lambda:len(self.last_rx)>=3 and self.rays.get_subscription_count()>0)
+        self.spin(30,self.warm)
         self.state='EXPLORING'
         args=[f'{k}:={float(self.cfg[k])}' for k in ('coverage_target_ratio','max_duration_s','no_frontier_idle_s','planning_stall_s')]
         for side in ('min','max'):
@@ -204,10 +233,7 @@ class Mission(Trial):
                 continue
             attempt+=1
             probe=self.out/f'probe{attempt}.bt'
-            proc=spawn(f'probe{attempt}',[sys.executable,str(HERE.parent/'m2/capture.py'),str(probe),'--wait','0'])
-            self.spin(10,lambda:proc.poll() is not None)
-            if proc.returncode:
-                raise RuntimeError('INVALID_MAP')
+            self.capture(probe)
             v=self.compute(Volume,probe)
             gap=v.clearance(self.p)
             self.event('handover_probe',gap=gap,p=self.p.tolist())
@@ -229,10 +255,7 @@ class Mission(Trial):
             raise RuntimeError('CONTROL_CONFLICT')
         self.event('owner_released',sources=self.count_publishers(CMD))
         bt=self.out/'snapshot.bt'
-        proc=spawn('capture',[sys.executable,str(HERE.parent/'m2/capture.py'),str(bt),'--wait','0.3'])
-        self.spin(15,lambda:proc.poll() is not None)
-        if proc.returncode:
-            raise RuntimeError('MAP_CAPTURE_FAILED')
+        self.capture(bt)
         self.vol=self.compute(Volume,bt)
         counts=np.bincount(self.vol.cells.ravel()).tolist()
         self.event('snapshot_ready',digest=self.vol.version_id,counts=counts,p=self.p.tolist(),
