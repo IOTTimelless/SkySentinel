@@ -1,0 +1,30 @@
+{
+  "collision_count": 83,
+  "sdf_clearance_lower_bound_m": {
+    "simple/0": 1.101,
+    "branch/0": 0.2710000000000014,
+    "vertical/0": 0.851,
+    "waypoints/0": 1.101,
+    "waypoints/1": 1.101,
+    "local_detour/0": 0.8710000000000002,
+    "obstruction/0": 0.8710000000000002,
+    "obstruction/1": 1.101
+  },
+  "occupied_to_sdf_surface_median_m": 0.07500000000000284,
+  "occupied_to_sdf_surface_p95_m": 2.023919464800909,
+  "grid_origin_xyz": [
+    -3.4499999999999997,
+    -5.25,
+    0.0
+  ],
+  "grid_shape_xyz": [
+    130,
+    118,
+    31
+  ],
+  "voxel_counts": {
+    "unknown": 234175,
+    "free": 204484,
+    "occupied": 36881
+  }
+}
