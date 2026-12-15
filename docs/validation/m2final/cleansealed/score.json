@@ -1,0 +1,69 @@
+{
+  "reference_speed_wall": {
+    "n": 36,
+    "mean": 0.08551436994144036,
+    "p95": 0.2072009120255957,
+    "max": 0.2128228438907955
+  },
+  "paths": [
+    [
+      1,
+      "GLOBAL",
+      1.086
+    ]
+  ],
+  "actual_gap": [
+    1.086,
+    1.086
+  ],
+  "tracking": {
+    "n": 167,
+    "mean": 0.003940910385365066,
+    "p95": 0.014000000000000012,
+    "max": 0.014000000000000012
+  },
+  "goal_error": 1.8864914524057592,
+  "old_commands": 0,
+  "speed": {
+    "n": 236,
+    "mean": 0.02780839994458862,
+    "p95": 0.3499999999999965,
+    "max": 0.35897435897436775
+  },
+  "accel": {
+    "n": 235,
+    "mean": 1.417200087067754,
+    "p95": 8.860759493671155,
+    "max": 11.111111111107483
+  },
+  "max_gt_dt": 0.6059999999999999,
+  "events": {
+    "gt": 259,
+    "link": 259,
+    "spawn_response": 2,
+    "odom": 184,
+    "isolated": 1,
+    "request": 2,
+    "generated": 3,
+    "accepted": 1,
+    "duplicate_rejected": 1,
+    "command": 39,
+    "motion": 1,
+    "spawn_request": 1,
+    "raw_hit": 1,
+    "registered_hit": 1,
+    "cost_hit": 1,
+    "map_update": 1,
+    "invalid": 1,
+    "revoked": 2,
+    "stale_rejected": 1,
+    "snapshot": 1,
+    "apf_input": 1,
+    "apf": 1,
+    "global_required": 1,
+    "unreachable": 1,
+    "stopped": 1,
+    "end": 1
+  },
+  "stop_drift": 0.0
+}
