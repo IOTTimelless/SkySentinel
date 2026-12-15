@@ -25,7 +25,7 @@ class Probe(scenarios.LocalCostVolumeAPF):
 
 if __name__=='__main__':
     rclpy.init()
-    v=Volume(ROOT/'docs/validation/m2/tunnel.bt','/tmp/r1reader')
+    v=Volume(ROOT/'docs/validation/m2/tunnel.bt',None)
     planner=Planner(v)
     scenarios.LocalCostVolumeAPF=Probe
     result=scenarios.obstruction(planner)

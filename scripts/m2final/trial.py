@@ -33,7 +33,7 @@ class Trial(Node):
         out.mkdir(parents=True,exist_ok=False)
         self.sup=ProcessGroupSupervisor(out)
         self.log=(out/'events.jsonl').open('w',buffering=1)
-        self.vol=Volume(BT,'/tmp/r1reader')
+        self.vol=Volume(BT,None)
         self.keys=set()
         self.rev=self.version=0
         self.clock=0.

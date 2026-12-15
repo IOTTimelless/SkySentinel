@@ -19,7 +19,11 @@ STEP = 0.03
 
 
 class Volume:
-    def __init__(self, bt, reader):
+    def __init__(self, bt, reader=None):
+        if reader is None:
+            reader = Path(__file__).resolve().parents[2] / "drone_ws/build/m2_tools/read_tree"
+            if not reader.is_file():
+                raise FileNotFoundError("Run scripts/m2/build_reader.sh in skysentinel-dev")
         meta = json.loads(bt.with_suffix(".json").read_text())
         self.version = hashlib.sha256(bt.read_bytes()).hexdigest()
         if self.version != meta["version"] or meta["frame"] != "camera_init":

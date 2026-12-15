@@ -50,7 +50,7 @@ def geometry(folder,rows,world):
             registered.append(cloud[idx]+origin)
             pairs.append([t,*s,*o,len(idx)])
     np.savetxt(folder/'pairs.csv',pairs,delimiter=',',header='sim,lx,ly,lz,ox,oy,oz,count')
-    vol=Volume(folder/'scene.bt','/tmp/r1reader')
+    vol=Volume(folder/'scene.bt',None)
     centers=vol.origin+(np.argwhere(vol.cells==2)[:,::-1]+.5)*vol.res+origin
     out=dict(raw_frames=len(files),paired=len(pairs),sensor=stats(errors),link_offset=stats(offset))
     names=[m.get('name') for m in world.findall('model') for _ in m.findall('link/visual')]

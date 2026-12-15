@@ -53,7 +53,7 @@ def apply_snapshot(v, keys):
 class Worker(Node):
     def __init__(self):
         super().__init__('r1_planning_worker')
-        self.vol=Volume(BT,'/tmp/r1reader')
+        self.vol=Volume(BT,None)
         self.baseline=self.vol.cells.copy()
         self.planner=Planner(self.vol)
         self.pub=self.create_publisher(String,'/r1/candidate',10)
@@ -81,7 +81,7 @@ def main(out):
     path_pub=node.create_publisher(RosPath,'/layered_path',10)
     notice=node.create_publisher(Bool,'/mode_b/replan_request',10)
     goal_pub=node.create_publisher(PoseStamped,'/mode_b/goal',10)
-    vol=Volume(BT,'/tmp/r1reader')
+    vol=Volume(BT,None)
     baseline=vol.cells.copy()
     log=(out/'events.jsonl').open('w',buffering=1)
     state=dict(revision=0,active=None,requested=False,spawned=False)

@@ -10,7 +10,7 @@ from geometry import ROOT, RADIUS, Volume, distance
 
 
 def check(bt, results):
-    vol = Volume(bt, '/tmp/r1reader')
+    vol = Volume(bt, None)
     # Centres of blocked cells plus a one-voxel shell. Circumspheres enclose cubes.
     blocked = np.pad(vol.cells != 1, 1, constant_values=True)
     centers = vol.origin + (np.argwhere(blocked)[:, ::-1] - .5) * vol.res

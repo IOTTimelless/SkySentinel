@@ -11,7 +11,7 @@ from navigation import Mission, Planner, Volume
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bt",type=Path)
-    parser.add_argument("--reader",default="/tmp/m2_read_tree")
+    parser.add_argument("--reader",default=None)
     parser.add_argument("--start",nargs=3,type=float,required=True,metavar=("X","Y","Z"))
     parser.add_argument("--goal",action="append",nargs=4,type=float,required=True,metavar=("X","Y","Z","YAW_RAD"))
     args=parser.parse_args()

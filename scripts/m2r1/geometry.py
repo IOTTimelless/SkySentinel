@@ -51,7 +51,7 @@ def main():
     parser=argparse.ArgumentParser()
     for arg in ('world','vehicle','bt','results','output'):
         parser.add_argument(arg,type=Path)
-    parser.add_argument('--reader',default='/tmp/r1reader')
+    parser.add_argument('--reader',default=None)
     a=parser.parse_args()
     world=ET.parse(a.world).find('world')
     if world.findall('.//include') or world.findall('model/model'):

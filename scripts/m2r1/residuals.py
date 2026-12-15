@@ -14,7 +14,7 @@ from geometry import ROOT, Volume, distance, nearest, primitives
 def audit(bt):
     world = ET.parse(ROOT / 'drone_ws/src/sky_sentinel_world/worlds/sky_sentinel_utility_tunnel_world.world').find('world')
     meta = json.loads(bt.with_suffix('.json').read_text())
-    vol = Volume(bt, '/tmp/r1reader')
+    vol = Volume(bt, None)
     def centers(value):
         return vol.origin + (np.argwhere(vol.cells == value)[:, ::-1] + .5) * vol.res
     occupied, unknown = centers(2), centers(0)

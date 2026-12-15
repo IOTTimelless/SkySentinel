@@ -100,7 +100,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("bt",type=Path)
     parser.add_argument("output",type=Path)
-    parser.add_argument("--reader",default="/tmp/m2_read_tree")
+    parser.add_argument("--reader",default=None)
     args = parser.parse_args()
     rclpy.init()
     vol = Volume(args.bt,args.reader)
