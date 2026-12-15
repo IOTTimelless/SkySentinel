@@ -1,0 +1,572 @@
+{
+  "timestamp_wall_elapsed_s": 19.024,
+  "sim_time_s": null,
+  "enable_real_control": false,
+  "triggered": true,
+  "terminated": true,
+  "termination_reason": "SAFETY_VIOLATION",
+  "termination_detail": "conflicting control/mode node active: layered_global_planner",
+  "counts": {
+    "odom": 378,
+    "cloud_registered": 185,
+    "sdf_map_local": 351,
+    "bspline": 21,
+    "pos_cmd": 1481
+  },
+  "active_frontier_clusters": 33,
+  "active_frontier_cells": 7133,
+  "last_pos_cmd_speed_mps": 1.23,
+  "last_pos_cmd_flag": 1,
+  "latest_odom_world": [
+    13.575,
+    11.517,
+    1.65
+  ],
+  "isolation_audit": {
+    "ok": false,
+    "enable_real_control": false,
+    "px4_control_publishers": {
+      "/fmu/in/offboard_control_mode": 0,
+      "/fmu/in/trajectory_setpoint": 0,
+      "/fmu/in/vehicle_command": 0
+    },
+    "conflicting_nodes": [
+      "layered_global_planner"
+    ],
+    "reasons": [
+      "conflicting control/mode node active: layered_global_planner"
+    ]
+  },
+  "coverage": {
+    "covered_2d_cells": 921,
+    "total_box_2d_cells": 3256,
+    "covered_area_m2": 230.25,
+    "total_box_area_m2": 814.0,
+    "coverage_ratio": 0.2829,
+    "occupied_3d_voxels": 4701,
+    "occupied_volume_m3": 73.453,
+    "path_length_m": 12.079,
+    "elapsed_s": 19.024,
+    "efficiency_m2_per_s": 12.1029,
+    "efficiency_m2_per_m": 19.0625,
+    "visited_zones": [
+      "A",
+      "B"
+    ],
+    "zone_coverage": {
+      "A": {
+        "name": "takeoff_landing",
+        "covered_area_m2": 48.0,
+        "box_zone_area_m2": 48.0,
+        "coverage_ratio": 1.0,
+        "robot_samples": 190
+      },
+      "H": {
+        "name": "dynamic_obstacle_zone",
+        "covered_area_m2": 0.0,
+        "box_zone_area_m2": 16.0,
+        "coverage_ratio": 0.0,
+        "robot_samples": 0
+      },
+      "B": {
+        "name": "main_corridor",
+        "covered_area_m2": 65.75,
+        "box_zone_area_m2": 104.0,
+        "coverage_ratio": 0.6322,
+        "robot_samples": 176
+      },
+      "C": {
+        "name": "valve_zone",
+        "covered_area_m2": 15.75,
+        "box_zone_area_m2": 56.0,
+        "coverage_ratio": 0.2812,
+        "robot_samples": 0
+      },
+      "D": {
+        "name": "instrument_zone",
+        "covered_area_m2": 40.25,
+        "box_zone_area_m2": 63.0,
+        "coverage_ratio": 0.6389,
+        "robot_samples": 0
+      },
+      "E": {
+        "name": "electrical_zone",
+        "covered_area_m2": 0.0,
+        "box_zone_area_m2": 84.0,
+        "coverage_ratio": 0.0,
+        "robot_samples": 0
+      },
+      "F": {
+        "name": "junction_zone",
+        "covered_area_m2": 41.75,
+        "box_zone_area_m2": 60.0,
+        "coverage_ratio": 0.6958,
+        "robot_samples": 0
+      },
+      "G": {
+        "name": "unknown_branch_zone",
+        "covered_area_m2": 0.25,
+        "box_zone_area_m2": 105.0,
+        "coverage_ratio": 0.0024,
+        "robot_samples": 0
+      }
+    }
+  },
+  "history": {
+    "trajectory_count": 21,
+    "unique_traj_ids": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21
+    ],
+    "unique_target_zones": [
+      "A",
+      "B",
+      "D"
+    ],
+    "zone_transitions": [
+      {
+        "timestamp_s": 0.088,
+        "from_zone": "INIT",
+        "to_zone": "A",
+        "world_xyz": [
+          4.0,
+          14.0,
+          1.505
+        ]
+      },
+      {
+        "timestamp_s": 9.66,
+        "from_zone": "A",
+        "to_zone": "B",
+        "world_xyz": [
+          7.107,
+          13.249,
+          2.25
+        ]
+      },
+      {
+        "timestamp_s": 18.473,
+        "from_zone": "B",
+        "to_zone": "OUTSIDE",
+        "world_xyz": [
+          13.292,
+          11.94,
+          1.521
+        ]
+      }
+    ],
+    "frontier_snapshot_count": 959,
+    "max_active_frontier_clusters": 33,
+    "trajectories": [
+      {
+        "traj_id": 1,
+        "timestamp_s": 4.211,
+        "start_world": [
+          3.949,
+          14.089,
+          1.43
+        ],
+        "end_world": [
+          4.278,
+          12.664,
+          1.991
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.567
+      },
+      {
+        "traj_id": 2,
+        "timestamp_s": 4.927,
+        "start_world": [
+          4.01,
+          13.97,
+          1.533
+        ],
+        "end_world": [
+          5.898,
+          13.076,
+          2.134
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 2.174
+      },
+      {
+        "traj_id": 3,
+        "timestamp_s": 5.641,
+        "start_world": [
+          4.119,
+          13.786,
+          1.667
+        ],
+        "end_world": [
+          6.128,
+          12.926,
+          2.078
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 13,
+        "displacement_m": 2.223
+      },
+      {
+        "traj_id": 4,
+        "timestamp_s": 6.354,
+        "start_world": [
+          4.253,
+          13.648,
+          1.768
+        ],
+        "end_world": [
+          5.935,
+          13.011,
+          1.629
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.804
+      },
+      {
+        "traj_id": 5,
+        "timestamp_s": 7.097,
+        "start_world": [
+          4.743,
+          13.4,
+          1.928
+        ],
+        "end_world": [
+          6.008,
+          12.715,
+          1.551
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.488
+      },
+      {
+        "traj_id": 6,
+        "timestamp_s": 7.792,
+        "start_world": [
+          5.386,
+          13.139,
+          2.02
+        ],
+        "end_world": [
+          7.3,
+          13.076,
+          2.025
+        ],
+        "start_zone": "A",
+        "end_zone": "B",
+        "num_ctrl_pts": 12,
+        "displacement_m": 1.916
+      },
+      {
+        "traj_id": 7,
+        "timestamp_s": 8.492,
+        "start_world": [
+          5.868,
+          13.001,
+          2.038
+        ],
+        "end_world": [
+          7.565,
+          13.225,
+          2.194
+        ],
+        "start_zone": "A",
+        "end_zone": "B",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.719
+      },
+      {
+        "traj_id": 8,
+        "timestamp_s": 9.224,
+        "start_world": [
+          6.484,
+          13.109,
+          2.129
+        ],
+        "end_world": [
+          8.063,
+          12.925,
+          1.367
+        ],
+        "start_zone": "A",
+        "end_zone": "B",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.763
+      },
+      {
+        "traj_id": 9,
+        "timestamp_s": 9.943,
+        "start_world": [
+          7.104,
+          13.26,
+          2.252
+        ],
+        "end_world": [
+          9.189,
+          12.918,
+          2.06
+        ],
+        "start_zone": "B",
+        "end_zone": "B",
+        "num_ctrl_pts": 11,
+        "displacement_m": 2.122
+      },
+      {
+        "traj_id": 10,
+        "timestamp_s": 10.661,
+        "start_world": [
+          7.768,
+          13.178,
+          2.156
+        ],
+        "end_world": [
+          8.186,
+          12.925,
+          1.28
+        ],
+        "start_zone": "B",
+        "end_zone": "B",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.003
+      },
+      {
+        "traj_id": 11,
+        "timestamp_s": 11.378,
+        "start_world": [
+          8.104,
+          12.998,
+          1.87
+        ],
+        "end_world": [
+          9.108,
+          12.775,
+          1.509
+        ],
+        "start_zone": "B",
+        "end_zone": "B",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.09
+      },
+      {
+        "traj_id": 12,
+        "timestamp_s": 12.11,
+        "start_world": [
+          8.25,
+          12.912,
+          1.274
+        ],
+        "end_world": [
+          9.101,
+          12.897,
+          1.662
+        ],
+        "start_zone": "B",
+        "end_zone": "B",
+        "num_ctrl_pts": 11,
+        "displacement_m": 0.936
+      },
+      {
+        "traj_id": 13,
+        "timestamp_s": 12.821,
+        "start_world": [
+          8.345,
+          12.897,
+          1.178
+        ],
+        "end_world": [
+          11.743,
+          12.925,
+          1.438
+        ],
+        "start_zone": "B",
+        "end_zone": "B",
+        "num_ctrl_pts": 14,
+        "displacement_m": 3.408
+      },
+      {
+        "traj_id": 14,
+        "timestamp_s": 13.541,
+        "start_world": [
+          8.895,
+          12.937,
+          1.471
+        ],
+        "end_world": [
+          11.202,
+          13.075,
+          1.601
+        ],
+        "start_zone": "B",
+        "end_zone": "B",
+        "num_ctrl_pts": 11,
+        "displacement_m": 2.315
+      },
+      {
+        "traj_id": 15,
+        "timestamp_s": 14.258,
+        "start_world": [
+          9.545,
+          12.945,
+          1.886
+        ],
+        "end_world": [
+          12.168,
+          13.44,
+          2.435
+        ],
+        "start_zone": "B",
+        "end_zone": "B",
+        "num_ctrl_pts": 11,
+        "displacement_m": 2.725
+      },
+      {
+        "traj_id": 16,
+        "timestamp_s": 14.971,
+        "start_world": [
+          10.277,
+          12.931,
+          2.226
+        ],
+        "end_world": [
+          12.743,
+          14.105,
+          1.66
+        ],
+        "start_zone": "B",
+        "end_zone": "B",
+        "num_ctrl_pts": 11,
+        "displacement_m": 2.789
+      },
+      {
+        "traj_id": 17,
+        "timestamp_s": 15.68,
+        "start_world": [
+          11.09,
+          13.036,
+          2.42
+        ],
+        "end_world": [
+          13.062,
+          12.379,
+          1.563
+        ],
+        "start_zone": "B",
+        "end_zone": "B",
+        "num_ctrl_pts": 11,
+        "displacement_m": 2.248
+      },
+      {
+        "traj_id": 18,
+        "timestamp_s": 16.411,
+        "start_world": [
+          11.807,
+          13.185,
+          2.396
+        ],
+        "end_world": [
+          12.929,
+          12.4,
+          1.504
+        ],
+        "start_zone": "B",
+        "end_zone": "B",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.634
+      },
+      {
+        "traj_id": 19,
+        "timestamp_s": 17.12,
+        "start_world": [
+          12.426,
+          13.03,
+          2.13
+        ],
+        "end_world": [
+          14.251,
+          11.606,
+          1.855
+        ],
+        "start_zone": "B",
+        "end_zone": "OUTSIDE",
+        "num_ctrl_pts": 11,
+        "displacement_m": 2.332
+      },
+      {
+        "traj_id": 20,
+        "timestamp_s": 17.841,
+        "start_world": [
+          12.921,
+          12.494,
+          1.631
+        ],
+        "end_world": [
+          14.332,
+          8.808,
+          2.148
+        ],
+        "start_zone": "B",
+        "end_zone": "D",
+        "num_ctrl_pts": 14,
+        "displacement_m": 3.981
+      },
+      {
+        "traj_id": 21,
+        "timestamp_s": 18.56,
+        "start_world": [
+          13.356,
+          11.849,
+          1.479
+        ],
+        "end_world": [
+          14.535,
+          9.849,
+          1.821
+        ],
+        "start_zone": "OUTSIDE",
+        "end_zone": "D",
+        "num_ctrl_pts": 13,
+        "displacement_m": 2.347
+      }
+    ],
+    "events": [
+      {
+        "timestamp_s": 4.001,
+        "kind": "FUEL_TRIGGERED",
+        "detail": "Published /move_base_simple/goal at camera_init=(0.0, 0.0, 1.45)"
+      },
+      {
+        "timestamp_s": 18.073,
+        "kind": "TERMINATED:SAFETY_VIOLATION",
+        "detail": "conflicting control/mode node active: layered_global_planner"
+      }
+    ]
+  }
+}

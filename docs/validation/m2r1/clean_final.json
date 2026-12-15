@@ -1,0 +1,1039 @@
+{
+  "timestamp_wall_elapsed_s": 43.449,
+  "sim_time_s": null,
+  "enable_real_control": false,
+  "triggered": true,
+  "terminated": true,
+  "termination_reason": "MAX_DURATION_REACHED",
+  "termination_detail": "elapsed=40.1s >= max_duration=40.0s",
+  "counts": {
+    "odom": 868,
+    "cloud_registered": 433,
+    "sdf_map_local": 851,
+    "bspline": 47,
+    "pos_cmd": 3988
+  },
+  "active_frontier_clusters": 15,
+  "active_frontier_cells": 2795,
+  "last_pos_cmd_speed_mps": 0.953,
+  "last_pos_cmd_flag": 1,
+  "latest_odom_world": [
+    5.016,
+    16.679,
+    1.662
+  ],
+  "isolation_audit": {
+    "ok": true,
+    "enable_real_control": false,
+    "px4_control_publishers": {
+      "/fmu/in/offboard_control_mode": 0,
+      "/fmu/in/trajectory_setpoint": 0,
+      "/fmu/in/vehicle_command": 0
+    },
+    "conflicting_nodes": [],
+    "reasons": []
+  },
+  "coverage": {
+    "covered_2d_cells": 509,
+    "total_box_2d_cells": 3256,
+    "covered_area_m2": 127.25,
+    "total_box_area_m2": 814.0,
+    "coverage_ratio": 0.1563,
+    "occupied_3d_voxels": 6356,
+    "occupied_volume_m3": 99.312,
+    "path_length_m": 30.604,
+    "elapsed_s": 43.449,
+    "efficiency_m2_per_s": 2.9287,
+    "efficiency_m2_per_m": 4.1579,
+    "visited_zones": [
+      "A"
+    ],
+    "zone_coverage": {
+      "A": {
+        "name": "takeoff_landing",
+        "covered_area_m2": 48.0,
+        "box_zone_area_m2": 48.0,
+        "coverage_ratio": 1.0,
+        "robot_samples": 868
+      },
+      "H": {
+        "name": "dynamic_obstacle_zone",
+        "covered_area_m2": 0.0,
+        "box_zone_area_m2": 16.0,
+        "coverage_ratio": 0.0,
+        "robot_samples": 0
+      },
+      "B": {
+        "name": "main_corridor",
+        "covered_area_m2": 41.0,
+        "box_zone_area_m2": 104.0,
+        "coverage_ratio": 0.3942,
+        "robot_samples": 0
+      },
+      "C": {
+        "name": "valve_zone",
+        "covered_area_m2": 0.0,
+        "box_zone_area_m2": 56.0,
+        "coverage_ratio": 0.0,
+        "robot_samples": 0
+      },
+      "D": {
+        "name": "instrument_zone",
+        "covered_area_m2": 1.0,
+        "box_zone_area_m2": 63.0,
+        "coverage_ratio": 0.0159,
+        "robot_samples": 0
+      },
+      "E": {
+        "name": "electrical_zone",
+        "covered_area_m2": 0.0,
+        "box_zone_area_m2": 84.0,
+        "coverage_ratio": 0.0,
+        "robot_samples": 0
+      },
+      "F": {
+        "name": "junction_zone",
+        "covered_area_m2": 2.0,
+        "box_zone_area_m2": 60.0,
+        "coverage_ratio": 0.0333,
+        "robot_samples": 0
+      },
+      "G": {
+        "name": "unknown_branch_zone",
+        "covered_area_m2": 0.0,
+        "box_zone_area_m2": 105.0,
+        "coverage_ratio": 0.0,
+        "robot_samples": 0
+      }
+    }
+  },
+  "history": {
+    "trajectory_count": 47,
+    "unique_traj_ids": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47
+    ],
+    "unique_target_zones": [
+      "A"
+    ],
+    "zone_transitions": [
+      {
+        "timestamp_s": 0.07,
+        "from_zone": "INIT",
+        "to_zone": "A",
+        "world_xyz": [
+          4.0,
+          14.0,
+          1.505
+        ]
+      }
+    ],
+    "frontier_snapshot_count": 1696,
+    "max_active_frontier_clusters": 22,
+    "trajectories": [
+      {
+        "traj_id": 1,
+        "timestamp_s": 3.567,
+        "start_world": [
+          4.037,
+          14.039,
+          1.43
+        ],
+        "end_world": [
+          2.563,
+          13.014,
+          1.942
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.867
+      },
+      {
+        "traj_id": 2,
+        "timestamp_s": 4.297,
+        "start_world": [
+          3.953,
+          13.95,
+          1.577
+        ],
+        "end_world": [
+          2.458,
+          13.151,
+          2.916
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 2.161
+      },
+      {
+        "traj_id": 3,
+        "timestamp_s": 5.017,
+        "start_world": [
+          3.818,
+          13.839,
+          1.713
+        ],
+        "end_world": [
+          2.621,
+          12.731,
+          3.014
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 2.087
+      },
+      {
+        "traj_id": 4,
+        "timestamp_s": 5.745,
+        "start_world": [
+          3.454,
+          13.591,
+          1.99
+        ],
+        "end_world": [
+          2.469,
+          12.151,
+          2.004
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 12,
+        "displacement_m": 1.744
+      },
+      {
+        "traj_id": 5,
+        "timestamp_s": 6.447,
+        "start_world": [
+          3.02,
+          13.179,
+          2.324
+        ],
+        "end_world": [
+          2.661,
+          11.718,
+          1.36
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.786
+      },
+      {
+        "traj_id": 6,
+        "timestamp_s": 7.638,
+        "start_world": [
+          2.512,
+          12.023,
+          1.897
+        ],
+        "end_world": [
+          2.185,
+          11.426,
+          1.541
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 0.768
+      },
+      {
+        "traj_id": 7,
+        "timestamp_s": 8.349,
+        "start_world": [
+          2.524,
+          11.661,
+          1.512
+        ],
+        "end_world": [
+          2.357,
+          10.684,
+          1.446
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 0.994
+      },
+      {
+        "traj_id": 8,
+        "timestamp_s": 9.077,
+        "start_world": [
+          2.216,
+          11.346,
+          1.608
+        ],
+        "end_world": [
+          2.252,
+          11.214,
+          2.004
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 0.419
+      },
+      {
+        "traj_id": 9,
+        "timestamp_s": 9.707,
+        "start_world": [
+          2.126,
+          11.129,
+          1.801
+        ],
+        "end_world": [
+          2.186,
+          11.241,
+          2.172
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 0.392
+      },
+      {
+        "traj_id": 10,
+        "timestamp_s": 10.427,
+        "start_world": [
+          2.291,
+          11.243,
+          2.038
+        ],
+        "end_world": [
+          1.859,
+          11.006,
+          1.229
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 0.947
+      },
+      {
+        "traj_id": 11,
+        "timestamp_s": 11.62,
+        "start_world": [
+          2.121,
+          11.188,
+          1.724
+        ],
+        "end_world": [
+          1.932,
+          11.044,
+          1.392
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 0.408
+      },
+      {
+        "traj_id": 12,
+        "timestamp_s": 11.847,
+        "start_world": [
+          2.072,
+          11.147,
+          1.583
+        ],
+        "end_world": [
+          2.052,
+          11.156,
+          1.283
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 0.3
+      },
+      {
+        "traj_id": 13,
+        "timestamp_s": 12.106,
+        "start_world": [
+          2.013,
+          11.108,
+          1.434
+        ],
+        "end_world": [
+          2.038,
+          11.14,
+          1.284
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 0.155
+      },
+      {
+        "traj_id": 14,
+        "timestamp_s": 12.337,
+        "start_world": [
+          2.027,
+          11.128,
+          1.336
+        ],
+        "end_world": [
+          2.038,
+          11.14,
+          1.291
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 0.048
+      },
+      {
+        "traj_id": 15,
+        "timestamp_s": 12.557,
+        "start_world": [
+          2.029,
+          11.133,
+          1.349
+        ],
+        "end_world": [
+          2.363,
+          12.296,
+          2.124
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.437
+      },
+      {
+        "traj_id": 16,
+        "timestamp_s": 13.287,
+        "start_world": [
+          2.056,
+          11.219,
+          1.419
+        ],
+        "end_world": [
+          3.098,
+          12.217,
+          2.293
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.686
+      },
+      {
+        "traj_id": 17,
+        "timestamp_s": 14.217,
+        "start_world": [
+          2.31,
+          11.711,
+          1.854
+        ],
+        "end_world": [
+          2.677,
+          11.842,
+          0.968
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 0.968
+      },
+      {
+        "traj_id": 18,
+        "timestamp_s": 15.95,
+        "start_world": [
+          3.255,
+          12.259,
+          1.909
+        ],
+        "end_world": [
+          2.631,
+          11.755,
+          1.298
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.008
+      },
+      {
+        "traj_id": 19,
+        "timestamp_s": 16.657,
+        "start_world": [
+          2.968,
+          12.031,
+          1.433
+        ],
+        "end_world": [
+          2.046,
+          12.117,
+          1.796
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 0.994
+      },
+      {
+        "traj_id": 20,
+        "timestamp_s": 17.381,
+        "start_world": [
+          2.581,
+          11.828,
+          1.42
+        ],
+        "end_world": [
+          2.162,
+          12.252,
+          2.087
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 0.895
+      },
+      {
+        "traj_id": 21,
+        "timestamp_s": 18.066,
+        "start_world": [
+          2.237,
+          11.959,
+          1.731
+        ],
+        "end_world": [
+          2.92,
+          12.135,
+          1.095
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 0.95
+      },
+      {
+        "traj_id": 22,
+        "timestamp_s": 19.746,
+        "start_world": [
+          2.516,
+          12.316,
+          1.719
+        ],
+        "end_world": [
+          3.205,
+          11.697,
+          1.213
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.056
+      },
+      {
+        "traj_id": 23,
+        "timestamp_s": 20.356,
+        "start_world": [
+          2.861,
+          12.118,
+          1.351
+        ],
+        "end_world": [
+          3.652,
+          11.603,
+          1.802
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.047
+      },
+      {
+        "traj_id": 24,
+        "timestamp_s": 21.066,
+        "start_world": [
+          3.189,
+          11.769,
+          1.33
+        ],
+        "end_world": [
+          5.694,
+          11.261,
+          1.162
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 15,
+        "displacement_m": 2.561
+      },
+      {
+        "traj_id": 25,
+        "timestamp_s": 22.536,
+        "start_world": [
+          4.37,
+          11.486,
+          2.216
+        ],
+        "end_world": [
+          5.767,
+          11.921,
+          1.203
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.78
+      },
+      {
+        "traj_id": 26,
+        "timestamp_s": 23.266,
+        "start_world": [
+          5.079,
+          11.45,
+          2.264
+        ],
+        "end_world": [
+          5.724,
+          12.459,
+          1.126
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.652
+      },
+      {
+        "traj_id": 27,
+        "timestamp_s": 23.98,
+        "start_world": [
+          5.549,
+          11.614,
+          1.882
+        ],
+        "end_world": [
+          6.302,
+          13.389,
+          1.277
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 2.022
+      },
+      {
+        "traj_id": 28,
+        "timestamp_s": 24.696,
+        "start_world": [
+          5.768,
+          12.18,
+          1.351
+        ],
+        "end_world": [
+          6.167,
+          13.305,
+          1.182
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.206
+      },
+      {
+        "traj_id": 29,
+        "timestamp_s": 25.418,
+        "start_world": [
+          5.912,
+          12.816,
+          1.114
+        ],
+        "end_world": [
+          5.529,
+          16.505,
+          1.561
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 16,
+        "displacement_m": 3.735
+      },
+      {
+        "traj_id": 30,
+        "timestamp_s": 26.139,
+        "start_world": [
+          6.063,
+          13.362,
+          1.205
+        ],
+        "end_world": [
+          5.39,
+          14.972,
+          1.71
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.816
+      },
+      {
+        "traj_id": 31,
+        "timestamp_s": 26.866,
+        "start_world": [
+          6.067,
+          13.839,
+          1.492
+        ],
+        "end_world": [
+          4.95,
+          15.682,
+          1.507
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 2.156
+      },
+      {
+        "traj_id": 32,
+        "timestamp_s": 27.586,
+        "start_world": [
+          5.77,
+          14.554,
+          1.698
+        ],
+        "end_world": [
+          5.369,
+          16.103,
+          0.924
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 12,
+        "displacement_m": 1.777
+      },
+      {
+        "traj_id": 33,
+        "timestamp_s": 28.306,
+        "start_world": [
+          5.397,
+          15.228,
+          1.609
+        ],
+        "end_world": [
+          4.458,
+          16.755,
+          0.976
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.902
+      },
+      {
+        "traj_id": 34,
+        "timestamp_s": 29.017,
+        "start_world": [
+          5.198,
+          15.97,
+          1.141
+        ],
+        "end_world": [
+          4.472,
+          16.803,
+          0.957
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.12
+      },
+      {
+        "traj_id": 35,
+        "timestamp_s": 29.746,
+        "start_world": [
+          4.966,
+          16.438,
+          0.959
+        ],
+        "end_world": [
+          3.287,
+          17.098,
+          0.971
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.804
+      },
+      {
+        "traj_id": 36,
+        "timestamp_s": 30.466,
+        "start_world": [
+          4.378,
+          16.872,
+          1.014
+        ],
+        "end_world": [
+          3.234,
+          16.401,
+          1.625
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.38
+      },
+      {
+        "traj_id": 37,
+        "timestamp_s": 31.686,
+        "start_world": [
+          3.784,
+          16.786,
+          1.304
+        ],
+        "end_world": [
+          2.131,
+          15.998,
+          1.43
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.836
+      },
+      {
+        "traj_id": 38,
+        "timestamp_s": 33.226,
+        "start_world": [
+          2.489,
+          16.051,
+          1.737
+        ],
+        "end_world": [
+          2.132,
+          16.158,
+          0.764
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.042
+      },
+      {
+        "traj_id": 39,
+        "timestamp_s": 33.938,
+        "start_world": [
+          2.111,
+          16.004,
+          1.338
+        ],
+        "end_world": [
+          2.529,
+          16.568,
+          0.841
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 0.86
+      },
+      {
+        "traj_id": 40,
+        "timestamp_s": 34.646,
+        "start_world": [
+          2.129,
+          16.17,
+          0.904
+        ],
+        "end_world": [
+          2.972,
+          16.829,
+          1.003
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.074
+      },
+      {
+        "traj_id": 41,
+        "timestamp_s": 35.366,
+        "start_world": [
+          2.445,
+          16.486,
+          0.875
+        ],
+        "end_world": [
+          5.209,
+          16.638,
+          1.252
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 12,
+        "displacement_m": 2.794
+      },
+      {
+        "traj_id": 42,
+        "timestamp_s": 36.756,
+        "start_world": [
+          3.356,
+          16.818,
+          1.246
+        ],
+        "end_world": [
+          5.173,
+          16.64,
+          0.782
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.884
+      },
+      {
+        "traj_id": 43,
+        "timestamp_s": 38.486,
+        "start_world": [
+          4.702,
+          16.609,
+          1.343
+        ],
+        "end_world": [
+          5.01,
+          15.687,
+          0.794
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.117
+      },
+      {
+        "traj_id": 44,
+        "timestamp_s": 39.856,
+        "start_world": [
+          5.177,
+          16.442,
+          0.892
+        ],
+        "end_world": [
+          4.834,
+          15.424,
+          1.782
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.395
+      },
+      {
+        "traj_id": 45,
+        "timestamp_s": 40.566,
+        "start_world": [
+          5.144,
+          16.08,
+          0.905
+        ],
+        "end_world": [
+          5.185,
+          15.798,
+          1.903
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.037
+      },
+      {
+        "traj_id": 46,
+        "timestamp_s": 41.285,
+        "start_world": [
+          5.052,
+          15.772,
+          1.253
+        ],
+        "end_world": [
+          4.848,
+          16.841,
+          1.447
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.106
+      },
+      {
+        "traj_id": 47,
+        "timestamp_s": 42.995,
+        "start_world": [
+          5.233,
+          16.329,
+          2.043
+        ],
+        "end_world": [
+          4.792,
+          16.642,
+          0.922
+        ],
+        "start_zone": "A",
+        "end_zone": "A",
+        "num_ctrl_pts": 11,
+        "displacement_m": 1.245
+      }
+    ],
+    "events": [
+      {
+        "timestamp_s": 3.365,
+        "kind": "FUEL_TRIGGERED",
+        "detail": "Published /move_base_simple/goal at camera_init=(0.0, 0.0, 1.45)"
+      },
+      {
+        "timestamp_s": 43.444,
+        "kind": "TERMINATED:MAX_DURATION_REACHED",
+        "detail": "elapsed=40.1s >= max_duration=40.0s"
+      }
+    ]
+  }
+}
