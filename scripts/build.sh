@@ -2,7 +2,7 @@
 set -eo pipefail
 
 underlay=/workspace/mid360-uav-sim/drone_ws/install/setup.bash
-workspace=/workspace/SkySentinel/drone_ws
+workspace=$(cd "$(dirname "$0")/../drone_ws" && pwd)
 
 if [[ ! -f "$underlay" || ! -d "$workspace/src" ]]; then
   echo 'Missing underlay or SkySentinel workspace; run inside skysentinel-dev.' >&2
