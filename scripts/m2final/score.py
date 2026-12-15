@@ -116,6 +116,16 @@ def score(folder):
     out=dict(reference_speed_wall=stats(speeds),paths=paths,actual_gap=actual,tracking=stats(errors),goal_error=math.dist(prev,[2.1,0,1.5]),
              old_commands=bad,speed=stats(np.linalg.norm(v,axis=1)),accel=stats(np.linalg.norm(a,axis=1)),
              max_gt_dt=float(np.diff(ts).max()),events=Counter(r['event'] for r in rows))
+    out['revocation_checks']=[]
+    for i,r in enumerate(rows):
+        if r['event']!='invalid':continue
+        stop=next(v for v in rows[i:] if v['event']=='command' and v['hold'])
+        following=[v for v in rows[i:] if v['version']==r['version']]
+        samples=[v for v in following if v['event']=='gt']
+        out['revocation_checks'].append(dict(
+            version=r['version'],samples=len(samples),
+            drift=max(math.dist(v['p'],stop['ref']) for v in samples),
+            nonhold=sum(v['event']=='command' and not v['hold'] for v in following)))
     # Independently match APF vertices to ordered Gazebo positions, never to commands.
     for r in rows:
         if r['event']=='apf':trace=r['trace']

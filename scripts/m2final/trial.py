@@ -120,6 +120,9 @@ class Trial(Node):
         if n not in self.hits:
             self.event(n+'_hit',t=t,count=len(hit))
             self.hits[n]=t
+            if n=='raw':
+                self.state='HOLD / VERIFY'
+                self.event('hold_pending_map')
         if n=='cost' and 'registered' in self.hits and 'raw' in self.hits:
             ijk=np.floor((hit-self.vol.origin)/self.vol.res).astype(int)
             new={tuple(map(int,q)) for q in ijk if np.all(q>=0) and np.all(q<self.vol.cells.shape[::-1])}-self.keys
@@ -252,7 +255,10 @@ class Trial(Node):
                 self.spin(.07)
                 if not self.active:break
                 self.safe()
-                self.advance()
+                # Do not feed another waypoint while the cost map is catching up.
+                # The driver has at most one short outstanding position target.
+                if 'raw' not in self.hits:
+                    self.advance()
         self.spin(10,f.done)
         if not f.result().success:raise RuntimeError(f.result().status_message)
 
