@@ -22,7 +22,7 @@ def odometry(point):
     return msg
 
 
-def local_trial(vol, old, points):
+def local_trial(vol, old, points=None, *, measured_cloud=None):
     apf = LocalCostVolumeAPF()
     apf.vel_pub = Output()
     apf.valid_pub = Output()
@@ -34,8 +34,8 @@ def local_trial(vol, old, points):
         p.pose = odometry(point).pose.pose
         path.poses.append(p)
     apf.path_cb(path)
-    # Simulated live returns from an inserted column on the archived sensor map.
-    cloud = create_cloud_xyz32(Header(frame_id="camera_init"),points)
+    # Offline fixtures supply points; Gazebo trials pass a real registered ROS frame.
+    cloud = measured_cloud if measured_cloud is not None else create_cloud_xyz32(Header(frame_id="camera_init"),points)
     trajectory = [old["start"]]
     try:
         for _ in range(120):

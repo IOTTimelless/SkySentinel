@@ -63,14 +63,15 @@ class Worker(Node):
         req=json.loads(msg.data)
         self.vol.cells=self.baseline.copy()
         apply_snapshot(self.vol,req['keys'])
-        route=self.planner.plan(START,GOAL,0.)
+        start,goal=req.get('start',START),req.get('goal',GOAL)
+        route=self.planner.plan(start,goal,0.)
         if route.get('reason')=='swept sphere intersects blocked volume':
             # Increase only candidate-node clearance; keep endpoint and edge certification fixed.
             for margin in np.linspace(.03,math.hypot(self.vol.res*2**.5,.25)/2,6):
-                route=self.planner.plan(START,GOAL,0.,edge_margin=margin)
+                route=self.planner.plan(start,goal,0.,edge_margin=margin)
                 if route['feasible'] or route.get('reason')=='no layered route':
                     break
-        self.pub.publish(packet(dict(revision=req['revision'],route=route)))
+        self.pub.publish(packet(dict(revision=req['revision'],route=route,generated=time.monotonic())))
 
 
 def main(out):
