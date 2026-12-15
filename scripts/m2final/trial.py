@@ -107,6 +107,9 @@ class Trial(Node):
         if m.header.frame_id=='camera_init':
             self.event('odom',t=stamp(m),p=xyz(m.pose.pose.position).tolist())
 
+    def observe(self,pts):
+        pass
+
     def cloud(self,n,m):
         t=stamp(m)
         if m.header.frame_id!=('mid360_s1_sensor' if n=='raw' else 'camera_init'):return
@@ -118,10 +121,12 @@ class Trial(Node):
         if n=='raw':
             yaw=getattr(self,'actual_yaw',0.)
             c,s=math.cos(yaw),math.sin(yaw)
+            pts=pts[np.linalg.norm(pts,axis=1)>=.5]
             pts=pts@np.array([[c,s,0],[-s,c,0],[0,0,1]])+self.p+[0,0,.16]
+            self.observe(pts)
         if self.watch is None:return
         x,y,w=self.watch
-        hit=pts[(abs(pts[:,0]-x)<.32)&(abs(pts[:,1]-y)<w/2+.14)&(abs(pts[:,2]-1.5)<1.1)]
+        hit=pts[(abs(pts[:,0]-x)<.32)&(abs(pts[:,1]-y)<w/2+.14)&(abs(pts[:,2]-getattr(self,"hit_z",1.5))<1.1)]
         if not len(hit):return
         if n=='registered':
             self.measured=m
@@ -137,8 +142,8 @@ class Trial(Node):
             if new:
                 self.keys.update(new)
                 self.rev+=1
-                apply_snapshot(self.vol,sorted(new))
-                self.event('map_update',delta=sorted(new),t=t)
+                apply_snapshot(self.vol,sorted(new),self.case=='mission')
+                self.event('map_update',delta=sorted(new),t=t,digest=self.vol.version_id)
                 if self.active:
                     path=[self.p.tolist()]+self.active[self.index:]
                     if any(self.vol.segment(a,b)<=0 for a,b in zip(path,path[1:])):
@@ -203,7 +208,7 @@ class Trial(Node):
         self.state=kind
         self.paths[0 if self.version==1 else 2]=path
         self.publish(path)
-        self.event('accepted',kind=kind,path=path,gap=gap)
+        self.event('accepted',kind=kind,path=path,gap=gap,digest=self.vol.version_id)
 
     def request(self):
         self.replies.clear()
@@ -278,7 +283,8 @@ class Trial(Node):
         xml=f'<sdf version="1.6"><model name="{name}"><static>true</static><link name="body"><collision name="col">{box}</collision><visual name="vis">{box}</visual></link></model></sdf>'
         self.boxes.append([x,y,w])
         self.event('spawn_request',box=self.boxes[-1],p=self.p.tolist())
-        self.watch=self.boxes[-1]
+        if self.case!='mission':
+            self.watch=self.boxes[-1]
         self.hits={}
         old=self.rev
         self.spawn(name,xml,x+4,y+14,1.4)

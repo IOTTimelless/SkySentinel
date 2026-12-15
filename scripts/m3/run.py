@@ -17,6 +17,9 @@ from trial import (Trial, ORIGIN, PositionCommand, PoseStamped, Point, PointClou
                    String, Volume, ProcessGroupSupervisor, render_kinematic_world,
                    render_kinematic_iris_sdf, rclpy, np, create_cloud_xyz32, stamp)
 from live import voxels
+from view import show, Marker
+from monitor import obstruction
+from navigation import RADIUS
 from m1_mode_a_start import find_conflicting_processes
 
 SIM = ['--ros-args','-p','use_sim_time:=true']
@@ -46,6 +49,9 @@ def validate(cfg):
 class Mission(Trial):
     def __init__(self,out,cfg):
         super().__init__(out,'mission',defer=True)
+        self.overlay=self.create_publisher(Marker,'/m3/view',20)
+        self.create_subscription(Marker,'/planning_vis/frontier',self.frontier,30)
+        self.drawn=None
         self.cfg=cfg
         self.follow_timeout=cfg['timeout_s']
         self.deadline=time.monotonic()+cfg['timeout_s']
@@ -103,6 +109,40 @@ class Mission(Trial):
             if len(pts):
                 self.rays.publish(create_cloud_xyz32(m.header,pts))
 
+    def observe(self,pts):
+        if not self.active or self.watch is not None:
+            return
+        pivot=obstruction(pts,[self.p.tolist()]+self.active[self.index:],RADIUS)
+        if pivot is not None:
+            self.watch=[float(pivot[0]),float(pivot[1]),.56]
+            self.hit_z=float(pivot[2])
+            self.hits={}
+            self.event('corridor_hit',xyz=pivot.tolist())
+
+    def follow(self,until):
+        while True:
+            old=self.rev
+            super().follow(lambda:self.watch is not None or until())
+            if self.watch is None:
+                if not self.active:
+                    raise RuntimeError('PATH_UPDATE_FAILED')
+                return
+            self.recover_route(old)
+            if not self.active:
+                raise RuntimeError('PATH_UPDATE_FAILED')
+
+    def frontier(self,msg):
+        # FUEL drawCubes labels untransformed SDF coordinates as world.
+        if msg.ns=='frontier' and msg.header.frame_id in ('world','camera_init'):
+            msg.header.frame_id='camera_init'
+            msg.header.stamp.sec=msg.header.stamp.nanosec=0
+            msg.color.a=.42
+            self.overlay.publish(msg)
+
+    def draw(self):
+        super().draw()
+        show(self)
+
     def map_view(self):
         if self.vol is not None:
             super().map_view()
@@ -158,7 +198,9 @@ class Mission(Trial):
             if time.monotonic()>=limit:
                 raise TimeoutError('NO_SAFE_HANDOVER')
             self.spin(.15)
-            if not 1.05<=self.p[2]<=2.22:
+            if not self.status['isolation_audit']['ok']:
+                raise RuntimeError('CONTROL_CONFLICT')
+            if self.status['counts']['bspline']<3 or not 1.05<=self.p[2]<=2.22:
                 continue
             attempt+=1
             probe=self.out/f'probe{attempt}.bt'
@@ -172,6 +214,10 @@ class Mission(Trial):
             if 1.02<=self.p[2]<=2.23 and gap>.12 and all(v.clearance(g['xyz'])>0 for g in self.results):
                 break
             self.spin(.3)
+        if not self.status['counts']['bspline'] or not self.status['counts']['pos_cmd']:
+            raise RuntimeError('NO_EXPLORATION_TRAJECTORY')
+        (self.out/'handover.json').write_text(json.dumps(self.status,indent=2))
+        self.event('handover_start',counts=self.status['counts'],coverage=self.status['coverage']['coverage_ratio'])
         self.state='HANDOVER'
         with ThreadPoolExecutor(max_workers=1) as pool:
             stopping=pool.submit(self.stop_fuel)
@@ -179,6 +225,9 @@ class Mission(Trial):
             stopping.result()
         self.spin(8,lambda:self.count_publishers(CMD)==0)
         self.spin(1.)
+        if self.count_publishers(CMD) or 'exploration_node' in self.get_node_names():
+            raise RuntimeError('CONTROL_CONFLICT')
+        self.event('owner_released',sources=self.count_publishers(CMD))
         bt=self.out/'snapshot.bt'
         proc=spawn('capture',[sys.executable,str(HERE.parent/'m2/capture.py'),str(bt),'--wait','0.3'])
         self.spin(15,lambda:proc.poll() is not None)
@@ -199,6 +248,7 @@ class Mission(Trial):
         spawn('manager',[sys.executable,'/workspace/mid360-uav-sim/drone_ws/src/my_mission/my_mission/global_replan_manager.py'])
         spawn('worker',[sys.executable,str(HERE.parent/'m2r1/live.py'),'--worker','--map',str(bt)])
         self.spin(20,lambda:self.pub.get_subscription_count() and self.cmd.get_subscription_count() and self.goal.get_subscription_count()>=2)
+        self.event('owner_acquired',sources=self.count_publishers(CMD))
         for i,g in enumerate(self.results):
             self.safe()
             g['status']='ACTIVE'
@@ -254,12 +304,15 @@ def main():
     except Exception as exc:
         error=repr(exc)
         node.state='CANCELLED' if isinstance(exc,InterruptedError) else 'ABORTED'
+        for goal in node.results:
+            if goal['status']=='ACTIVE':
+                goal['status']=node.state
         node.event('abort',reason=error)
         raise
     finally:
         state=node.state
         node.stop_fuel()
-        if node.cmd and node.p is not None:
+        if node.cmd and node.p is not None and node.count_publishers(CMD)==1:
             node.revoke()
         node.event('end',state=state,error=error)
         (node.out/'result.json').write_text(json.dumps(dict(state=state,error=error,targets=node.results),indent=2))

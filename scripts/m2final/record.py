@@ -3,7 +3,7 @@ from pathlib import Path
 import re, subprocess, sys, time, os
 
 out=Path(sys.argv[1])
-deadline=time.monotonic()+140
+deadline=time.monotonic()+260
 while time.monotonic()<deadline:
     tree=subprocess.check_output(['xwininfo','-root','-tree'],text=True)
     ids=re.findall(r'(0x[0-9a-f]+) "[^"\n]*final.rviz[^"\n]*": \("rviz2"',tree)

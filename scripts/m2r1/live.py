@@ -43,9 +43,15 @@ def voxels(cloud):
     return np.column_stack([pts[n] for n in ('x','y','z')])
 
 
-def apply_snapshot(v, keys):
+def apply_snapshot(v, keys, shadow=False):
     if keys:
         i,j,k=np.array(keys,dtype=int).T
+        if shadow:
+            # New vertical surfaces can occlude the space below lidar beams.
+            # Invalidate old FREE columns only in the working grid, never the .bt.
+            for x,y in set(zip(i,j)):
+                column=v.cells[:,y,x]
+                column[column==1]=0
         v.cells[k,j,i]=2
     v.refresh()
 
@@ -53,6 +59,7 @@ def apply_snapshot(v, keys):
 class Worker(Node):
     def __init__(self,bt=BT):
         super().__init__('r1_planning_worker')
+        self.shadow=bt!=BT
         self.vol=Volume(bt)
         self.baseline=self.vol.cells.copy()
         self.planner=Planner(self.vol)
@@ -62,7 +69,7 @@ class Worker(Node):
     def solve(self,msg):
         req=json.loads(msg.data)
         self.vol.cells=self.baseline.copy()
-        apply_snapshot(self.vol,req['keys'])
+        apply_snapshot(self.vol,req['keys'],self.shadow)
         start,goal=req.get('start',START),req.get('goal',GOAL)
         route=self.planner.plan(start,goal,0.)
         if route.get('reason')=='swept sphere intersects blocked volume':

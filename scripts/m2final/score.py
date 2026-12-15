@@ -75,7 +75,7 @@ def geometry(folder,rows,world):
             out[k]['worst_ray_counts']=dict(key=worst.tolist(),zero=zero[tuple(worst)],nonzero=valid)
     return out
 
-def score(folder):
+def score(folder,goal=(2.1,0,1.5)):
     rows=[json.loads(s) for s in (folder/'events.jsonl').read_text().splitlines()]
     world=ET.parse(folder/'scene.world').find('world')
     shapes=primitives(world,'collision')
@@ -113,7 +113,7 @@ def score(folder):
     a=np.diff(v,axis=0)/np.diff((ts[1:]+ts[:-1])/2)[:,None]
     cmds=[r for r in rows if r['event']=='command' and not r['hold']]
     speeds=[math.dist(a['ref'],b['ref'])/(b['wall']-a['wall']) for a,b in zip(cmds,cmds[1:]) if a['version']==b['version']]
-    out=dict(reference_speed_wall=stats(speeds),paths=paths,actual_gap=actual,tracking=stats(errors),goal_error=math.dist(prev,[2.1,0,1.5]),
+    out=dict(reference_speed_wall=stats(speeds),paths=paths,actual_gap=actual,tracking=stats(errors),goal_error=math.dist(prev,goal),
              old_commands=bad,speed=stats(np.linalg.norm(v,axis=1)),accel=stats(np.linalg.norm(a,axis=1)),
              max_gt_dt=float(np.diff(ts).max()),events=Counter(r['event'] for r in rows))
     out['revocation_checks']=[]
@@ -143,7 +143,7 @@ def score(folder):
             out['stop_drift']=max(math.dist(s['p'],r['p']) for s in rows if s['event']=='gt' and s['wall']>r['wall'])
     if (folder/'scene.bt').exists():out['geometry']=geometry(folder,rows,world)
     (folder/'score.json').write_text(json.dumps(out,indent=2)+'\n')
-    print(folder,out)
+    return out
 
 if __name__=='__main__':
-    for path in sys.argv[1:]:score(Path(path))
+    for path in sys.argv[1:]:print(path,score(Path(path)))

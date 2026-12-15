@@ -1,7 +1,7 @@
 {
   "frame":"camera_init", "mode":"KINEMATIC_SIM",
-  "min":[-3.0,-5.0,0.4], "max":[10.0,5.0,3.2],
-  "coverage_target_ratio":0.70, "max_duration_s":60.0,
+  "min":[-2.0,-2.5,0.65], "max":[7.0,2.5,2.2],
+  "coverage_target_ratio":0.90, "max_duration_s":60.0,
   "no_frontier_idle_s":18.0, "planning_stall_s":30.0, "timeout_s":210,
   "targets":[
     {"id":"A1","xyz":[0.0,0.0,2.0],"yaw":0.0,"type":"station"},

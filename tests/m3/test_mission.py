@@ -41,3 +41,21 @@ class TestMission(unittest.TestCase):
     def test_cancel(self):
         with self.assertRaises(InterruptedError):
             Mission.guard(SimpleNamespace(cancelled=True))
+
+    def test_shadow_is_unknown_not_measured_occupancy(self):
+        import numpy as np
+        from live import apply_snapshot
+        v=SimpleNamespace(cells=np.ones((6,3,3),dtype=int),refresh=lambda:None)
+        v.cells[0,1,1]=2
+        apply_snapshot(v,[(1,1,4),(1,1,5)],shadow=True)
+        self.assertEqual(v.cells[:,1,1].tolist(),[2,0,0,0,2,2])
+        self.assertTrue((v.cells[:,0,0]==1).all())
+
+    def test_corridor_is_sensor_driven(self):
+        import numpy as np
+        from monitor import obstruction
+        path=[[0,0,2],[2,0,2]]
+        cloud=np.array([[1,.01,2],[1,-.05,2.1],[1,.04,1.9]])
+        self.assertIsNotNone(obstruction(cloud,path,.454))
+        self.assertIsNone(obstruction(cloud+[0,1,0],path,.454))
+        self.assertIsNone(obstruction(cloud[:1],path,.454))
