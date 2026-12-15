@@ -18,6 +18,7 @@ from trial import (Trial, ORIGIN, PositionCommand, PoseStamped, Point, PointClou
                    render_kinematic_iris_sdf, rclpy, np, create_cloud_xyz32, stamp)
 from live import voxels
 from capture import GetOctomap, save_snapshot
+from ament_index_python.packages import get_package_prefix
 from view import show, Marker
 from monitor import obstruction
 from navigation import RADIUS
@@ -206,7 +207,8 @@ class Mission(Trial):
         world=render_kinematic_world(self.out/'scene.world')
         model=render_kinematic_iris_sdf(self.out/'iris.sdf')
         self.spin(.7)
-        if self.count_publishers(CMD) or self.get.service_is_ready() or find_conflicting_processes():
+        if (self.count_publishers(CMD) or self.get.service_is_ready() or self.tree.service_is_ready()
+                or 'octomap_server' in self.get_node_names() or find_conflicting_processes()):
             raise RuntimeError('BUSY')
         self.server=spawn('gz',['gzserver','-s','libgazebo_ros_init.so','-s','libgazebo_ros_factory.so',str(world.resolve())])
         self.spin(40,lambda:self.entity.service_is_ready() and self.get.service_is_ready()
@@ -216,7 +218,9 @@ class Mission(Trial):
         self.model_ready=True
         spawn('driver',['ros2','run','sky_sentinel_exploration','gazebo_kinematic_driver',*SIM,'-p','initial_hover_z_cam:=0.8'])
         spawn('tf',['ros2','run','tf2_ros','static_transform_publisher','0','0','0.16','0','0','0','body','mid360_s1_sensor'])
-        spawn('octo',['ros2','run','octomap_server','octomap_server_node',*SIM,'-p','frame_id:=camera_init','-p','base_frame_id:=body','-p','resolution:=0.15','-p','sensor_model.max_range:=5.0','-r','cloud_in:=/m3/rays'])
+        # Own the server PID: ros2 run can exit before a stuck child on SIGTERM.
+        octo=Path(get_package_prefix('octomap_server'))/'lib/octomap_server/octomap_server_node'
+        spawn('octo',[str(octo),*SIM,'-p','frame_id:=camera_init','-p','base_frame_id:=body','-p','resolution:=0.15','-p','sensor_model.max_range:=5.0','-r','cloud_in:=/m3/rays'])
         if viz:
             spawn('rviz',['rviz2','-d',str(HERE/'final.rviz'),*SIM])
         self.spin(30,self.warm)
