@@ -1,11 +1,12 @@
 # 更新记录
 
-## Phase 1 核心业务代码归位与架构规范化（进行中）
+## Phase 1 核心业务代码归位与架构规范化
 
 - 新增正式 ROS 2 软件包 `sky_sentinel_mapping`（`ament_cmake` + `ament_cmake_python`），集成 C++ `read_tree` 编译、一次性静态 `world_anchor_node`、版本化 OctoMap 快照服务 `map_snapshot_node`、三态体素图/3D EDT/六层高度投影 `Volume` 以及公共 `transforms`、`time_align`、`geometry`、`world_math` 库，原 `scripts/` 中对应业务模块改为薄兼容层。
 - 将 `sky_sentinel_motion_test` 正式演进重构为 `sky_sentinel_motion`，彻底移除 `common.py` 中的 `sys.path.insert` 与对 `scripts/` 的反向依赖；迁入 `dds_time`、`lio_px4_bridge_node`、`px4_preflight`、`sitl_instance`、`sitl_executor`（收回 `scripts/m063_run.py` 长期 SITL 执行循环）及运动学仿真后端 `kinematic_driver_node`；`motion.launch.py` 正式加载 `config/motion_default.yaml`。
 - 新增正式 ROS 2 软件包 `sky_sentinel_navigation`，归位 3D 分层全局规划适配（复用 Underlay `LayeredGlobalPlanner`）、局部 APF 试算适配（复用 `LocalCostVolumeAPF`）、有界水平狗腿恢复、无先验前向走廊动态障碍监测、版本化路径仲裁器 `RouteArbitrator` 与常驻规划节点 `planning_worker_node`，`tunnel.bt` 与 `aligned.bt` 均通过 8/8 规划回归。
 - 净化 `sky_sentinel_exploration`（移出运动学假定位驱动至 `sky_sentinel_motion`，`mode_a_exploration.launch.py` 正式加载 `config/mode_a_tunnel.yaml` 并显式区分 `lidar_to_imu_z_offset_m=0.14` 与 `lidar_to_base_z_offset_m=0.16`，补齐 `package.xml` 依赖）；新增正式 ROS 2 软件包 `sky_sentinel_mission`，实现显式任务生命周期状态机 `MissionLifecycle`（`IDLE→EXPLORING→MAP_HANDOVER→NAVIGATING→COMPLETED/ABORTED`）、态势可视化与组合式编排节点 `mission_orchestrator_node`。
+- 完成独立干净检出 7 包全量构建、119/119 项单元测试（含 54/54 历史验收基线零回归）、M2 两张地图 8/8 规划回归及 M3 限定 A 区运动学端到端复验，输出 `docs/architecture/phase1_refactor_report.md` 并更新 `docs/architecture/SkySentinel_software_architecture_audit.md`。
 
 ## M3 自主探索与导航闭环
 

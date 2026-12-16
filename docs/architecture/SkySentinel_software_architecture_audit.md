@@ -412,3 +412,22 @@ flowchart TB
 1. **避免在流沙上盖高楼**：当前 M2/M3 核心业务全在 `scripts/` 中，且 `Mission` 直接继承 `Trial`（429 行巨型节点类），`sky_sentinel_motion_test` 反向依赖 `scripts/`。若现在直接开发 M4，新感知节点将面临“挂在 `scripts/m3/run.py` 下继续写脚本”或“与现有 M2/M3 无法标准通信”的两难境地。
 2. **整改窗口可控，不会演变为无底洞**：第一阶段的目标是**搬家、解耦、去死配置、立接口**，**不重写任何已验证算法（FUEL / 3D A* / APF / 13 态状态机）**，风险可控且能立即释放 M4–M6 的开发效率。
 3. **产品化拐点已到**：M0–M3 已经充分证明了算法可行性，此时正是将“实验脚本集合”收口为“ROS 2 机器人软件系统”的最佳且最低成本时机；越往后拖（叠加视觉、多目标调度、报告归档），重构成本将呈指数级上升。
+
+---
+
+## 十一、Phase 1 架构规范化改造后现状（2026-12-16 更新）
+
+Phase 1 已按本蓝图完成核心业务代码归位、反向依赖消除、配置统一与干净检出验证（详见 `docs/architecture/phase1_refactor_report.md`）。
+
+### 11.1 改造前后关键工程指标对比
+
+| 指标 | Phase 1 前（基线 `f0ac645`） | Phase 1 后（`8f89e06`） |
+|---|---|---|
+| 正式 ROS 2 Package 数量 | 4 个（M2/M3 无包） | **7 个**（新增 `mapping` / `navigation` / `mission`，`motion_test` 演进为 `motion`） |
+| `drone_ws/src/` 代码规模 | 30 文件，5,791 行（49.1%） | **60 文件，8,687 行（64.6%）** |
+| `scripts/` 代码规模 | 61 文件，6,013 行（50.9%） | **61 文件，4,766 行（35.4%，含薄兼容转发）** |
+| 正式包内 `sys.path` 反向注入 | 存在（`common.py` 强注入 `scripts/`） | **0 处**（干净检出自动扫描通过） |
+| 死配置与 `sensor_z_offset` 漂移 | `motion_test_default.yaml`、`mode_a_tunnel.yaml` 未加载；0.14 vs 0.16 混用 | `motion.launch.py`、`mode_a_exploration.launch.py`、`mapping.launch.py` 全部加载正式 YAML，显式区分 `lidar_to_imu_z_offset=0.14` 与 `lidar_to_base_z_offset=0.16` |
+| 自动化单元测试回归 | 112 项（含 54 项验收基线） | **119 / 119 项通过**（54 项基线零回归 + 7 项 Phase 1 架构测试） |
+| M2 固定地图规划回归 | `tunnel.bt` & `aligned.bt` 8/8 | **`tunnel.bt` 8/8 PASS，`aligned.bt` 8/8 PASS** |
+| 独立干净检出 7 包构建 | 未验证 | **17.5 s 全量 7 包构建通过，7/7 可被 `ros2 pkg list` 发现** |
