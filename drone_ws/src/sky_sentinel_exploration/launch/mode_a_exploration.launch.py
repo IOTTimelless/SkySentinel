@@ -1,11 +1,24 @@
 """SkySentinel M1 Mode A exploration launch reusing Underlay FUEL packages (NO PX4 control)."""
 from math import pi
 from pathlib import Path
+import yaml
 
+from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+
+
+def _load_tunnel_config() -> dict:
+    """Load canonical Mode A tunnel configuration from share/sky_sentinel_exploration/config."""
+    try:
+        cfg_path = Path(get_package_share_directory("sky_sentinel_exploration")) / "config" / "mode_a_tunnel.yaml"
+    except Exception:
+        cfg_path = Path(__file__).resolve().parent.parent / "config" / "mode_a_tunnel.yaml"
+    with cfg_path.open("r", encoding="utf-8") as f:
+        data = yaml.safe_load(f) or {}
+    return data.get("mode_a_adaptation", {})
 
 
 def _prepare_tsp_dir() -> str:
@@ -24,26 +37,44 @@ def _prepare_tsp_dir() -> str:
 
 
 def generate_launch_description():
+    cfg = _load_tunnel_config()
+    sdf_cfg = cfg.get("sdf_map", {})
+    planner_cfg = cfg.get("planner", {})
+    term_cfg = cfg.get("termination", {})
+
     declared_arguments = [
         DeclareLaunchArgument("use_sim_time", default_value="true"),
-        DeclareLaunchArgument("sensor_z_offset", default_value="0.14"),
-        DeclareLaunchArgument("map_size_x", default_value="76.0"),
-        DeclareLaunchArgument("map_size_y", default_value="32.0"),
-        DeclareLaunchArgument("map_size_z", default_value="6.0"),
-        DeclareLaunchArgument("resolution", default_value="0.15"),
-        DeclareLaunchArgument("box_min_x", default_value="-3.0"),
-        DeclareLaunchArgument("box_min_y", default_value="-11.0"),
-        DeclareLaunchArgument("box_min_z", default_value="0.4"),
-        DeclareLaunchArgument("box_max_x", default_value="34.0"),
-        DeclareLaunchArgument("box_max_y", default_value="11.0"),
-        DeclareLaunchArgument("box_max_z", default_value="3.2"),
-        DeclareLaunchArgument("max_vel", default_value="1.0"),
-        DeclareLaunchArgument("max_acc", default_value="1.0"),
+        # Default 0.14 m matches FAST-LIO2 (body == ros_imu_link); kinematic backend passes 0.16 m.
+        DeclareLaunchArgument(
+            "sensor_z_offset",
+            default_value=str(cfg.get("lidar_to_imu_z_offset_m", 0.14)),
+        ),
+        DeclareLaunchArgument("map_size_x", default_value=str(sdf_cfg.get("map_size_x", 76.0))),
+        DeclareLaunchArgument("map_size_y", default_value=str(sdf_cfg.get("map_size_y", 32.0))),
+        DeclareLaunchArgument("map_size_z", default_value=str(sdf_cfg.get("map_size_z", 6.0))),
+        DeclareLaunchArgument("resolution", default_value=str(sdf_cfg.get("resolution", 0.15))),
+        DeclareLaunchArgument("box_min_x", default_value=str(sdf_cfg.get("box_min_x", -3.0))),
+        DeclareLaunchArgument("box_min_y", default_value=str(sdf_cfg.get("box_min_y", -11.0))),
+        DeclareLaunchArgument("box_min_z", default_value=str(sdf_cfg.get("box_min_z", 0.4))),
+        DeclareLaunchArgument("box_max_x", default_value=str(sdf_cfg.get("box_max_x", 34.0))),
+        DeclareLaunchArgument("box_max_y", default_value=str(sdf_cfg.get("box_max_y", 11.0))),
+        DeclareLaunchArgument("box_max_z", default_value=str(sdf_cfg.get("box_max_z", 3.2))),
+        DeclareLaunchArgument("max_vel", default_value=str(planner_cfg.get("max_vel", 1.0))),
+        DeclareLaunchArgument("max_acc", default_value=str(planner_cfg.get("max_acc", 1.0))),
         DeclareLaunchArgument("auto_trigger", default_value="true"),
-        DeclareLaunchArgument("max_duration_s", default_value="120.0"),
-        DeclareLaunchArgument("coverage_target_ratio", default_value="0.85"),
-        DeclareLaunchArgument("no_frontier_idle_s", default_value="18.0"),
-        DeclareLaunchArgument("planning_stall_s", default_value="30.0"),
+        DeclareLaunchArgument("max_duration_s", default_value=str(term_cfg.get("max_duration_s", 120.0))),
+        DeclareLaunchArgument(
+            "coverage_target_ratio",
+            default_value=str(term_cfg.get("coverage_target_ratio", 0.85)),
+        ),
+        DeclareLaunchArgument(
+            "no_frontier_idle_s",
+            default_value=str(term_cfg.get("no_frontier_idle_s", 18.0)),
+        ),
+        DeclareLaunchArgument(
+            "planning_stall_s",
+            default_value=str(term_cfg.get("planning_stall_s", 30.0)),
+        ),
         DeclareLaunchArgument("box_min_world_x", default_value="1.0"),
         DeclareLaunchArgument("box_min_world_y", default_value="3.0"),
         DeclareLaunchArgument("box_min_world_z", default_value="0.2"),

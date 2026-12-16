@@ -202,7 +202,7 @@ def main(out):
                 if not spin(10,f.done) or not f.result().success:raise RuntimeError(name)
                 event('spawn_ack',name=name)
             entity('iris_mid360',vehicle.read_text(),4.,14.,1.555)
-            spawn('driver',['ros2','run','sky_sentinel_exploration','gazebo_kinematic_driver','--ros-args','-p','use_sim_time:=true','-p','initial_hover_z_cam:=1.5','-p','sensor_z_offset:=0.16'])
+            spawn('driver',['ros2','run','sky_sentinel_motion','kinematic_driver_node','--ros-args','-p','use_sim_time:=true','-p','initial_hover_z_cam:=1.5','-p','sensor_z_offset:=0.16'])
             spawn('apf',['ros2','run','my_mission','local_cost_volume_apf','--ros-args','-p','use_sim_time:=true'])
             spawn('manager',[sys.executable,'/workspace/mid360-uav-sim/drone_ws/src/my_mission/my_mission/global_replan_manager.py'])
             spawn('worker',[sys.executable,__file__,'--worker'])

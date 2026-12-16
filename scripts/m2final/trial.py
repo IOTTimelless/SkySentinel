@@ -376,7 +376,7 @@ class Trial(Node):
         if not self.entity.wait_for_service(timeout_sec=35):raise RuntimeError('no Gazebo')
         self.spawn('iris_mid360',model.read_text(),4.,14.,1.555)
         sim=['--ros-args','-p','use_sim_time:=true']
-        spawn('driver',['ros2','run','sky_sentinel_exploration','gazebo_kinematic_driver',*sim,'-p','initial_hover_z_cam:=1.5'])
+        spawn('driver',['ros2','run','sky_sentinel_motion','kinematic_driver_node',*sim,'-p','initial_hover_z_cam:=1.5'])
         spawn('apf',['ros2','run','my_mission','local_cost_volume_apf',*sim])
         spawn('manager',[sys.executable,'/workspace/mid360-uav-sim/drone_ws/src/my_mission/my_mission/global_replan_manager.py'])
         spawn('worker',[sys.executable,str(HERE.parent/'m2r1/live.py'),'--worker'])

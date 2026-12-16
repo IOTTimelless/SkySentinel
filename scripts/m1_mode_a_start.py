@@ -296,12 +296,12 @@ def main() -> int:
                 ],
             )
             sup.spawn(
-                "gazebo_kinematic_driver",
+                "kinematic_driver_node",
                 [
                     "ros2",
                     "run",
-                    "sky_sentinel_exploration",
-                    "gazebo_kinematic_driver",
+                    "sky_sentinel_motion",
+                    "kinematic_driver_node",
                     "--ros-args",
                     "-p",
                     "use_sim_time:=true",

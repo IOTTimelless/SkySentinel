@@ -1,33 +1,32 @@
-# SkySentinel M1 Mode A Adaptation Configuration
-# Reuses Underlay FUEL (exploration_manager, plan_manage/traj_server,
-# waypoint_generator, my_mission/fuel_input_bridge) with SkySentinel industrial
-# utility tunnel geometry and M1 safety isolation (enable_real_control: false).
+# SkySentinel Mode A Exploration Configuration (Single Source of Truth)
+# Loaded directly by launch/mode_a_exploration.launch.py.
+#
+# Sensor Z offsets verified from iris_mid360.sdf:
+#   base_link    : z = 0.00 m
+#   ros_imu_link : z = 0.02 m
+#   mid360_link  : z = 0.16 m
+#   -> lidar_to_imu_z_offset_m  = 0.14 m (FAST-LIO2 / SITL, body == ros_imu_link)
+#   -> lidar_to_base_z_offset_m = 0.16 m (Kinematic simulation backend, body == base_link)
 
 mode_a_adaptation:
   enable_real_control: false
   auto_write_px4_parameters: false
   world_frame: "world"
   exploration_frame: "camera_init"
-  # Fixed one-shot anchor from world -> camera_init (Zone A spawn at (4.0, 14.0, 0.055))
   world_anchor:
     origin_x: 4.0
     origin_y: 14.0
     origin_z: 0.055
     yaw_rad: 0.0
-  # Mid-360 offset relative to ros_imu_link (body) in iris_mid360.sdf
-  sensor_z_offset_m: 0.14
+  lidar_to_imu_z_offset_m: 0.14
+  lidar_to_base_z_offset_m: 0.16
 
-  # FUEL SDFMap sizing in camera_init frame:
-  # Tunnel world spans x=[0, 40], y=[0, 28], z=[0, 4.5]
-  # Relative to (4.0, 14.0, 0.055), tunnel spans x=[-4, 36], y=[-14, 14], z=[-0.055, 4.445]
-  # SDFMap origin is (-map_size_x/2, -map_size_y/2, ground_height).
   sdf_map:
     resolution: 0.15
     map_size_x: 76.0
     map_size_y: 32.0
     map_size_z: 6.0
     ground_height: -0.5
-    # Active exploration box in camera_init (covers Zones A, B, C, D, E, F, G, H)
     box_min_x: -3.0
     box_min_y: -11.0
     box_min_z: 0.4
@@ -49,5 +48,5 @@ mode_a_adaptation:
     no_frontier_idle_s: 18.0
     planning_stall_s: 30.0
     coverage_target_ratio: 0.85
-    min_exploration_s_before_idle_stop: 12.0
+    min_exploration_s_before_idle_stop: 10.0
     idle_speed_threshold_mps: 0.08

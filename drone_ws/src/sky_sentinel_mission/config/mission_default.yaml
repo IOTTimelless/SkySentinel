@@ -1,0 +1,14 @@
+sky_sentinel_mission_orchestrator:
+  ros__parameters:
+    use_sim_time: true
+    frame: "camera_init"
+    mode: "KINEMATIC_SIM"
+    bounds_min: [-2.0, -2.5, 0.65]
+    bounds_max: [7.0, 2.5, 2.2]
+    coverage_target_ratio: 0.90
+    max_exploration_duration_s: 60.0
+    no_frontier_idle_s: 18.0
+    planning_stall_s: 30.0
+    mission_timeout_s: 210.0
+    arrival_pos_tol_m: 0.02
+    arrival_yaw_tol_rad: 0.02

@@ -17,11 +17,15 @@ from trial import (Trial, ORIGIN, PositionCommand, PoseStamped, Point, PointClou
                    String, Volume, ProcessGroupSupervisor, render_kinematic_world,
                    render_kinematic_iris_sdf, rclpy, np, create_cloud_xyz32, stamp)
 from live import voxels
-from capture import GetOctomap, save_snapshot
+from octomap_msgs.srv import GetOctomap
 from ament_index_python.packages import get_package_prefix
-from view import show, Marker
-from monitor import obstruction
-from navigation import RADIUS
+from visualization_msgs.msg import Marker
+
+from sky_sentinel_mapping.snapshot import save_snapshot
+from sky_sentinel_mapping.volume import RADIUS
+from sky_sentinel_mission.lifecycle import MissionLifecycle
+from sky_sentinel_mission.visualizer import publish_mission_overlay as show
+from sky_sentinel_navigation.corridor_monitor import detect_corridor_obstruction as obstruction
 from m1_mode_a_start import find_conflicting_processes
 
 SIM = ['--ros-args','-p','use_sim_time:=true']
@@ -58,6 +62,7 @@ class Mission(Trial):
         self.model_ready=False
         self.cfg=cfg
         self.follow_timeout=cfg['timeout_s']
+        self.lifecycle=MissionLifecycle(targets=cfg['targets'],timeout_s=cfg['timeout_s'])
         self.deadline=time.monotonic()+cfg['timeout_s']
         self.explorer=ProcessGroupSupervisor(out)
         self.status=None
@@ -219,7 +224,7 @@ class Mission(Trial):
         self.event('world_ready')
         self.spawn('iris_mid360',model.read_text(),4.,14.,.855)
         self.model_ready=True
-        spawn('driver',['ros2','run','sky_sentinel_exploration','gazebo_kinematic_driver',*SIM,'-p','initial_hover_z_cam:=0.8'])
+        spawn('driver',['ros2','run','sky_sentinel_motion','kinematic_driver_node',*SIM,'-p','initial_hover_z_cam:=0.8'])
         spawn('tf',['ros2','run','tf2_ros','static_transform_publisher','0','0','0.16','0','0','0','body','mid360_s1_sensor'])
         # Own the server PID: ros2 run can exit before a stuck child on SIGTERM.
         octo=Path(get_package_prefix('octomap_server'))/'lib/octomap_server/octomap_server_node'
@@ -227,6 +232,7 @@ class Mission(Trial):
         if viz:
             spawn('rviz',['rviz2','-d',str(HERE/'final.rviz'),*SIM])
         self.spin(30,self.warm)
+        self.lifecycle.start_exploration(sim_time_s=self.clock)
         self.state='EXPLORING'
         args=[f'{k}:={float(self.cfg[k])}' for k in ('coverage_target_ratio','max_duration_s','no_frontier_idle_s','planning_stall_s')]
         for side in ('min','max'):
@@ -265,6 +271,7 @@ class Mission(Trial):
             raise RuntimeError('NO_EXPLORATION_TRAJECTORY')
         (self.out/'handover.json').write_text(json.dumps(self.status,indent=2))
         self.event('handover_start',counts=self.status['counts'],coverage=self.status['coverage']['coverage_ratio'])
+        self.lifecycle.begin_map_handover(reason=reason,sim_time_s=self.clock)
         self.state='HANDOVER'
         with ThreadPoolExecutor(max_workers=1) as pool:
             stopping=pool.submit(self.stop_fuel)
@@ -300,12 +307,14 @@ class Mission(Trial):
         spawn=self.sup.spawn
         spawn('apf',['ros2','run','my_mission','local_cost_volume_apf',*SIM])
         spawn('manager',[sys.executable,'/workspace/mid360-uav-sim/drone_ws/src/my_mission/my_mission/global_replan_manager.py'])
-        spawn('worker',[sys.executable,str(HERE.parent/'m2r1/live.py'),'--worker','--map',str(bt)])
+        spawn('worker',['ros2','run','sky_sentinel_navigation','planning_worker_node','--map',str(bt)])
+        self.lifecycle.start_navigation(self.vol.version_id,sim_time_s=self.clock)
         self.spin(20,self.planner_ready)
         self.event('apf_ready',subscribers=self.route.get_subscription_count())
         self.event('owner_acquired',sources=self.count_publishers(CMD))
         for i,g in enumerate(self.results):
             self.safe()
+            self.lifecycle.activate_target(i)
             g['status']='ACTIVE'
             self.target,self.goal_id,self.yaw=g['xyz'],g['id'],g['yaw']
             self.state='PLANNING '+self.goal_id
@@ -328,9 +337,12 @@ class Mission(Trial):
             self.spin(6,lambda:math.dist(self.p,self.target)<=.02 and abs(math.remainder(self.actual_yaw-self.yaw,math.tau))<=.02)
             self.safe()
             g.update(status='ARRIVED',actual=self.p.tolist(),actual_yaw=self.actual_yaw,version=self.version)
+            self.lifecycle.mark_target_arrived(i, detail={'version': self.version})
             self.event('confirmed',target=g)
             self.active=None
             self.publish([])
+        self.lifecycle.complete(sim_time_s=self.clock)
+        self.event('lifecycle_summary', summary=self.lifecycle.summary())
         self.state='COMPLETE'
         self.spin(2)
 
