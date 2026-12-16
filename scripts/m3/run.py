@@ -296,7 +296,8 @@ class Mission(Trial):
         # RViz and the replan manager also subscribe to the volatile path.
         # Their presence cannot prove that APF will receive the first route.
         subscribers=self.get_subscriptions_info_by_topic('/layered_path')
-        return (self.pub.get_subscription_count()>0 and self.cmd.get_subscription_count()>0
+        return (self.pub.get_subscription_count()>0 and self.count_publishers('/r1/candidate')>=1
+                and self.cmd.get_subscription_count()>0
                 and self.goal.get_subscription_count()>=2
                 and any(s.node_name=='local_cost_volume_apf' for s in subscribers)
                 and self.route.get_subscription_count()>=len(subscribers)
