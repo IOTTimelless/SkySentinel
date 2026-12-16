@@ -39,7 +39,7 @@ class SafetyGuard:
     def __init__(
         self,
         *,
-        owner_node: str = 'sky_sentinel_motion_test_node',
+        owner_node: str = 'sky_sentinel_motion_node',
         mode: AdapterMode = AdapterMode.OBSERVE_ONLY,
         enable_real_control: bool = False,
         auto_write_px4_parameters: bool = False,
@@ -98,7 +98,7 @@ class SafetyGuard:
             reasons.append('mode is OBSERVE_ONLY; real control is disabled')
 
         if self.mode == AdapterMode.SITL_CONTROL and sitl_instance is not None:
-            from m063_instance import Instance
+            from .sitl_instance import Instance
             if self.enable_real_control or not isinstance(sitl_instance, Instance):
                 reasons.append('invalid SITL isolation')
             else:

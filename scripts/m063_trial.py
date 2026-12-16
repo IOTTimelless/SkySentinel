@@ -35,7 +35,7 @@ def trial(name, scenario, viz):
         with (run/'contacts.txt').open('xb') as stream:
             contacts=subprocess.Popen(['gz','topic','-e','/gazebo/sky_sentinel_utility_tunnel_world/physics/contacts'],stdout=stream,stderr=log)
         if viz:
-            viewer=subprocess.Popen(['rviz2','-d',ROOT/'drone_ws/src/sky_sentinel_motion_test/config/m062_motion_viz.rviz','--ros-args','-p','use_sim_time:=true'],stdout=log,stderr=subprocess.STDOUT)
+            viewer=subprocess.Popen(['rviz2','-d',ROOT/'drone_ws/src/sky_sentinel_motion/config/m062_motion_viz.rviz','--ros-args','-p','use_sim_time:=true'],stdout=log,stderr=subprocess.STDOUT)
         deadline=time.monotonic()+65
         while time.monotonic()<deadline:
             if inst.read('vehicle_status').get('pre_flight_checks_pass')=='True' and inst.read('estimator_aid_src_ev_pos').get('fused')=='True':

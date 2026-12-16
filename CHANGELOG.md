@@ -3,6 +3,7 @@
 ## Phase 1 核心业务代码归位与架构规范化（进行中）
 
 - 新增正式 ROS 2 软件包 `sky_sentinel_mapping`（`ament_cmake` + `ament_cmake_python`），集成 C++ `read_tree` 编译、一次性静态 `world_anchor_node`、版本化 OctoMap 快照服务 `map_snapshot_node`、三态体素图/3D EDT/六层高度投影 `Volume` 以及公共 `transforms`、`time_align`、`geometry`、`world_math` 库，原 `scripts/` 中对应业务模块改为薄兼容层。
+- 将 `sky_sentinel_motion_test` 正式演进重构为 `sky_sentinel_motion`，彻底移除 `common.py` 中的 `sys.path.insert` 与对 `scripts/` 的反向依赖；迁入 `dds_time`、`lio_px4_bridge_node`、`px4_preflight`、`sitl_instance`、`sitl_executor`（收回 `scripts/m063_run.py` 长期 SITL 执行循环）及运动学仿真后端 `kinematic_driver_node`；`motion.launch.py` 正式加载 `config/motion_default.yaml`。
 
 ## M3 自主探索与导航闭环
 

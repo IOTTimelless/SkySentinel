@@ -43,7 +43,7 @@ class SessionTest(unittest.TestCase):
 
     def test_approach_requires_settled_feedback(self):
         from unittest.mock import Mock
-        from sky_sentinel_motion_test.motion_state_machine import MotionStateMachine, MotionState, MotionFSMConfig
+        from sky_sentinel_motion.motion_state_machine import MotionStateMachine, MotionState, MotionFSMConfig
         adapter=Mock()
         adapter.mode.value='SITL_CONTROL'
         trajectory=Mock(max_speed_mps=.15)

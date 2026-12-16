@@ -1,38 +1,23 @@
-"""Shared constants, repo path helpers, and re-exports of verified M0.6.1-R1/R2 utilities."""
+"""Shared constants, package resource helpers, and re-exports from formal ROS 2 packages.
+
+Zero sys.path injection and zero dependency on repository scripts/.
+"""
 from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
 import math
 from pathlib import Path
-import sys
 from typing import Optional
 
-
-def find_repo_root() -> Path:
-    """Locate the SkySentinel repository root whether run from host, container, or installed overlay."""
-    candidates = [
-        Path('/workspace/SkySentinel'),
-        Path('/data/workspace/SkySentinel'),
-    ]
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / 'scripts' / 'm061r2' / 'transforms.py').is_file():
-            candidates.insert(0, parent)
-            break
-    for cand in candidates:
-        if (cand / 'scripts' / 'm061r2' / 'transforms.py').is_file():
-            return cand
-    raise FileNotFoundError('Could not locate SkySentinel repository root containing scripts/m061r2')
-
-
-REPO_ROOT = find_repo_root()
-_SCRIPTS_DIR = str(REPO_ROOT / 'scripts')
-if _SCRIPTS_DIR not in sys.path:
-    sys.path.insert(0, _SCRIPTS_DIR)
-
-# Re-export verified M0.6.1-R2 coordinate transforms, timestamp alignment, and fail-closed preflight
-from m061r2.transforms import (  # noqa: E402
+from sky_sentinel_mapping.geometry import audit as audit_sdf_geometry
+from sky_sentinel_mapping.time_align import (
+    AlignmentResult,
+    SeriesAudit,
+    align_by_sim_timestamp,
+    audit_timestamps,
+)
+from sky_sentinel_mapping.transforms import (
     C_ENU_TO_NED,
     C_FLU_TO_FRD,
     C_FRD_TO_FLU,
@@ -49,19 +34,40 @@ from m061r2.transforms import (  # noqa: E402
     ned_to_enu_pos,
     transform_point,
 )
-from m061r2.time_align import (  # noqa: E402
-    AlignmentResult,
-    SeriesAudit,
-    align_by_sim_timestamp,
-    audit_timestamps,
-)
-from m061r2.px4_preflight import (  # noqa: E402
+from sky_sentinel_motion.px4_preflight import (
     PreflightVerdict,
     evaluate_preflight,
     inspect_local_px4,
     run_live_preflight,
 )
-from m061r1.geometry import audit as audit_sdf_geometry  # noqa: E402
+
+
+def get_motion_config_dir() -> Path:
+    """Locate the installed config directory of sky_sentinel_motion via ament_index."""
+    try:
+        from ament_index_python.packages import get_package_share_directory
+
+        cfg_dir = Path(get_package_share_directory('sky_sentinel_motion')) / 'config'
+        if cfg_dir.is_dir():
+            return cfg_dir
+    except Exception:
+        pass
+    return Path(__file__).resolve().parent.parent / 'config'
+
+
+def find_repo_root() -> Optional[Path]:
+    """Best-effort repository root discovery for optional git metadata recording."""
+    here = Path(__file__).resolve()
+    for parent in here.parents:
+        if (parent / '.git').exists():
+            return parent
+    for cand in (Path('/workspace/SkySentinel'), Path('/data/workspace/SkySentinel')):
+        if (cand / '.git').exists():
+            return cand
+    return None
+
+
+REPO_ROOT = find_repo_root() or Path(__file__).resolve().parent.parent
 
 
 class AdapterMode(str, Enum):
@@ -183,7 +189,7 @@ class VehicleStateSnapshot:
 
 @dataclass
 class SetpointCommandENU:
-    """Control setpoint expressed in PX4-local ENU frame (must be converted from World ENU via validated origin)."""
+    """Control setpoint expressed in PX4-local ENU frame (converted from World ENU via validated origin)."""
 
     position_enu: tuple[float, float, float]
     velocity_enu: Optional[tuple[float, float, float]] = None
@@ -213,6 +219,7 @@ def ned_yaw_to_enu_yaw(yaw_ned: float) -> float:
 
 __all__ = [
     'REPO_ROOT',
+    'get_motion_config_dir',
     'AdapterMode',
     'CommandLifecycleState',
     'ControlAuthorizationError',

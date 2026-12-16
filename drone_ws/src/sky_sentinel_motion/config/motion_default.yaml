@@ -1,0 +1,34 @@
+sky_sentinel_motion_node:
+  ros__parameters:
+    use_sim_time: true
+    mode: "OBSERVE_ONLY"
+    enable_real_control: false
+    auto_write_px4_parameters: false
+    control_rate_hz: 20.0
+    lidar_topic: "/livox/lidar/pointcloud"
+    imu_topic: "/drone/imu/data"
+    lio_odom_topic: "/Odometry"
+    gt_imu_topic: "/sky_sentinel/gt/imu_pose"
+
+sky_sentinel_kinematic_driver:
+  ros__parameters:
+    use_sim_time: true
+    model_name: "iris_mid360"
+    reference_frame: "world"
+    pos_cmd_topic: "/planning/pos_cmd"
+    lidar_topic: "/livox/lidar/pointcloud"
+    odom_topic: "/Odometry"
+    registered_cloud_topic: "/cloud_registered"
+    # iris_mid360.sdf: mid360_link is at +0.16 m above base_link (kinematic driver reference).
+    lidar_to_base_z_offset: 0.16
+    anchor_x: 4.0
+    anchor_y: 14.0
+    anchor_z: 0.055
+    anchor_yaw: 0.0
+    initial_x: 0.0
+    initial_y: 0.0
+    initial_z: 1.5
+    initial_yaw: 0.0
+    max_speed_mps: 1.2
+    max_yaw_rate_rad_s: 1.5
+    update_rate_hz: 20.0

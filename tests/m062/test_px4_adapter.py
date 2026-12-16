@@ -6,11 +6,11 @@ from pathlib import Path
 import sys
 import unittest
 
-PKG_SRC = Path(__file__).resolve().parents[2] / 'drone_ws/src/sky_sentinel_motion_test'
+PKG_SRC = Path(__file__).resolve().parents[2] / 'drone_ws/src/sky_sentinel_motion'
 if str(PKG_SRC) not in sys.path:
     sys.path.insert(0, str(PKG_SRC))
 
-from sky_sentinel_motion_test.common import (
+from sky_sentinel_motion.common import (
     AdapterMode,
     CommandLifecycleState,
     ControlAuthorizationError,
@@ -19,7 +19,7 @@ from sky_sentinel_motion_test.common import (
     enu_yaw_to_ned_yaw,
     ned_yaw_to_enu_yaw,
 )
-from sky_sentinel_motion_test.px4_adapter import (
+from sky_sentinel_motion.px4_adapter import (
     MockPX4Adapter,
     SITLPX4Adapter,
     encode_body_velocity_flu_to_frd,

@@ -19,7 +19,7 @@ import time
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-PKG_SRC = REPO_ROOT / 'drone_ws/src/sky_sentinel_motion_test'
+PKG_SRC = REPO_ROOT / 'drone_ws/src/sky_sentinel_motion'
 if str(PKG_SRC) not in sys.path:
     sys.path.insert(0, str(PKG_SRC))
 
@@ -87,13 +87,13 @@ def stop_managed_processes() -> int:
 
 def run_offline_mock(output_dir: Path, test_id: str) -> int:
     """Run a complete offline MOCK mission through Adapter + FSM + Health + SafetyGuard + Telemetry."""
-    from sky_sentinel_motion_test.common import AdapterMode
-    from sky_sentinel_motion_test.health_monitor import HealthMonitor
-    from sky_sentinel_motion_test.motion_state_machine import MotionFSMConfig, MotionState, MotionStateMachine
-    from sky_sentinel_motion_test.px4_adapter import MockPX4Adapter
-    from sky_sentinel_motion_test.safety_guard import SafetyGuard
-    from sky_sentinel_motion_test.telemetry_recorder import TelemetryRecorder
-    from sky_sentinel_motion_test.trajectory_manager import TrajectoryManager
+    from sky_sentinel_motion.common import AdapterMode
+    from sky_sentinel_motion.health_monitor import HealthMonitor
+    from sky_sentinel_motion.motion_state_machine import MotionFSMConfig, MotionState, MotionStateMachine
+    from sky_sentinel_motion.px4_adapter import MockPX4Adapter
+    from sky_sentinel_motion.safety_guard import SafetyGuard
+    from sky_sentinel_motion.telemetry_recorder import TelemetryRecorder
+    from sky_sentinel_motion.trajectory_manager import TrajectoryManager
 
     traj = TrajectoryManager.from_file(DEFAULT_TRAJ)
     traj_report = traj.validate()
@@ -238,7 +238,7 @@ def run_observe_only(duration_s: float, px4_workdir: str, output_dir: Path, test
     env_script = REPO_ROOT / 'scripts/env.sh'
     cmd = (
         f'source {env_script} && '
-        f'exec ros2 run sky_sentinel_motion_test motion_test_node --ros-args '
+        f'exec ros2 run sky_sentinel_motion motion_node --ros-args '
         f'-p use_sim_time:=true '
         f'-p mode:=OBSERVE_ONLY '
         f'-p enable_real_control:=false '

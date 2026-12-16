@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 import unittest
 
-PKG_SRC = Path(__file__).resolve().parents[2] / 'drone_ws/src/sky_sentinel_motion_test'
+PKG_SRC = Path(__file__).resolve().parents[2] / 'drone_ws/src/sky_sentinel_motion'
 if str(PKG_SRC) not in sys.path:
     sys.path.insert(0, str(PKG_SRC))
 
@@ -14,8 +14,8 @@ class TestObserveOnlyNode(unittest.TestCase):
     def test_observe_only_node_has_zero_control_publishers(self):
         try:
             import rclpy
-            from sky_sentinel_motion_test.common import ControlAuthorizationError, SetpointCommandENU
-            from sky_sentinel_motion_test.motion_test_node import CONTROL_TOPICS_MONITORED, MotionTestNode
+            from sky_sentinel_motion.common import ControlAuthorizationError, SetpointCommandENU
+            from sky_sentinel_motion.motion_node import CONTROL_TOPICS_MONITORED, MotionTestNode
         except ImportError as exc:
             self.skipTest(f'ROS 2 / px4_msgs environment not sourced: {exc}')
 

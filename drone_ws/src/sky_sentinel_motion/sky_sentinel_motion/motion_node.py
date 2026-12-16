@@ -30,6 +30,7 @@ from .common import (
     AdapterMode,
     ControlAuthorizationError,
     VehicleStateSnapshot,
+    get_motion_config_dir,
     run_live_preflight,
     transform_point,
 )
@@ -54,16 +55,15 @@ CONTROL_TOPICS_MONITORED = (
 )
 
 
-class MotionTestNode(Node):
+class MotionNode(Node):
     """Unified ROS 2 node for OBSERVE_ONLY integration and gated SITL_CONTROL."""
 
     def __init__(self):
-        super().__init__('sky_sentinel_motion_test_node')
+        super().__init__('sky_sentinel_motion_node')
 
-        default_traj = str(
-            REPO_ROOT / 'drone_ws/src/sky_sentinel_motion_test/config/candidate_trajectory.json'
-        )
-        default_policy = str(REPO_ROOT / 'config/m061r2/px4_safety_policy.json')
+        cfg_dir = get_motion_config_dir()
+        default_traj = str(cfg_dir / 'candidate_trajectory.json')
+        default_policy = str(cfg_dir / 'px4_safety_policy.json')
 
         self.declare_parameter('mode', AdapterMode.OBSERVE_ONLY.value)
         self.declare_parameter('enable_real_control', False)
@@ -358,9 +358,12 @@ class MotionTestNode(Node):
         return summary
 
 
+MotionTestNode = MotionNode
+
+
 def main(args: Optional[list[str]] = None) -> None:
     rclpy.init(args=args)
-    node = MotionTestNode()
+    node = MotionNode()
 
     def _handle_sigterm(_signum, _frame):
         raise KeyboardInterrupt()
@@ -377,7 +380,7 @@ def main(args: Optional[list[str]] = None) -> None:
         try:
             node.shutdown_and_summarize()
         except Exception as exc:
-            print(f'[motion_test_node] Failed to write telemetry summary: {exc}')
+            print(f'[motion_node] Failed to write telemetry summary: {exc}')
         node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()
