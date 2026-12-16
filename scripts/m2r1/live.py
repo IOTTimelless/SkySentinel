@@ -25,7 +25,9 @@ from rosgraph_msgs.msg import Clock
 
 ROOT=Path(__file__).resolve().parents[2]
 sys.path[:0]=[str(ROOT/'scripts'),str(ROOT/'scripts/m2')]
-from navigation import Volume,Planner
+from sky_sentinel_mapping.volume import Volume
+from sky_sentinel_navigation.global_planner import Planner
+from sky_sentinel_navigation.planning_worker_node import PlanningWorkerNode
 from m1_mode_a_start import render_kinematic_world,render_kinematic_iris_sdf,ProcessGroupSupervisor
 
 TOPICS=['/fmu/in/'+t for t in ('offboard_control_mode','trajectory_setpoint','vehicle_command')]
@@ -44,41 +46,18 @@ def voxels(cloud):
 
 
 def apply_snapshot(v, keys, shadow=False):
-    if keys:
-        i,j,k=np.array(keys,dtype=int).T
-        if shadow:
-            # New vertical surfaces can occlude the space below lidar beams.
-            # Invalidate old FREE columns only in the working grid, never the .bt.
-            for x,y in set(zip(i,j)):
-                column=v.cells[:,y,x]
-                column[column==1]=0
-        v.cells[k,j,i]=2
-    v.refresh()
+    from sky_sentinel_mapping.volume import apply_occupied_keys_to_volume
+
+    apply_occupied_keys_to_volume(v, keys, invalidate_column_free=shadow)
 
 
-class Worker(Node):
-    def __init__(self,bt=BT):
-        super().__init__('r1_planning_worker')
-        self.shadow=bt!=BT
-        self.vol=Volume(bt)
-        self.baseline=self.vol.cells.copy()
-        self.planner=Planner(self.vol)
-        self.pub=self.create_publisher(String,'/r1/candidate',10)
-        self.create_subscription(String,'/r1/request',self.solve,10)
-
-    def solve(self,msg):
-        req=json.loads(msg.data)
-        self.vol.cells=self.baseline.copy()
-        apply_snapshot(self.vol,req['keys'],self.shadow)
-        start,goal=req.get('start',START),req.get('goal',GOAL)
-        route=self.planner.plan(start,goal,0.)
-        if route.get('reason')=='swept sphere intersects blocked volume':
-            # Increase only candidate-node clearance; keep endpoint and edge certification fixed.
-            for margin in np.linspace(.03,math.hypot(self.vol.res*2**.5,.25)/2,6):
-                route=self.planner.plan(start,goal,0.,edge_margin=margin)
-                if route['feasible'] or route.get('reason')=='no layered route':
-                    break
-        self.pub.publish(packet(dict(goal_id=req.get('goal_id',''),revision=req['revision'],route=route,generated=time.monotonic())))
+class Worker(PlanningWorkerNode):
+    def __init__(self, bt=BT):
+        super().__init__(
+            map_bt_path=bt,
+            invalidate_occluded_columns=(bt != BT),
+            node_name='r1_planning_worker',
+        )
 
 
 def main(out):

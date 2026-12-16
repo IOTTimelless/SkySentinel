@@ -10,9 +10,10 @@ from nav_msgs.msg import Odometry, Path as RosPath
 from geometry_msgs.msg import PoseStamped
 from std_msgs.msg import Header, Bool
 from sensor_msgs_py.point_cloud2 import create_cloud_xyz32
-from my_mission.local_cost_volume_apf import LocalCostVolumeAPF
 from my_mission.global_replan_manager import GlobalReplanManager
-from navigation import Volume, Planner, Mission, Output
+from sky_sentinel_mapping.volume import Volume
+from sky_sentinel_navigation.global_planner import Mission, Output, Planner
+from sky_sentinel_navigation.local_apf import local_trial
 
 
 def odometry(point):
@@ -20,39 +21,6 @@ def odometry(point):
     msg.header.frame_id = "camera_init"
     msg.pose.pose.position.x,msg.pose.pose.position.y,msg.pose.pose.position.z = map(float,point)
     return msg
-
-
-def local_trial(vol, old, points=None, *, measured_cloud=None):
-    apf = LocalCostVolumeAPF()
-    apf.vel_pub = Output()
-    apf.valid_pub = Output()
-    apf.replan_pub = Output()
-    path = RosPath()
-    path.header.frame_id = "camera_init"
-    for point in old["path"]:
-        p = PoseStamped()
-        p.pose = odometry(point).pose.pose
-        path.poses.append(p)
-    apf.path_cb(path)
-    # Offline fixtures supply points; Gazebo trials pass a real registered ROS frame.
-    cloud = measured_cloud if measured_cloud is not None else create_cloud_xyz32(Header(frame_id="camera_init"),points)
-    trajectory = [old["start"]]
-    try:
-        for _ in range(120):
-            p = trajectory[-1]
-            apf.odom_cb(odometry(p))
-            apf.cloud_cb(cloud)
-            apf.update()
-            vel = apf.vel_pub.msg.twist.linear
-            q = (np.array(p)+.1*np.array([vel.x,vel.y,vel.z])).tolist()
-            if not apf.valid_pub.msg.data or vol.segment(p,q)<=0:
-                return trajectory,"BLOCKED_STEP"
-            trajectory.append(q)
-            if math.dist(q,old["goal"])<.10:
-                return trajectory,"ARRIVED"
-        return trajectory,"NO_ARRIVAL"
-    finally:
-        apf.destroy_node()
 
 
 def obstruction(planner, lateral=.10, half=.20):

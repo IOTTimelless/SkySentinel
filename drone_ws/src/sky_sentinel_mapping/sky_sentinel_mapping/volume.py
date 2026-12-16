@@ -63,6 +63,30 @@ def find_read_tree_binary() -> Path:
     )
 
 
+def apply_occupied_keys_to_volume(
+    volume,
+    keys: Iterable[Iterable[int]],
+    *,
+    invalidate_column_free: bool = True,
+):
+    """Apply occupied voxel keys (i, j, k) to a Volume (or duck-typed cells/refresh object)."""
+    nz, ny, nx = volume.cells.shape
+    columns = set()
+    for key in keys:
+        i, j, k = int(key[0]), int(key[1]), int(key[2])
+        if 0 <= k < nz and 0 <= j < ny and 0 <= i < nx:
+            columns.add((j, i))
+    if invalidate_column_free and columns:
+        for j, i in columns:
+            col = volume.cells[:, j, i]
+            col[col == CELL_FREE] = CELL_UNKNOWN
+    for key in keys:
+        i, j, k = int(key[0]), int(key[1]), int(key[2])
+        if 0 <= k < nz and 0 <= j < ny and 0 <= i < nx:
+            volume.cells[k, j, i] = CELL_OCCUPIED
+    return volume.refresh()
+
+
 class Volume:
     """Bounded tri-state 3D voxel grid with 3D EDT clearance and versioned digest."""
 
@@ -119,19 +143,9 @@ class Volume:
         invalidate_column_free: bool = True,
     ) -> str:
         """Apply dynamic occupied voxel keys (i, j, k) and optionally invalidate occluded columns."""
-        nz, ny, nx = self.cells.shape
-        columns = set()
-        for key in keys:
-            i, j, k = int(key[0]), int(key[1]), int(key[2])
-            if 0 <= k < nz and 0 <= j < ny and 0 <= i < nx:
-                self.cells[k, j, i] = CELL_OCCUPIED
-                columns.add((j, i))
-        if invalidate_column_free and columns:
-            for j, i in columns:
-                col = self.cells[:, j, i]
-                # Preserve OCCUPIED; downgrade FREE in obstructed column to UNKNOWN.
-                col[col == CELL_FREE] = CELL_UNKNOWN
-        return self.refresh()
+        return apply_occupied_keys_to_volume(
+            self, keys, invalidate_column_free=invalidate_column_free
+        )
 
     def clearance(self, xyz) -> float:
         """Conservative lower bound on obstacle clearance (m) for sphere of RADIUS."""

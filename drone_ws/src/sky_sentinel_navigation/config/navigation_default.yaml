@@ -1,0 +1,10 @@
+sky_sentinel_planning_worker:
+  ros__parameters:
+    use_sim_time: true
+    map_bt_path: ""
+    invalidate_occluded_columns: true
+    request_topic: "/r1/request"
+    candidate_topic: "/r1/candidate"
+    default_start: [0.0, 0.0, 1.5]
+    default_goal: [2.0, 0.0, 1.5]
+    clearance_retry_steps: 6
