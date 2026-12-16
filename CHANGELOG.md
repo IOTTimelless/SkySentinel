@@ -1,5 +1,9 @@
 # 更新记录
 
+## Phase 1 核心业务代码归位与架构规范化（进行中）
+
+- 新增正式 ROS 2 软件包 `sky_sentinel_mapping`（`ament_cmake` + `ament_cmake_python`），集成 C++ `read_tree` 编译、一次性静态 `world_anchor_node`、版本化 OctoMap 快照服务 `map_snapshot_node`、三态体素图/3D EDT/六层高度投影 `Volume` 以及公共 `transforms`、`time_align`、`geometry`、`world_math` 库，原 `scripts/` 中对应业务模块改为薄兼容层。
+
 ## M3 自主探索与导航闭环
 
 - 复用 Mode A 探索、同轮 Mid-360 三态地图和 Mode B 规划，增加单控制源任务交接、三目标导航、路径版本与动态障碍接管。

@@ -1,0 +1,28 @@
+# Single Source of Truth for SkySentinel mapping frames, sensor offsets, and tri-state voxel map.
+# Verified against iris_mid360.sdf:
+#   base_link    : (0, 0, 0.00)
+#   ros_imu_link : (0, 0, 0.02)
+#   mid360_link  : (0, 0, 0.16)
+# Therefore:
+#   lidar_to_imu_z_offset  = 0.16 - 0.02 = 0.14 m (FAST-LIO2 / SITL where body == ros_imu_link)
+#   lidar_to_base_z_offset = 0.16 - 0.00 = 0.16 m (Kinematic driver where body == base_link)
+
+sky_sentinel_world_anchor:
+  ros__parameters:
+    gt_topic: "/sky_sentinel/gt/imu_pose"
+    odom_topic: "/Odometry"
+    max_dt_ns: 50000000
+    required_samples: 5
+    gt_motion_tolerance_m: 0.02
+    anchor_tolerance_m: 0.04
+
+sky_sentinel_map_snapshot:
+  ros__parameters:
+    octomap_service: "/octomap_binary"
+    output_dir: "/tmp/sky_sentinel_maps"
+    world_from_map_xyz: [4.0, 14.0, 0.055]
+    world_from_map_yaw_rad: 0.0
+    lidar_to_imu_z_offset: 0.14
+    lidar_to_base_z_offset: 0.16
+    vehicle_radius_m: 0.454
+    height_layers_m: [1.0, 1.25, 1.5, 1.75, 2.0, 2.25]
