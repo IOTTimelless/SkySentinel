@@ -5,15 +5,15 @@ from threading import Lock
 import time
 from typing import List, Optional, Tuple
 
-from geometry_msgs.msg import PoseStamped
+from geometry_msgs.msg import Pose, PoseStamped
 from nav_msgs.msg import Odometry, Path as NavPath
 from quadrotor_msgs.msg import PositionCommand
 import rclpy
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
-from sky_sentinel_msgs.msg import DeviceInspectionRecord, MissionSummary
-from sky_sentinel_msgs.srv import InspectDevice, TriggerMission
+from sky_sentinel_msgs.msg import DeviceInspectionRecord, MissionSummary, MotionStatus
+from sky_sentinel_msgs.srv import ExecutePath, InspectDevice, MotionCommand, TriggerMission
 from visualization_msgs.msg import Marker, MarkerArray
 import yaml
 
@@ -69,6 +69,13 @@ class InspectionMissionNode(Node):
         self.declare_parameter('odom_topic', '/Odometry')
         self.declare_parameter('pos_cmd_topic', '/planning/pos_cmd')
         self.declare_parameter('perception_service', '/sky_sentinel/perception/inspect_device')
+        self.declare_parameter('motion_interface', 'unified')  # unified | legacy_pos_cmd
+        self.declare_parameter('motion_status_topic', '/sky_sentinel/motion/status')
+        self.declare_parameter('motion_command_service', '/sky_sentinel/motion/command')
+        self.declare_parameter('motion_execute_path_service', '/sky_sentinel/motion/execute_path')
+        self.declare_parameter('auto_takeoff', True)
+        self.declare_parameter('auto_land', True)
+        self.declare_parameter('map_bt_path', '')
         self.declare_parameter('auto_start', False)
         self.declare_parameter('cruise_speed_mps', 2.0)
         self.declare_parameter('origin_x', 4.0)
@@ -80,25 +87,48 @@ class InspectionMissionNode(Node):
             float(self.get_parameter('origin_y').value),
             float(self.get_parameter('origin_z').value),
         )
+        self._motion_interface = str(self.get_parameter('motion_interface').value).strip().lower()
+        self._auto_takeoff = bool(self.get_parameter('auto_takeoff').value)
+        self._auto_land = bool(self.get_parameter('auto_land').value)
+        self._navigator = None
+        map_bt = str(self.get_parameter('map_bt_path').value).strip()
+        if map_bt and Path(map_bt).is_file():
+            try:
+                from sky_sentinel_navigation.mission_navigator import MissionNavigator
+
+                self._navigator = MissionNavigator(Path(map_bt), origin_world=self._origin)
+                self.get_logger().info(f'Loaded Mode B MissionNavigator with OctoMap: {map_bt}')
+            except Exception as exc:
+                self.get_logger().warn(f'Failed to initialize MissionNavigator({map_bt}): {exc}')
 
         self._lock = Lock()
         self._cb_group = ReentrantCallbackGroup()
         self._current_pose: Optional[Tuple[float, float, float, float]] = None
+        self._latest_motion_status: Optional[MotionStatus] = None
+        self._path_revision: int = 0
         self._mission_state = 'IDLE'
         self._active_scheduler: Optional[InspectionScheduler] = None
 
         odom_topic = str(self.get_parameter('odom_topic').value)
         pos_cmd_topic = str(self.get_parameter('pos_cmd_topic').value)
         perc_srv = str(self.get_parameter('perception_service').value)
+        motion_status_topic = str(self.get_parameter('motion_status_topic').value)
+        motion_cmd_srv = str(self.get_parameter('motion_command_service').value)
+        motion_exec_srv = str(self.get_parameter('motion_execute_path_service').value)
 
         self._odom_sub = self.create_subscription(
             Odometry, odom_topic, self._on_odom, 10, callback_group=self._cb_group
+        )
+        self._motion_status_sub = self.create_subscription(
+            MotionStatus, motion_status_topic, self._on_motion_status, 20, callback_group=self._cb_group
         )
         self._cmd_pub = self.create_publisher(PositionCommand, pos_cmd_topic, 10)
         self._summary_pub = self.create_publisher(MissionSummary, '/sky_sentinel/mission/summary', 10)
         self._marker_pub = self.create_publisher(MarkerArray, '/sky_sentinel/mission/inspection_markers', 10)
         self._path_pub = self.create_publisher(NavPath, '/sky_sentinel/mission/planned_path', 10)
         self._perc_client = self.create_client(InspectDevice, perc_srv, callback_group=self._cb_group)
+        self._motion_cmd_client = self.create_client(MotionCommand, motion_cmd_srv, callback_group=self._cb_group)
+        self._motion_exec_client = self.create_client(ExecutePath, motion_exec_srv, callback_group=self._cb_group)
         self._trigger_srv = self.create_service(
             TriggerMission,
             '/sky_sentinel/mission/trigger',
@@ -106,9 +136,38 @@ class InspectionMissionNode(Node):
             callback_group=self._cb_group,
         )
         self.get_logger().info(
-            f'InspectionMissionNode ready: trigger=/sky_sentinel/mission/trigger, '
-            f'odom={odom_topic}, pos_cmd={pos_cmd_topic}, perception={perc_srv}'
+            f'InspectionMissionNode ready (motion_interface={self._motion_interface}): '
+            f'trigger=/sky_sentinel/mission/trigger, motion_status={motion_status_topic}, perception={perc_srv}'
         )
+
+    def _on_motion_status(self, msg: MotionStatus) -> None:
+        p = msg.world_pose.position
+        q = msg.world_pose.orientation
+        yaw = math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
+        with self._lock:
+            self._latest_motion_status = msg
+            if abs(p.x) + abs(p.y) + abs(p.z) > 1e-4:
+                self._current_pose = (float(p.x), float(p.y), float(p.z), float(yaw))
+
+    def latest_motion_status(self) -> Optional[MotionStatus]:
+        with self._lock:
+            return self._latest_motion_status
+
+    def call_motion_command(self, command: str, target_z: float = 0.0, reason: str = '', timeout_s: float = 15.0) -> Tuple[bool, str]:
+        if not self._motion_cmd_client.wait_for_service(timeout_sec=5.0):
+            return False, 'motion_command_service_unavailable'
+        req = MotionCommand.Request()
+        req.command = str(command)
+        req.target_z_world = float(target_z)
+        req.reason = str(reason)
+        fut = self._motion_cmd_client.call_async(req)
+        deadline = time.monotonic() + timeout_s
+        while not fut.done() and time.monotonic() < deadline:
+            time.sleep(0.02)
+        if not fut.done():
+            return False, f'motion_command_timeout:{command}'
+        resp = fut.result()
+        return bool(resp.accepted), str(resp.message)
 
     def _on_odom(self, msg: Odometry) -> None:
         p = msg.pose.pose.position
@@ -138,14 +197,111 @@ class InspectionMissionNode(Node):
         cmd.trajectory_flag = PositionCommand.TRAJECTORY_STATUS_READY
         self._cmd_pub.publish(cmd)
 
+    def _fly_segment_unified(
+        self,
+        waypoints: List[Tuple[float, float, float]],
+        final_pose: Tuple[float, float, float, float],
+        speed_mps: float,
+        timeout_sec: float,
+        goal_id: str = 'segment',
+    ) -> Tuple[bool, str]:
+        """Execute 3D route through unified /sky_sentinel/motion/execute_path (KINEMATIC or PX4 SITL)."""
+        if not self._motion_exec_client.wait_for_service(timeout_sec=5.0):
+            return False, 'motion_execute_path_unavailable'
+        wait_pose = time.monotonic() + 8.0
+        while self.current_pose() is None and time.monotonic() < wait_pose:
+            time.sleep(0.05)
+        start_pose = self.current_pose()
+        if start_pose is None:
+            return False, 'no_pose_feedback'
+
+        pts: List[Tuple[float, float, float, float]] = []
+        if self._navigator is not None and not waypoints:
+            planned = self._navigator.plan_world_route(goal_id, start_pose[:3], final_pose[:3], final_pose[3])
+            if planned.feasible and planned.waypoints_world:
+                pts = planned.waypoints_world
+
+        if not pts:
+            prev = start_pose
+            for wx, wy, wz in waypoints:
+                yaw = math.atan2(wy - prev[1], wx - prev[0]) if math.hypot(wx - prev[0], wy - prev[1]) > 0.05 else prev[3]
+                pts.append((wx, wy, wz, yaw))
+                prev = (wx, wy, wz, yaw)
+            pts.append(final_pose)
+
+        # Publish RViz planned path
+        path_msg = NavPath()
+        path_msg.header.frame_id = 'world'
+        path_msg.header.stamp = self.get_clock().now().to_msg()
+        for px, py, pz, _ in [start_pose] + pts:
+            ps = PoseStamped()
+            ps.header = path_msg.header
+            ps.pose.position.x, ps.pose.position.y, ps.pose.position.z = px, py, pz
+            path_msg.poses.append(ps)
+        self._path_pub.publish(path_msg)
+
+        st0 = self.latest_motion_status()
+        base_rev = int(st0.active_path_revision) if st0 is not None else 0
+        self._path_revision = max(self._path_revision, base_rev) + 1
+        rev = self._path_revision
+
+        req = ExecutePath.Request()
+        req.goal_id = str(goal_id)
+        req.path_revision = int(rev)
+        req.frame_id = 'world'
+        for px, py, pz, pyaw in pts:
+            pose = Pose()
+            pose.position.x, pose.position.y, pose.position.z = float(px), float(py), float(pz)
+            pose.orientation.z = math.sin(pyaw * 0.5)
+            pose.orientation.w = math.cos(pyaw * 0.5)
+            req.waypoints.append(pose)
+        req.max_speed_mps = float(speed_mps)
+        req.yaw_rate_radps = 0.65
+        req.position_tolerance_m = 0.18
+        req.yaw_tolerance_rad = 0.12
+        req.settle_time_s = 0.5
+        req.timeout_s = float(timeout_sec)
+
+        fut = self._motion_exec_client.call_async(req)
+        req_deadline = time.monotonic() + 10.0
+        while not fut.done() and time.monotonic() < req_deadline:
+            time.sleep(0.02)
+        if not fut.done():
+            return False, 'execute_path_call_timeout'
+        resp = fut.result()
+        if not resp.accepted:
+            return False, f'execute_path_rejected:{resp.message}'
+
+        # Feedback-driven arrival wait (real MotionStatus from FAST-LIO2/PX4 or KINEMATIC)
+        deadline = time.monotonic() + max(timeout_sec * 2.2, 45.0)
+        while time.monotonic() < deadline:
+            if self._active_scheduler and self._active_scheduler.cancelled:
+                self.call_motion_command('CANCEL_PATH', reason='mission_cancelled')
+                return False, 'mission_cancelled'
+            st = self.latest_motion_status()
+            if st is not None and int(st.active_path_revision) >= rev:
+                if st.motion_state == 'ABORTED' or st.goal_status == 'ABORTED':
+                    return False, f'motion_aborted:{st.detail}'
+                if st.goal_status == 'CANCELLED':
+                    return False, f'motion_cancelled:{st.detail}'
+                if st.goal_status == 'SUCCEEDED' and st.motion_state == 'READY_HOVER':
+                    return True, 'arrived_verified'
+            time.sleep(0.05)
+        self.call_motion_command('CANCEL_PATH', reason='navigation_timeout')
+        return False, 'navigation_timeout'
+
     def fly_segment(
         self,
         waypoints: List[Tuple[float, float, float]],
         final_pose: Tuple[float, float, float, float],
         speed_mps: float = 2.0,
         timeout_sec: float = 35.0,
+        goal_id: str = 'segment',
     ) -> Tuple[bool, str]:
-        """Fly smoothly via /planning/pos_cmd (kinematic_driver_node) and verify actual /Odometry feedback."""
+        """Fly smoothly via unified Motion backend (preferred) or legacy /planning/pos_cmd."""
+        if self._motion_interface == 'unified' and self._motion_exec_client.service_is_ready():
+            return self._fly_segment_unified(waypoints, final_pose, speed_mps, timeout_sec, goal_id=goal_id)
+
         wait_odom = time.monotonic() + 5.0
         while self.current_pose() is None and time.monotonic() < wait_odom:
             time.sleep(0.05)
@@ -215,10 +371,11 @@ class InspectionMissionNode(Node):
     ) -> PerceptionSnapshot:
         if not self._perc_client.wait_for_service(timeout_sec=5.0):
             return PerceptionSnapshot(success=False, inspection_id=inspection_id, diagnostic_message='perception_service_unavailable')
-        # Give Gazebo camera 0.45s to render fresh frame at aligned pose
-        t_wait = time.monotonic() + 0.45
+        # Give Gazebo camera 0.55s to render fresh frame at aligned hover pose
+        t_wait = time.monotonic() + 0.55
         while time.monotonic() < t_wait:
-            self._publish_pos_cmd(*pose)
+            if self._motion_interface != 'unified' or not self._motion_exec_client.service_is_ready():
+                self._publish_pos_cmd(*pose)
             time.sleep(0.05)
 
         req = InspectDevice.Request()
@@ -311,10 +468,22 @@ class InspectionMissionNode(Node):
         self.publish_mission_markers(cfg['targets'], outcomes_map)
 
         def nav_fn(target: InspectionTargetSpec, pose: Tuple[float, float, float, float]) -> Tuple[bool, str]:
-            return self.fly_segment(target.waypoints_to_target, pose, speed_mps=speed, timeout_sec=target.timeout_sec)
+            return self.fly_segment(
+                target.waypoints_to_target,
+                pose,
+                speed_mps=speed,
+                timeout_sec=target.timeout_sec,
+                goal_id=f'nav_{target.device_id}',
+            )
 
         def align_fn(target: InspectionTargetSpec, pose: Tuple[float, float, float, float]) -> Tuple[bool, str]:
-            return self.fly_segment([], pose, speed_mps=max(0.8, speed * 0.5), timeout_sec=12.0)
+            return self.fly_segment(
+                [],
+                pose,
+                speed_mps=max(0.35, speed * 0.5),
+                timeout_sec=25.0,
+                goal_id=f'align_{target.device_id}',
+            )
 
         def perc_fn(insp_id: str, target: InspectionTargetSpec, pose: Tuple[float, float, float, float]) -> PerceptionSnapshot:
             if override_perceive_fn is not None:
@@ -323,7 +492,51 @@ class InspectionMissionNode(Node):
 
         def return_home_fn(home_pose: Tuple[float, float, float, float]) -> Tuple[bool, str]:
             self._mission_state = 'RETURNING'
-            return self.fly_segment(cfg['return_waypoints'], home_pose, speed_mps=speed, timeout_sec=45.0)
+            ok, reason = self.fly_segment(
+                cfg['return_waypoints'],
+                home_pose,
+                speed_mps=speed,
+                timeout_sec=90.0,
+                goal_id='return_home',
+            )
+            if not ok:
+                return False, reason
+            if self._motion_interface == 'unified' and self._auto_land and self._motion_cmd_client.service_is_ready():
+                land_ok, land_msg = self.call_motion_command('LAND', reason='mission_complete')
+                if not land_ok:
+                    return False, f'land_rejected:{land_msg}'
+                land_deadline = time.monotonic() + 65.0
+                while time.monotonic() < land_deadline:
+                    st = self.latest_motion_status()
+                    if st is not None:
+                        if st.motion_state == 'LANDED' and st.landed and not st.armed:
+                            return True, 'returned_landed_disarmed'
+                        if st.motion_state == 'ABORTED':
+                            return False, f'land_aborted:{st.detail}'
+                    time.sleep(0.1)
+                return False, 'land_timeout'
+            return True, reason
+
+        # Unified takeoff gate before multi-target inspection
+        if self._motion_interface == 'unified' and self._auto_takeoff and self._motion_cmd_client.service_is_ready():
+            st_init = self.latest_motion_status()
+            if st_init is None or st_init.motion_state in ('IDLE', 'LANDED'):
+                to_ok, to_msg = self.call_motion_command(
+                    'TAKEOFF', target_z=float(cfg['home_pose'][2]), reason=f"mission:{cfg['mission_id']}"
+                )
+                if not to_ok:
+                    raise RuntimeError(f'Unified TAKEOFF rejected: {to_msg}')
+                to_deadline = time.monotonic() + 75.0
+                while time.monotonic() < to_deadline:
+                    st = self.latest_motion_status()
+                    if st is not None:
+                        if st.motion_state == 'READY_HOVER':
+                            break
+                        if st.motion_state == 'ABORTED':
+                            raise RuntimeError(f'Unified TAKEOFF aborted: {st.detail}')
+                    time.sleep(0.1)
+                else:
+                    raise RuntimeError('Unified TAKEOFF wait timed out')
 
         executor = DeviceInspectionExecutor(
             planner=planner,
@@ -383,18 +596,24 @@ class InspectionMissionNode(Node):
         if cmd == 'CANCEL':
             if self._active_scheduler:
                 self._active_scheduler.cancel()
+            if self._motion_interface == 'unified' and self._motion_cmd_client.service_is_ready():
+                self.call_motion_command('CANCEL_PATH', reason='mission_cancelled')
             response.accepted = True
             response.message = 'cancellation_requested'
             response.current_state = 'ABORTED'
             return response
         if cmd == 'PAUSE' and self._active_scheduler:
             self._active_scheduler.pause()
+            if self._motion_interface == 'unified' and self._motion_cmd_client.service_is_ready():
+                self.call_motion_command('PAUSE', reason='mission_paused')
             response.accepted = True
             response.message = 'mission_paused'
             response.current_state = 'PAUSED'
             return response
         if cmd == 'RESUME' and self._active_scheduler:
             self._active_scheduler.resume()
+            if self._motion_interface == 'unified' and self._motion_cmd_client.service_is_ready():
+                self.call_motion_command('RESUME', reason='mission_resumed')
             response.accepted = True
             response.message = 'mission_resumed'
             response.current_state = self._mission_state

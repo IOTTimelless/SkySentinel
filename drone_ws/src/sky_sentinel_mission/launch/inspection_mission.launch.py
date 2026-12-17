@@ -1,4 +1,4 @@
-"""Launch SkySentinel M5 autonomous industrial inspection mission node."""
+"""Launch SkySentinel autonomous industrial inspection mission node (unified motion interface)."""
 from pathlib import Path
 
 from ament_index_python.packages import get_package_share_directory
@@ -17,6 +17,10 @@ def generate_launch_description():
         DeclareLaunchArgument('output_dir', default_value='/workspace/SkySentinel/logs/m5_mission'),
         DeclareLaunchArgument('auto_start', default_value='false'),
         DeclareLaunchArgument('use_sim_time', default_value='true'),
+        DeclareLaunchArgument('motion_interface', default_value='unified'),
+        DeclareLaunchArgument('auto_takeoff', default_value='true'),
+        DeclareLaunchArgument('auto_land', default_value='true'),
+        DeclareLaunchArgument('map_bt_path', default_value=''),
         Node(
             package='sky_sentinel_mission',
             executable='inspection_mission_node',
@@ -27,6 +31,10 @@ def generate_launch_description():
                 'output_dir': LaunchConfiguration('output_dir'),
                 'auto_start': LaunchConfiguration('auto_start'),
                 'use_sim_time': LaunchConfiguration('use_sim_time'),
+                'motion_interface': LaunchConfiguration('motion_interface'),
+                'auto_takeoff': LaunchConfiguration('auto_takeoff'),
+                'auto_land': LaunchConfiguration('auto_land'),
+                'map_bt_path': LaunchConfiguration('map_bt_path'),
             }],
         ),
     ])

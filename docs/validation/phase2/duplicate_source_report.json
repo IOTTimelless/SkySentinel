@@ -1,0 +1,38 @@
+{
+  "scenario": "duplicate_source",
+  "domain_id": 42,
+  "passed": true,
+  "steps": [
+    {
+      "cmd": "TAKEOFF",
+      "accepted": true,
+      "msg": "prestream for takeoff z=1.50m"
+    },
+    {
+      "event": "TAKEOFF_READY_HOVER",
+      "pose": [
+        4.015,
+        14.066,
+        1.448,
+        0.002
+      ]
+    },
+    {
+      "event": "INJECT_DUPLICATE_PUBLISHER",
+      "pose": [
+        4.28,
+        14.071,
+        1.467,
+        0.001
+      ]
+    },
+    {
+      "event": "DUPLICATE_SOURCE_SAFE_EXIT",
+      "detail": "safety_failure:control_source_conflict,dds_check:control conflict /fmu/in/trajectory_setpoint,health_unhealthy:control_source_conflict (land_req_failed:control conflict /fmu/in/trajectory_setpoint)",
+      "landed": true,
+      "armed": false
+    }
+  ],
+  "px4_workdir": "/tmp/skysentinel-m05-1000/run-hnzti014/px4",
+  "status_samples": 205
+}

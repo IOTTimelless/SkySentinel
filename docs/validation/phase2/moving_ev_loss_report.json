@@ -1,0 +1,46 @@
+{
+  "scenario": "moving_ev_loss",
+  "domain_id": 42,
+  "passed": true,
+  "steps": [
+    {
+      "cmd": "TAKEOFF",
+      "accepted": true,
+      "msg": "prestream for takeoff z=1.50m"
+    },
+    {
+      "event": "TAKEOFF_READY_HOVER",
+      "pose": [
+        4.012,
+        14.079,
+        1.468,
+        0.002
+      ]
+    },
+    {
+      "event": "INJECT_MOVING_EV_LOSS",
+      "bridge_pid": 27719,
+      "pose": [
+        4.336,
+        14.1,
+        1.474,
+        0.001
+      ]
+    },
+    {
+      "event": "MOVING_EV_LOSS_SAFE_EXIT",
+      "elapsed_s": 14.43,
+      "detail": "safety_failure:health_unhealthy:px4_ev_fusion_inactive,px4_ev_fusion_inactive",
+      "landed": true,
+      "armed": false,
+      "pose": [
+        4.824,
+        13.881,
+        0.074,
+        0.159
+      ]
+    }
+  ],
+  "px4_workdir": "/tmp/skysentinel-m05-1000/run-43m6ap_o/px4",
+  "status_samples": 207
+}

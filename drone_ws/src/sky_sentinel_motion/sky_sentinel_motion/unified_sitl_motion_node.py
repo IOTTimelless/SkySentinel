@@ -33,6 +33,7 @@ from px4_msgs.msg import VehicleAttitude
 from quadrotor_msgs.msg import PositionCommand
 import rclpy
 from rclpy.callback_groups import ReentrantCallbackGroup
+from rclpy.clock import Clock as RclpyClock, ClockType
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
@@ -61,8 +62,9 @@ from .path_tracker import PathRequest, TunnelEnvelope, UnifiedPathTracker, wrap_
 from .px4_adapter import SITLPX4Adapter
 from .safety_guard import SafetyGuard
 from .sitl_executor import evaluate_uorb_feedback_failures, verify_single_dds_participant
-from .sitl_instance import BIN, PX4, connections, digest, fields, require
+from .sitl_instance import BIN, PX4, Instance, connections, digest, fields, require
 from .telemetry_recorder import TelemetryRecorder
+from .trajectory_manager import TrajectoryBounds, TrajectoryValidationReport
 from .visualizer import MotionVisualizer
 
 
@@ -75,7 +77,7 @@ def _yaw_to_quat(yaw: float) -> Tuple[float, float, float, float]:
     return (0.0, 0.0, math.sin(half), math.cos(half))
 
 
-class SITLRuntimeHandle:
+class SITLRuntimeHandle(Instance):
     """Generalized, fail-closed PX4 SITL runtime verifier for isolated Docker sessions."""
 
     def __init__(
@@ -259,6 +261,13 @@ class UnifiedSITLMotionNode(Node):
         self.land_handover_z = float(self.get_parameter('land_handover_z').value)
         self.max_tilt_rad = float(self.get_parameter('max_tilt_rad').value)
         self.max_tracking_err_m = float(self.get_parameter('max_tracking_err_m').value)
+        self._tunnel_bounds = TrajectoryBounds(
+            x_min=0.6, x_max=39.4, y_min=1.5, y_max=26.5, z_min=0.0, z_max=3.4
+        )
+        self._tunnel_traj_report = TrajectoryValidationReport(
+            valid=True,
+            geometry_audit={'source': 'phase2_tunnel_envelope_and_layered_planner'},
+        )
 
         telemetry_dir = Path(str(self.get_parameter('telemetry_dir').value))
         test_id = str(self.get_parameter('test_id').value)
@@ -351,7 +360,13 @@ class UnifiedSITLMotionNode(Node):
         )
 
         rate_hz = max(10.0, float(self.get_parameter('control_rate_hz').value))
-        self._timer = self.create_timer(1.0 / rate_hz, self._on_control_tick, callback_group=self._cb_group)
+        self._steady_clock = RclpyClock(clock_type=ClockType.STEADY_TIME)
+        self._timer = self.create_timer(
+            1.0 / rate_hz,
+            self._on_control_tick,
+            callback_group=self._cb_group,
+            clock=self._steady_clock,
+        )
         self.get_logger().info(
             f'UnifiedSITLMotionNode started mode={self.mode.value} enable_sitl_control={self.enable_sitl_control}'
         )
@@ -443,11 +458,11 @@ class UnifiedSITLMotionNode(Node):
             snap.wall_time_s,
             xy_valid=snap.xy_valid,
             z_valid=snap.z_valid,
-            v_xy_valid=snap.v_xy_valid,
-            v_z_valid=snap.v_z_valid,
+            position_ned=snap.position_ned,
+            dead_reckoning=snap.dead_reckoning,
             xy_reset_counter=snap.xy_reset_counter,
             z_reset_counter=snap.z_reset_counter,
-            dead_reckoning=snap.dead_reckoning,
+            heading_reset_counter=snap.heading_reset_counter,
         )
         if self._px4_origin_world is None and snap.xy_valid and snap.z_valid and self._lio_world_pose is not None:
             px4_enu = snap.position_enu_local
@@ -458,6 +473,7 @@ class UnifiedSITLMotionNode(Node):
             )
             self.get_logger().info(f'Calibrated one-shot PX4 local ENU origin in world: {self._px4_origin_world}')
 
+        pos_w = None
         if self._px4_origin_world is not None and snap.xy_valid and snap.z_valid:
             px4_enu = snap.position_enu_local
             pos_w = (
@@ -465,14 +481,16 @@ class UnifiedSITLMotionNode(Node):
                 self._px4_origin_world[1] + px4_enu[1],
                 self._px4_origin_world[2] + px4_enu[2],
             )
-            self.recorder.record_px4_local_world(
-                int(round(snap.sim_time_s * 1e9)),
-                snap.wall_time_s,
-                pos_w,
-                snap.xy_valid,
-                snap.z_valid,
-            )
             self.visualizer.publish_px4_point(pos_w, self.get_clock().now().to_msg())
+
+        self.recorder.record_px4_local(
+            int(round(snap.sim_time_s * 1e9)),
+            snap.wall_time_s,
+            snap.position_ned,
+            pos_world_enu=pos_w,
+            xy_valid=snap.xy_valid,
+            z_valid=snap.z_valid,
+        )
 
     def _on_ext_pos_cmd(self, msg: PositionCommand) -> None:
         if msg.trajectory_flag == PositionCommand.TRAJECTORY_STATUS_EMPTY:
@@ -499,12 +517,21 @@ class UnifiedSITLMotionNode(Node):
                     (float(q.x), float(q.y), float(q.z), float(q.w)),
                 )
                 self._anchor_yaw = _quat_to_yaw(float(q.x), float(q.y), float(q.z), float(q.w))
-                self.health.update_tf(True, now_wall)
+                self.health.update_tf_status(True, now_wall)
                 self.get_logger().info(f'Locked one-shot world->camera_init TF: t={self._world_to_camera_init[0]}')
             except Exception:
-                self.health.update_tf(False, now_wall)
+                self.health.update_tf_status(False, now_wall)
         else:
-            self.health.update_tf(True, now_wall)
+            self.health.update_tf_status(True, now_wall)
+
+        external_pubs: dict[str, list[str]] = {}
+        own_name = self.get_name()
+        for topic in CONTROL_TOPICS_MONITORED:
+            infos = self.get_publishers_info_by_topic(topic)
+            others = [info.node_name for info in infos if info.node_name != own_name]
+            if others:
+                external_pubs[topic] = others
+        self.health.update_control_publishers(external_pubs, now_wall)
 
     def _ensure_sitl_attached(self) -> Tuple[bool, str]:
         """Verify SITL environment, unique DDS participant, PX4 params, and attach SITL publishers."""
@@ -583,8 +610,7 @@ class UnifiedSITLMotionNode(Node):
         cmd_enu = self._world_to_px4_local_enu(pose_w)
         self.adapter.publish_setpoint(cmd_enu, sim_s)
         stamp_ns = int(round(sim_s * 1e9))
-        self.recorder.record_target(stamp_ns, time.monotonic(), pose_w[:3], self._motion_state)
-        self.visualizer.publish_target_point(pose_w[:3], self.get_clock().now().to_msg())
+        self.recorder.record_target_and_setpoint(stamp_ns, time.monotonic(), pose_w[:3])
 
     def _enter_abort(self, reason: str, sim_s: float) -> None:
         if self._motion_state == 'ABORTED':
@@ -893,6 +919,22 @@ class UnifiedSITLMotionNode(Node):
             vs = self.adapter.state
             speed_mps = math.sqrt(sum(v * v for v in self._lio_world_vel))
 
+            if self._sitl_attached and self._sitl_handle is not None and self._lio_world_pose is not None:
+                health_snap = self.health.evaluate(now_wall)
+                verdict = self.safety_guard.evaluate(
+                    preflight=self._sitl_handle.preflight_verdict,
+                    health=health_snap,
+                    trajectory_report=self._tunnel_traj_report,
+                    operator_authorized=True,
+                    coordinate_origin_calibrated=(self._px4_origin_world is not None),
+                    current_pos_world_enu=self._lio_world_pose[:3],
+                    bounds=self._tunnel_bounds,
+                    sitl_instance=self._sitl_handle,
+                )
+                if not verdict.allow_control and self._motion_state not in ('IDLE', 'LANDED', 'ABORTED'):
+                    if not (self._motion_state == 'LANDING' and self._land_cmd_sent):
+                        failures.extend(verdict.blocking_reasons)
+
             if self._sitl_attached and self._motion_state not in ('IDLE', 'LANDED', 'ABORTED') and failures:
                 if not (self._motion_state == 'LANDING' and self._land_cmd_sent):
                     self._enter_abort('safety_failure:' + ','.join(sorted(set(failures))), sim_s)
@@ -1085,11 +1127,14 @@ def main(args=None) -> None:
     except KeyboardInterrupt:
         pass
     finally:
-        node.recorder.finalize(
-            final_state=node._motion_state,
-            abort_phase=node._abort_phase.value,
-            abort_reason=node._state_detail if node._motion_state == 'ABORTED' else None,
-        )
+        try:
+            summary = node.recorder.evaluate()
+            if node.recorder.output_dir is not None:
+                out = node.recorder.output_dir / f'{node.recorder.metadata.test_id}_summary.json'
+                out.write_text(json.dumps(summary, indent=2), encoding='utf-8')
+            node.recorder.close()
+        except Exception as exc:
+            print(f'[sitl_motion_node] Failed to write telemetry summary: {exc}')
         node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()
