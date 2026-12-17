@@ -72,4 +72,10 @@
     <parent link="${p}camera_link"/><child link="${p}camera_optical_frame"/>
     <origin xyz="0 0 0" rpy="-1.5707963267948966 0 -1.5707963267948966"/>
   </joint>
+
+  <link name="${p}gps0_link"/>
+  <joint name="${p}gps0_joint" type="fixed">
+    <parent link="${p}base_link"/><child link="${p}gps0_link"/>
+    <origin xyz="0.05 0 0.04" rpy="0 0 0"/>
+  </joint>
 </robot>

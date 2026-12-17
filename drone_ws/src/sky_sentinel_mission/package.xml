@@ -11,16 +11,15 @@
 
   <exec_depend>ament_index_python</exec_depend>
   <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
   <exec_depend>nav_msgs</exec_depend>
   <exec_depend>octomap_msgs</exec_depend>
   <exec_depend>python3-numpy</exec_depend>
   <exec_depend>python3-yaml</exec_depend>
-  <exec_depend>quadrotor_msgs</exec_depend>
   <exec_depend>rclpy</exec_depend>
   <exec_depend>rosgraph_msgs</exec_depend>
-  <exec_depend>sensor_msgs</exec_depend>
-  <exec_depend>sky_sentinel_exploration</exec_depend>
-  <exec_depend>sky_sentinel_mapping</exec_depend>
+  <exec_depend>sky_sentinel_description</exec_depend>
   <exec_depend>sky_sentinel_motion</exec_depend>
   <exec_depend>sky_sentinel_msgs</exec_depend>
   <exec_depend>sky_sentinel_navigation</exec_depend>
