@@ -1,0 +1,36 @@
+# Single source of truth for iris_mid360 sensor mounting extrinsics.
+# Verified against Underlay:
+# /workspace/mid360-uav-sim/PX4-Autopilot/Tools/simulation/gazebo-classic/sitl_gazebo-classic/models/iris_mid360/iris_mid360.sdf
+robot_name: iris_mid360
+base_frame: base_link
+collision_envelope:
+  box_size_m: [0.47, 0.47, 0.11]
+  rotor_radius_m: 0.128
+  rotor_height_m: 0.005
+frames:
+  ros_imu_link:
+    parent: base_link
+    xyz: [0.0, 0.0, 0.02]
+    rpy: [0.0, 0.0, 0.0]
+  mid360_link:
+    parent: base_link
+    xyz: [0.0, 0.0, 0.16]
+    rpy: [0.0, 0.0, 0.0]
+    lidar_to_imu_z_offset_m: 0.14
+    lidar_to_base_z_offset_m: 0.16
+  camera_link:
+    parent: base_link
+    xyz: [0.25, 0.0, 0.0]
+    rpy: [0.0, 0.4, 0.0]
+    horizontal_fov_rad: 1.2
+    image_width: 1280
+    image_height: 720
+    encoding: rgb8
+  camera_optical_frame:
+    parent: camera_link
+    xyz: [0.0, 0.0, 0.0]
+    rpy: [-1.5707963267948966, 0.0, -1.5707963267948966]
+  gps0_link:
+    parent: base_link
+    xyz: [0.05, 0.0, 0.04]
+    rpy: [0.0, 0.0, 0.0]

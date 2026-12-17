@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>sky_sentinel_description</name>
+  <version>0.1.0</version>
+  <description>Robot URDF/Xacro description and sensor extrinsics for SkySentinel iris_mid360 UAV.</description>
+  <maintainer email="2750893695@qq.com">luochen</maintainer>
+  <license>BSD-3-Clause</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <exec_depend>robot_state_publisher</exec_depend>
+  <exec_depend>urdf</exec_depend>
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

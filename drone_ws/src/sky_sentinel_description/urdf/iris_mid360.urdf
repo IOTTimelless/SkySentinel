@@ -1,0 +1,172 @@
+<?xml version="1.0"?>
+<robot name="iris_mid360">
+  <!-- Standard URDF description of SkySentinel iris_mid360 UAV for RViz2 & TF2.
+       Dimensions and sensor poses strictly match Underlay iris_mid360.sdf. -->
+
+  <material name="uav_dark_grey">
+    <color rgba="0.16 0.20 0.24 1.0"/>
+  </material>
+  <material name="uav_rotor_front">
+    <color rgba="0.05 0.65 0.90 0.85"/>
+  </material>
+  <material name="uav_rotor_rear">
+    <color rgba="0.30 0.35 0.40 0.85"/>
+  </material>
+  <material name="uav_lidar_body">
+    <color rgba="0.85 0.40 0.05 1.0"/>
+  </material>
+  <material name="uav_camera_body">
+    <color rgba="0.05 0.82 0.88 1.0"/>
+  </material>
+
+  <link name="base_link">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="1.5"/>
+      <inertia ixx="0.029125" ixy="0.0" ixz="0.0" iyy="0.029125" iyz="0.0" izz="0.055225"/>
+    </inertial>
+    <visual name="chassis_visual">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.30 0.16 0.08"/>
+      </geometry>
+      <material name="uav_dark_grey"/>
+    </visual>
+    <visual name="arm_fr">
+      <origin xyz="0.065 -0.11 0.005" rpy="0 0 -1.03"/>
+      <geometry><box size="0.26 0.025 0.018"/></geometry>
+      <material name="uav_dark_grey"/>
+    </visual>
+    <visual name="arm_fl">
+      <origin xyz="0.065 0.11 0.005" rpy="0 0 1.03"/>
+      <geometry><box size="0.26 0.025 0.018"/></geometry>
+      <material name="uav_dark_grey"/>
+    </visual>
+    <visual name="arm_rl">
+      <origin xyz="-0.065 0.10 0.005" rpy="0 0 -1.00"/>
+      <geometry><box size="0.24 0.025 0.018"/></geometry>
+      <material name="uav_dark_grey"/>
+    </visual>
+    <visual name="arm_rr">
+      <origin xyz="-0.065 -0.10 0.005" rpy="0 0 1.00"/>
+      <geometry><box size="0.24 0.025 0.018"/></geometry>
+      <material name="uav_dark_grey"/>
+    </visual>
+    <collision name="base_link_inertia_collision">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.47 0.47 0.11"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <!-- Four rotors matching iris_mid360.sdf -->
+  <link name="rotor_0">
+    <visual><geometry><cylinder radius="0.128" length="0.005"/></geometry><material name="uav_rotor_front"/></visual>
+    <collision><geometry><cylinder radius="0.128" length="0.005"/></geometry></collision>
+  </link>
+  <joint name="rotor_0_joint" type="fixed">
+    <parent link="base_link"/><child link="rotor_0"/>
+    <origin xyz="0.13 -0.22 0.023" rpy="0 0 0"/>
+  </joint>
+
+  <link name="rotor_1">
+    <visual><geometry><cylinder radius="0.128" length="0.005"/></geometry><material name="uav_rotor_rear"/></visual>
+    <collision><geometry><cylinder radius="0.128" length="0.005"/></geometry></collision>
+  </link>
+  <joint name="rotor_1_joint" type="fixed">
+    <parent link="base_link"/><child link="rotor_1"/>
+    <origin xyz="-0.13 0.20 0.023" rpy="0 0 0"/>
+  </joint>
+
+  <link name="rotor_2">
+    <visual><geometry><cylinder radius="0.128" length="0.005"/></geometry><material name="uav_rotor_front"/></visual>
+    <collision><geometry><cylinder radius="0.128" length="0.005"/></geometry></collision>
+  </link>
+  <joint name="rotor_2_joint" type="fixed">
+    <parent link="base_link"/><child link="rotor_2"/>
+    <origin xyz="0.13 0.22 0.023" rpy="0 0 0"/>
+  </joint>
+
+  <link name="rotor_3">
+    <visual><geometry><cylinder radius="0.128" length="0.005"/></geometry><material name="uav_rotor_rear"/></visual>
+    <collision><geometry><cylinder radius="0.128" length="0.005"/></geometry></collision>
+  </link>
+  <joint name="rotor_3_joint" type="fixed">
+    <parent link="base_link"/><child link="rotor_3"/>
+    <origin xyz="-0.13 -0.20 0.023" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ROS IMU (FAST-LIO2) -->
+  <link name="ros_imu_link">
+    <inertial>
+      <mass value="0.015"/>
+      <inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/>
+    </inertial>
+    <visual>
+      <geometry><box size="0.03 0.03 0.015"/></geometry>
+      <material name="uav_dark_grey"/>
+    </visual>
+  </link>
+  <joint name="ros_imu_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="ros_imu_link"/>
+    <origin xyz="0 0 0.02" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Livox Mid-360 LiDAR -->
+  <link name="mid360_link">
+    <inertial>
+      <mass value="0.265"/>
+      <inertia ixx="0.0002" ixy="0" ixz="0" iyy="0.0002" iyz="0" izz="0.0003"/>
+    </inertial>
+    <visual>
+      <geometry><cylinder radius="0.035" length="0.06"/></geometry>
+      <material name="uav_lidar_body"/>
+    </visual>
+    <collision>
+      <geometry><cylinder radius="0.035" length="0.06"/></geometry>
+    </collision>
+  </link>
+  <joint name="mid360_s1_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="mid360_link"/>
+    <origin xyz="0 0 0.16" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Forward Pitched Inspection Camera (pitch = 0.4 rad downward) -->
+  <link name="camera_link">
+    <inertial>
+      <mass value="0.05"/>
+      <inertia ixx="1e-4" ixy="0" ixz="0" iyy="1e-4" iyz="0" izz="1e-4"/>
+    </inertial>
+    <visual>
+      <geometry><box size="0.04 0.06 0.04"/></geometry>
+      <material name="uav_camera_body"/>
+    </visual>
+    <collision>
+      <geometry><box size="0.04 0.06 0.04"/></geometry>
+    </collision>
+  </link>
+  <joint name="camera_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="camera_link"/>
+    <origin xyz="0.25 0 0" rpy="0 0.4 0"/>
+  </joint>
+
+  <!-- Standard REP-103 Camera Optical Frame (+Z forward, +X right, +Y down) -->
+  <link name="camera_optical_frame"/>
+  <joint name="camera_optical_joint" type="fixed">
+    <parent link="camera_link"/>
+    <child link="camera_optical_frame"/>
+    <origin xyz="0 0 0" rpy="-1.5707963267948966 0 -1.5707963267948966"/>
+  </joint>
+
+  <!-- GPS receiver -->
+  <link name="gps0_link"/>
+  <joint name="gps0_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="gps0_link"/>
+    <origin xyz="0.05 0 0.04" rpy="0 0 0"/>
+  </joint>
+</robot>

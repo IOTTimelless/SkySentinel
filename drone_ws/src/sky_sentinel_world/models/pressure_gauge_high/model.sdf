@@ -1,0 +1,726 @@
+<?xml version="1.0"?>
+<sdf version="1.6">
+  <model name="pressure_gauge_high">
+    <static>true</static>
+    <link name="body">
+      <visual name="housing">
+        <pose>0 0 0 0 1.570796 0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.33</radius>
+            <length>0.14</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.55 0.61 0.63 1</ambient>
+          <diffuse>0.55 0.61 0.63 1</diffuse>
+        </material>
+      </visual>
+      <visual name="face">
+        <pose>0.074 0 0 0 1.570796 0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.28</radius>
+            <length>0.012</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.88 0.91 0.88 1</ambient>
+          <diffuse>0.88 0.91 0.88 1</diffuse>
+        </material>
+      </visual>
+      <collision name="gauge_collision">
+        <pose>0 0 0 0 1.570796 0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.33</radius>
+            <length>0.16</length>
+          </cylinder>
+        </geometry>
+      </collision>
+      <visual name="tick_0">
+        <pose>0.085 -0.1661701 -0.1661701 2.356194 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.008 0.012 0.05</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+        </material>
+      </visual>
+      <visual name="tick_1">
+        <pose>0.085 -0.2234983 -0.07261899 1.884956 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.008 0.012 0.027</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+        </material>
+      </visual>
+      <visual name="tick_2">
+        <pose>0.085 -0.2321068 0.0367621 1.413717 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.008 0.012 0.027</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+        </material>
+      </visual>
+      <visual name="tick_3">
+        <pose>0.085 -0.190119 0.1381295 0.9424778 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.008 0.012 0.027</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+        </material>
+      </visual>
+      <visual name="tick_4">
+        <pose>0.085 -0.1066878 0.2093865 0.4712389 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.008 0.012 0.027</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+        </material>
+      </visual>
+      <visual name="tick_5">
+        <pose>0.085 0 0.235 -0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.008 0.012 0.05</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+        </material>
+      </visual>
+      <visual name="tick_6">
+        <pose>0.085 0.1066878 0.2093865 -0.4712389 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.008 0.012 0.027</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+        </material>
+      </visual>
+      <visual name="tick_7">
+        <pose>0.085 0.190119 0.1381295 -0.9424778 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.008 0.012 0.027</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+        </material>
+      </visual>
+      <visual name="tick_8">
+        <pose>0.085 0.2321068 0.0367621 -1.413717 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.008 0.012 0.027</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.95 0.36 0.03 1</ambient>
+          <diffuse>0.95 0.36 0.03 1</diffuse>
+        </material>
+      </visual>
+      <visual name="tick_9">
+        <pose>0.085 0.2234983 -0.07261899 -1.884956 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.008 0.012 0.027</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.95 0.36 0.03 1</ambient>
+          <diffuse>0.95 0.36 0.03 1</diffuse>
+        </material>
+      </visual>
+      <visual name="tick_10">
+        <pose>0.085 0.1661701 -0.1661701 -2.356194 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.008 0.012 0.05</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.95 0.36 0.03 1</ambient>
+          <diffuse>0.95 0.36 0.03 1</diffuse>
+        </material>
+      </visual>
+      <visual name="dial_0_0_a">
+        <pose>0.092 -0.19 -0.0775 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.03375 0.0036</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="dial_0_0_b">
+        <pose>0.092 -0.172 -0.08875 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.0036 0.02025</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="dial_0_0_c">
+        <pose>0.092 -0.172 -0.11125 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.0036 0.02025</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="dial_0_0_d">
+        <pose>0.092 -0.19 -0.1225 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.03375 0.0036</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="dial_0_0_e">
+        <pose>0.092 -0.208 -0.11125 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.0036 0.02025</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="dial_0_0_f">
+        <pose>0.092 -0.208 -0.08875 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.0036 0.02025</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="dial_1_0_a">
+        <pose>0.092 0 0.1925 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.03375 0.0036</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="dial_1_0_f">
+        <pose>0.092 -0.018 0.18125 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.0036 0.02025</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="dial_1_0_g">
+        <pose>0.092 0 0.17 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.03375 0.0036</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="dial_1_0_c">
+        <pose>0.092 0.018 0.15875 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.0036 0.02025</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="dial_1_0_d">
+        <pose>0.092 0 0.1475 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.03375 0.0036</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="dial_2_0_b">
+        <pose>0.092 0.148 -0.08875 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.0036 0.02025</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="dial_2_0_c">
+        <pose>0.092 0.148 -0.11125 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.0036 0.02025</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="dial_3_0_a">
+        <pose>0.092 0.18 -0.0775 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.03375 0.0036</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="dial_3_0_b">
+        <pose>0.092 0.198 -0.08875 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.0036 0.02025</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="dial_3_0_c">
+        <pose>0.092 0.198 -0.11125 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.0036 0.02025</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="dial_3_0_d">
+        <pose>0.092 0.18 -0.1225 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.03375 0.0036</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="dial_3_0_e">
+        <pose>0.092 0.162 -0.11125 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.0036 0.02025</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="dial_3_0_f">
+        <pose>0.092 0.162 -0.08875 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.0036 0.02025</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="unit_0_diag_0">
+        <pose>0.094 -0.0714 -0.1336 0.65 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.00224 0.0176</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="unit_0_diag_1">
+        <pose>0.094 -0.0586 -0.1336 -0.65 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.00224 0.0176</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="unit_0_b">
+        <pose>0.094 -0.0522 -0.132 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.00256 0.0144</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="unit_0_c">
+        <pose>0.094 -0.0522 -0.148 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.00256 0.0144</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="unit_0_e">
+        <pose>0.094 -0.0778 -0.148 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.00256 0.0144</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="unit_0_f">
+        <pose>0.094 -0.0778 -0.132 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.00256 0.0144</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="unit_1_a">
+        <pose>0.094 -0.0282 -0.124 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.024 0.00256</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="unit_1_b">
+        <pose>0.094 -0.0154 -0.132 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.00256 0.0144</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="unit_1_f">
+        <pose>0.094 -0.041 -0.132 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.00256 0.0144</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="unit_1_g">
+        <pose>0.094 -0.0282 -0.14 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.024 0.00256</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="unit_1_e">
+        <pose>0.094 -0.041 -0.148 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.00256 0.0144</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="unit_2_a">
+        <pose>0.094 0.0086 -0.124 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.024 0.00256</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="unit_2_b">
+        <pose>0.094 0.0214 -0.132 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.00256 0.0144</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="unit_2_c">
+        <pose>0.094 0.0214 -0.148 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.00256 0.0144</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="unit_2_d">
+        <pose>0.094 0.0086 -0.156 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.024 0.00256</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="unit_2_e">
+        <pose>0.094 -0.0042 -0.148 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.00256 0.0144</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="unit_2_g">
+        <pose>0.094 0.0086 -0.14 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.024 0.00256</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+          <emissive>0.015 0.025 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="needle">
+        <pose>0.102 0.08965752 -0.007844017 -1.658063 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.012 0.015 0.18</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.95 0.02 0.01 1</ambient>
+          <diffuse>0.95 0.02 0.01 1</diffuse>
+        </material>
+      </visual>
+      <visual name="hub">
+        <pose>0.115 0 0 0 1.570796 0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.025</radius>
+            <length>0.02</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.13 0.18 0.21 1</ambient>
+          <diffuse>0.13 0.18 0.21 1</diffuse>
+        </material>
+      </visual>
+      <visual name="post">
+        <pose>0 0 -0.95 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.08 0.08 1.3</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.55 0.61 0.63 1</ambient>
+          <diffuse>0.55 0.61 0.63 1</diffuse>
+        </material>
+      </visual>
+      <collision name="post_collision">
+        <pose>0 0 -0.95 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.08 0.08 1.3</size>
+          </box>
+        </geometry>
+      </collision>
+      <visual name="number_plate">
+        <pose>0.102 0 0.43 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.015 0.38 0.18</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+        </material>
+      </visual>
+      <visual name="id_1_b">
+        <pose>0.11 0.0505 0.4575 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.0088 0.0495</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.88 0.91 0.88 1</ambient>
+          <diffuse>0.88 0.91 0.88 1</diffuse>
+          <emissive>0.88 0.91 0.88 1</emissive>
+        </material>
+      </visual>
+      <visual name="id_1_c">
+        <pose>0.11 0.0505 0.4025 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.0088 0.0495</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.88 0.91 0.88 1</ambient>
+          <diffuse>0.88 0.91 0.88 1</diffuse>
+          <emissive>0.88 0.91 0.88 1</emissive>
+        </material>
+      </visual>
+    </link>
+  </model>
+</sdf>

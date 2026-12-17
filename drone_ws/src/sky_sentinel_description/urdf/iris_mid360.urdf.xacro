@@ -1,0 +1,75 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="iris_mid360">
+  <!-- Parameterized Xacro template matching urdf/iris_mid360.urdf & Underlay iris_mid360.sdf -->
+  <xacro:arg name="prefix" default=""/>
+  <xacro:property name="p" value="$(arg prefix)"/>
+  <xacro:property name="imu_z" value="0.02"/>
+  <xacro:property name="lidar_z" value="0.16"/>
+  <xacro:property name="cam_x" value="0.25"/>
+  <xacro:property name="cam_pitch" value="0.4"/>
+
+  <xacro:macro name="iris_rotor" params="name x y z color_rgba">
+    <link name="${p}${name}">
+      <visual>
+        <geometry><cylinder radius="0.128" length="0.005"/></geometry>
+        <material name="${name}_mat"><color rgba="${color_rgba}"/></material>
+      </visual>
+      <collision><geometry><cylinder radius="0.128" length="0.005"/></geometry></collision>
+    </link>
+    <joint name="${p}${name}_joint" type="fixed">
+      <parent link="${p}base_link"/><child link="${p}${name}"/>
+      <origin xyz="${x} ${y} ${z}" rpy="0 0 0"/>
+    </joint>
+  </xacro:macro>
+
+  <link name="${p}base_link">
+    <inertial>
+      <mass value="1.5"/>
+      <inertia ixx="0.029125" ixy="0" ixz="0" iyy="0.029125" iyz="0" izz="0.055225"/>
+    </inertial>
+    <visual>
+      <geometry><box size="0.30 0.16 0.08"/></geometry>
+      <material name="uav_body"><color rgba="0.16 0.20 0.24 1.0"/></material>
+    </visual>
+    <collision><geometry><box size="0.47 0.47 0.11"/></geometry></collision>
+  </link>
+
+  <xacro:iris_rotor name="rotor_0" x="0.13" y="-0.22" z="0.023" color_rgba="0.05 0.65 0.90 0.85"/>
+  <xacro:iris_rotor name="rotor_1" x="-0.13" y="0.20" z="0.023" color_rgba="0.30 0.35 0.40 0.85"/>
+  <xacro:iris_rotor name="rotor_2" x="0.13" y="0.22" z="0.023" color_rgba="0.05 0.65 0.90 0.85"/>
+  <xacro:iris_rotor name="rotor_3" x="-0.13" y="-0.20" z="0.023" color_rgba="0.30 0.35 0.40 0.85"/>
+
+  <link name="${p}ros_imu_link"/>
+  <joint name="${p}ros_imu_joint" type="fixed">
+    <parent link="${p}base_link"/><child link="${p}ros_imu_link"/>
+    <origin xyz="0 0 ${imu_z}" rpy="0 0 0"/>
+  </joint>
+
+  <link name="${p}mid360_link">
+    <visual>
+      <geometry><cylinder radius="0.035" length="0.06"/></geometry>
+      <material name="uav_lidar"><color rgba="0.85 0.40 0.05 1.0"/></material>
+    </visual>
+  </link>
+  <joint name="${p}mid360_s1_joint" type="fixed">
+    <parent link="${p}base_link"/><child link="${p}mid360_link"/>
+    <origin xyz="0 0 ${lidar_z}" rpy="0 0 0"/>
+  </joint>
+
+  <link name="${p}camera_link">
+    <visual>
+      <geometry><box size="0.04 0.06 0.04"/></geometry>
+      <material name="uav_cam"><color rgba="0.05 0.82 0.88 1.0"/></material>
+    </visual>
+  </link>
+  <joint name="${p}camera_joint" type="fixed">
+    <parent link="${p}base_link"/><child link="${p}camera_link"/>
+    <origin xyz="${cam_x} 0 0" rpy="0 ${cam_pitch} 0"/>
+  </joint>
+
+  <link name="${p}camera_optical_frame"/>
+  <joint name="${p}camera_optical_joint" type="fixed">
+    <parent link="${p}camera_link"/><child link="${p}camera_optical_frame"/>
+    <origin xyz="0 0 0" rpy="-1.5707963267948966 0 -1.5707963267948966"/>
+  </joint>
+</robot>

@@ -1,0 +1,52 @@
+// SkySentinel Sci-Fi Industrial material library for Gazebo Classic / OGRE.
+// Palette values match sky_sentinel_world/scripts/generate_assets.py.
+
+material SkySentinel/DarkMetal
+{
+  technique { pass { ambient 0.13 0.18 0.21 1  diffuse 0.13 0.18 0.21 1 } }
+}
+
+material SkySentinel/Steel
+{
+  technique { pass { ambient 0.55 0.61 0.63 1  diffuse 0.55 0.61 0.63 1 } }
+}
+
+material SkySentinel/EdgeSteel
+{
+  technique { pass { ambient 0.26 0.32 0.34 1  diffuse 0.26 0.32 0.34 1 } }
+}
+
+material SkySentinel/WarningOrange
+{
+  technique { pass { ambient 0.95 0.36 0.03 1  diffuse 0.95 0.36 0.03 1 } }
+}
+
+material SkySentinel/CyanGuide
+{
+  technique { pass { ambient 0.02 0.80 0.90 1  diffuse 0.02 0.80 0.90 1  emissive 0.02 0.80 0.90 1 } }
+}
+
+material SkySentinel/DialWhite
+{
+  technique { pass { ambient 0.88 0.91 0.88 1  diffuse 0.88 0.91 0.88 1 } }
+}
+
+material SkySentinel/PanelBlack
+{
+  technique { pass { ambient 0.015 0.025 0.03 1  diffuse 0.015 0.025 0.03 1 } }
+}
+
+material SkySentinel/IndicatorRedOn
+{
+  technique { pass { ambient 0.95 0.02 0.01 1  diffuse 0.95 0.02 0.01 1  emissive 0.95 0.02 0.01 1 } }
+}
+
+material SkySentinel/IndicatorGreenOn
+{
+  technique { pass { ambient 0.04 0.95 0.18 1  diffuse 0.04 0.95 0.18 1  emissive 0.04 0.95 0.18 1 } }
+}
+
+material SkySentinel/LeakBlueEmissive
+{
+  technique { pass { ambient 0.04 0.65 0.92 1  diffuse 0.04 0.65 0.92 1  emissive 0.04 0.65 0.92 1 } }
+}

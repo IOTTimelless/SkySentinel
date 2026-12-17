@@ -1,5 +1,11 @@
 # 更新记录
 
+## 模型资产管理与机器人描述规范化（Stage A）
+
+- 新增架构审计与设计文档 `docs/architecture/SkySentinel_model_asset_architecture.md`，完整评估 URDF/Xacro/SDF/Mesh/World 现状、Underlay BSD-3-Clause 复用路径与分阶段零回归迁移方案。
+- 新增正式 ROS 2 描述包 `sky_sentinel_description`，提供 `iris_mid360.urdf` / `iris_mid360.urdf.xacro`、`config/sensor_extrinsics.yaml`（唯一外参真相源）、`launch/robot_description.launch.py` 与 `THIRD_PARTY_LICENSES.md`。
+- 在 `sky_sentinel_world` 建立独立工业模型库 `models/`（6 个独立可加载 Gazebo 模型：`industrial_valve_{normal,leak}`、`pressure_gauge_{normal,high}`、`electrical_cabinet_{normal,alarm}`）与独立材质文件 `materials/scripts/sky_sentinel_industrial.material`，通过 `env-hooks` 与 `scripts/env.sh` 注册 `GAZEBO_MODEL_PATH` / `GAZEBO_RESOURCE_PATH`，并保持原 `.world` 与全部几何回归零变化。
+
 ## Phase 1 核心业务代码归位与架构规范化
 
 - 新增正式 ROS 2 软件包 `sky_sentinel_mapping`（`ament_cmake` + `ament_cmake_python`），集成 C++ `read_tree` 编译、一次性静态 `world_anchor_node`、版本化 OctoMap 快照服务 `map_snapshot_node`、三态体素图/3D EDT/六层高度投影 `Volume` 以及公共 `transforms`、`time_align`、`geometry`、`world_math` 库，原 `scripts/` 中对应业务模块改为薄兼容层。

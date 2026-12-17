@@ -1,0 +1,394 @@
+<?xml version="1.0"?>
+<sdf version="1.6">
+  <model name="electrical_cabinet_alarm">
+    <static>true</static>
+    <link name="body">
+      <visual name="case">
+        <pose>-0.08 0 0 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.42 0.86 1.8</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.13 0.18 0.21 1</ambient>
+          <diffuse>0.13 0.18 0.21 1</diffuse>
+        </material>
+      </visual>
+      <collision name="case_collision">
+        <pose>-0.08 0 0 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.42 0.86 1.8</size>
+          </box>
+        </geometry>
+      </collision>
+      <visual name="frame_-0.42">
+        <pose>0.145 -0.42 0 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.035 0.035 1.8</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.55 0.61 0.63 1</ambient>
+          <diffuse>0.55 0.61 0.63 1</diffuse>
+        </material>
+      </visual>
+      <visual name="frame_0.42">
+        <pose>0.145 0.42 0 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.035 0.035 1.8</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.55 0.61 0.63 1</ambient>
+          <diffuse>0.55 0.61 0.63 1</diffuse>
+        </material>
+      </visual>
+      <visual name="leg_-0.23_-0.34">
+        <pose>-0.23 -0.34 -1.2 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.06 0.06 0.6</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.55 0.61 0.63 1</ambient>
+          <diffuse>0.55 0.61 0.63 1</diffuse>
+        </material>
+      </visual>
+      <collision name="leg_collision_-0.23_-0.34">
+        <pose>-0.23 -0.34 -1.2 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.06 0.06 0.6</size>
+          </box>
+        </geometry>
+      </collision>
+      <visual name="leg_-0.23_0.34">
+        <pose>-0.23 0.34 -1.2 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.06 0.06 0.6</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.55 0.61 0.63 1</ambient>
+          <diffuse>0.55 0.61 0.63 1</diffuse>
+        </material>
+      </visual>
+      <collision name="leg_collision_-0.23_0.34">
+        <pose>-0.23 0.34 -1.2 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.06 0.06 0.6</size>
+          </box>
+        </geometry>
+      </collision>
+      <visual name="leg_0.08_-0.34">
+        <pose>0.08 -0.34 -1.2 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.06 0.06 0.6</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.55 0.61 0.63 1</ambient>
+          <diffuse>0.55 0.61 0.63 1</diffuse>
+        </material>
+      </visual>
+      <collision name="leg_collision_0.08_-0.34">
+        <pose>0.08 -0.34 -1.2 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.06 0.06 0.6</size>
+          </box>
+        </geometry>
+      </collision>
+      <visual name="leg_0.08_0.34">
+        <pose>0.08 0.34 -1.2 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.06 0.06 0.6</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.55 0.61 0.63 1</ambient>
+          <diffuse>0.55 0.61 0.63 1</diffuse>
+        </material>
+      </visual>
+      <collision name="leg_collision_0.08_0.34">
+        <pose>0.08 0.34 -1.2 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.06 0.06 0.6</size>
+          </box>
+        </geometry>
+      </collision>
+      <visual name="door">
+        <pose>0.5315862 -0.2367265 0 0 0 -1.134464</pose>
+        <geometry>
+          <box>
+            <size>0.05 0.82 1.72</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.26 0.32 0.34 1</ambient>
+          <diffuse>0.26 0.32 0.34 1</diffuse>
+        </material>
+      </visual>
+      <collision name="door_collision">
+        <pose>0.5315862 -0.2367265 0 0 0 -1.134464</pose>
+        <geometry>
+          <box>
+            <size>0.05 0.82 1.72</size>
+          </box>
+        </geometry>
+      </collision>
+      <visual name="control_panel">
+        <pose>0.5373148 -0.2726735 0.48 0 0 -1.134464</pose>
+        <geometry>
+          <box>
+            <size>0.025 0.48 0.32</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+        </material>
+      </visual>
+      <visual name="indicator_0">
+        <pose>0.4654673 -0.3315542 0.5 0 1.570796 -1.134464</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.045</radius>
+            <length>0.018</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.95 0.02 0.01 1</ambient>
+          <diffuse>0.95 0.02 0.01 1</diffuse>
+          <emissive>0.95 0.02 0.01 1</emissive>
+        </material>
+      </visual>
+      <visual name="indicator_1">
+        <pose>0.6195396 -0.2597091 0.5 0 1.570796 -1.134464</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.045</radius>
+            <length>0.018</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.01 0.18 0.025 1</ambient>
+          <diffuse>0.01 0.18 0.025 1</diffuse>
+        </material>
+      </visual>
+      <visual name="nameplate">
+        <pose>0.5394278 -0.277205 0.17 0 0 -1.134464</pose>
+        <geometry>
+          <box>
+            <size>0.014 0.42 0.12</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.55 0.61 0.63 1</ambient>
+          <diffuse>0.55 0.61 0.63 1</diffuse>
+        </material>
+      </visual>
+      <visual name="status_beacon">
+        <pose>0.205 0.27 0.68 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.04 0.18 0.1</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+        </material>
+      </visual>
+      <visual name="beacon_0">
+        <pose>0.23 0.225 0.68 0 1.570796 0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.028</radius>
+            <length>0.02</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.95 0.02 0.01 1</ambient>
+          <diffuse>0.95 0.02 0.01 1</diffuse>
+          <emissive>0.95 0.02 0.01 1</emissive>
+        </material>
+      </visual>
+      <visual name="beacon_1">
+        <pose>0.23 0.315 0.68 0 1.570796 0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.028</radius>
+            <length>0.02</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.01 0.18 0.025 1</ambient>
+          <diffuse>0.01 0.18 0.025 1</diffuse>
+        </material>
+      </visual>
+      <visual name="inner_panel">
+        <pose>0.145 0 0.2 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.025 0.66 1.05</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.55 0.61 0.63 1</ambient>
+          <diffuse>0.55 0.61 0.63 1</diffuse>
+        </material>
+      </visual>
+      <visual name="inner_screen">
+        <pose>0.16 0 0.4 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.012 0.45 0.24</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+        </material>
+      </visual>
+      <visual name="inner_button_0">
+        <pose>0.17 -0.18 0.08 0 1.570796 0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.035</radius>
+            <length>0.018</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.02 0.8 0.9 1</ambient>
+          <diffuse>0.02 0.8 0.9 1</diffuse>
+          <emissive>0.02 0.8 0.9 1</emissive>
+        </material>
+      </visual>
+      <visual name="inner_button_1">
+        <pose>0.17 0 0.08 0 1.570796 0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.035</radius>
+            <length>0.018</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.95 0.36 0.03 1</ambient>
+          <diffuse>0.95 0.36 0.03 1</diffuse>
+          <emissive>0.95 0.36 0.03 1</emissive>
+        </material>
+      </visual>
+      <visual name="inner_button_2">
+        <pose>0.17 0.18 0.08 0 1.570796 0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.035</radius>
+            <length>0.018</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.95 0.02 0.01 1</ambient>
+          <diffuse>0.95 0.02 0.01 1</diffuse>
+          <emissive>0.95 0.02 0.01 1</emissive>
+        </material>
+      </visual>
+      <visual name="number_plate">
+        <pose>0.144 -0.02 0.98 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.015 0.38 0.18</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.025 0.03 1</ambient>
+          <diffuse>0.015 0.025 0.03 1</diffuse>
+        </material>
+      </visual>
+      <visual name="id_1_b">
+        <pose>0.152 0.0305 1.0075 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.0088 0.0495</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.88 0.91 0.88 1</ambient>
+          <diffuse>0.88 0.91 0.88 1</diffuse>
+          <emissive>0.88 0.91 0.88 1</emissive>
+        </material>
+      </visual>
+      <visual name="id_1_c">
+        <pose>0.152 0.0305 0.9525 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.0088 0.0495</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.88 0.91 0.88 1</ambient>
+          <diffuse>0.88 0.91 0.88 1</diffuse>
+          <emissive>0.88 0.91 0.88 1</emissive>
+        </material>
+      </visual>
+      <visual name="vent_0">
+        <pose>-0.295 0 -0.45 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.012 0.55 0.025</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.55 0.61 0.63 1</ambient>
+          <diffuse>0.55 0.61 0.63 1</diffuse>
+        </material>
+      </visual>
+      <visual name="vent_1">
+        <pose>-0.295 0 -0.36 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.012 0.55 0.025</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.55 0.61 0.63 1</ambient>
+          <diffuse>0.55 0.61 0.63 1</diffuse>
+        </material>
+      </visual>
+      <visual name="vent_2">
+        <pose>-0.295 0 -0.27 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.012 0.55 0.025</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.55 0.61 0.63 1</ambient>
+          <diffuse>0.55 0.61 0.63 1</diffuse>
+        </material>
+      </visual>
+      <visual name="vent_3">
+        <pose>-0.295 0 -0.18 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.012 0.55 0.025</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.55 0.61 0.63 1</ambient>
+          <diffuse>0.55 0.61 0.63 1</diffuse>
+        </material>
+      </visual>
+    </link>
+  </model>
+</sdf>
