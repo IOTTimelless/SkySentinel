@@ -81,7 +81,7 @@ def inject(case,n,inst,out):
                 require(participant(n,True)==inst.evidence['gid'],'changed receiver during injection')
                 inst.check()
                 if case in ('SP','SP_GUARD'):
-                    from sky_sentinel_motion.px4_adapter import encode_offboard_control_mode
+                    from sky_sentinel_motion.backends.px4_sitl.px4_adapter import encode_offboard_control_mode
                     n.adapter._require_control_authorized('heartbeat')
                     n.adapter._transmit_offboard_mode(encode_offboard_control_mode(0))
                 elif n.adapter.state.is_offboard and n.adapter.state.xy_valid and n.adapter.state.z_valid:

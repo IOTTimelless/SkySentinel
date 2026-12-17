@@ -22,7 +22,7 @@ from typing import Any, Optional
 
 import numpy as np
 
-from .common import REPO_ROOT, align_by_sim_timestamp, assert_same_reference_point, audit_timestamps
+from ..core.models import REPO_ROOT, align_by_sim_timestamp, assert_same_reference_point, audit_timestamps
 
 
 @dataclass

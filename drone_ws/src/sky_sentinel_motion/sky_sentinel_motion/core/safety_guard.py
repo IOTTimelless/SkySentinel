@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Optional
 
-from .common import AdapterMode, PreflightVerdict
+from .models import AdapterMode, IsolatedSITLRuntime, PreflightVerdict
 from .health_monitor import HealthSnapshot
 from .trajectory_manager import TrajectoryBounds, TrajectoryValidationReport
 
@@ -98,8 +98,7 @@ class SafetyGuard:
             reasons.append('mode is OBSERVE_ONLY; real control is disabled')
 
         if self.mode == AdapterMode.SITL_CONTROL and sitl_instance is not None:
-            from .sitl_instance import Instance
-            if self.enable_real_control or not isinstance(sitl_instance, Instance):
+            if self.enable_real_control or not isinstance(sitl_instance, IsolatedSITLRuntime):
                 reasons.append('invalid SITL isolation')
             else:
                 sitl_instance.check()

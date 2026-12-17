@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Compatibility launcher: canonical implementation lives in sky_sentinel_motion.lio_px4_bridge_node."""
-from sky_sentinel_motion.lio_px4_bridge_node import SimBridge, main
+"""Compatibility launcher: canonical implementation lives in sky_sentinel_motion.backends.px4_sitl.lio_px4_bridge."""
+from sky_sentinel_motion.backends.px4_sitl.lio_px4_bridge import SimBridge, main
 
 __all__ = ['SimBridge', 'main']
 

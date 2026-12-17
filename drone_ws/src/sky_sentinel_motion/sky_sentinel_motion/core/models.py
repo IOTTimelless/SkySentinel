@@ -4,7 +4,8 @@ Zero sys.path injection and zero dependency on repository scripts/.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from abc import ABC, abstractmethod
+from dataclasses import dataclass, field
 from enum import Enum
 import math
 import os
@@ -35,12 +36,29 @@ from sky_sentinel_mapping.transforms import (
     ned_to_enu_pos,
     transform_point,
 )
-from sky_sentinel_motion.px4_preflight import (
-    PreflightVerdict,
-    evaluate_preflight,
-    inspect_local_px4,
-    run_live_preflight,
-)
+
+
+@dataclass
+class PreflightVerdict:
+    """Platform-neutral PX4 safety preflight verdict consumed by SafetyGuard."""
+
+    allow_real_control: bool
+    enable_real_control_config: bool
+    binary_verified: bool
+    runtime_version_verified: bool
+    parameters_verified: bool
+    blocking_reasons: list[str] = field(default_factory=list)
+    binary_info: dict = field(default_factory=dict)
+    runtime_version: dict = field(default_factory=dict)
+    observed_parameters: dict = field(default_factory=dict)
+
+
+class IsolatedSITLRuntime(ABC):
+    """Abstract isolation contract for verified SITL runtime instances."""
+
+    @abstractmethod
+    def check(self) -> None:
+        """Verify runtime process and peer isolation invariants; raise on mismatch."""
 
 
 def get_motion_config_dir() -> Path:
@@ -53,7 +71,7 @@ def get_motion_config_dir() -> Path:
             return cfg_dir
     except Exception:
         pass
-    return Path(__file__).resolve().parent.parent / 'config'
+    return Path(__file__).resolve().parents[2] / 'config'
 
 
 def find_repo_root() -> Optional[Path]:

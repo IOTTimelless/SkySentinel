@@ -22,11 +22,11 @@ setup(
     license='Apache-2.0',
     entry_points={
         'console_scripts': [
-            'motion_node = sky_sentinel_motion.motion_node:main',
-            'motion_test_node = sky_sentinel_motion.motion_node:main',
-            'sitl_motion_node = sky_sentinel_motion.unified_sitl_motion_node:main',
-            'lio_px4_bridge_node = sky_sentinel_motion.lio_px4_bridge_node:main',
-            'kinematic_driver_node = sky_sentinel_motion.kinematic_driver_node:main',
+            'motion_node = sky_sentinel_motion.backends.observe_only.observe_node:main',
+            'motion_test_node = sky_sentinel_motion.backends.observe_only.observe_node:main',
+            'sitl_motion_node = sky_sentinel_motion.backends.px4_sitl.sitl_motion_node:main',
+            'lio_px4_bridge_node = sky_sentinel_motion.backends.px4_sitl.lio_px4_bridge:main',
+            'kinematic_driver_node = sky_sentinel_motion.backends.kinematic.driver_node:main',
         ],
     },
 )

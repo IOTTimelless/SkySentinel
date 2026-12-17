@@ -9,15 +9,15 @@ PKG_SRC = Path(__file__).resolve().parents[2] / 'drone_ws/src/sky_sentinel_motio
 if str(PKG_SRC) not in sys.path:
     sys.path.insert(0, str(PKG_SRC))
 
-from sky_sentinel_motion.common import PX4Constants
-from sky_sentinel_motion.motion_state_machine import (
+from sky_sentinel_motion.core.models import PX4Constants
+from sky_sentinel_motion.core.state_machine import (
     AbortPhase,
     MotionFSMConfig,
     MotionState,
     MotionStateMachine,
 )
-from sky_sentinel_motion.px4_adapter import MockPX4Adapter
-from sky_sentinel_motion.trajectory_manager import TrajectoryManager
+from sky_sentinel_motion.backends.px4_sitl.px4_adapter import MockPX4Adapter
+from sky_sentinel_motion.core.trajectory_manager import TrajectoryManager
 
 TRAJ_CFG = PKG_SRC / 'config/candidate_trajectory.json'
 

@@ -27,7 +27,7 @@ from tf2_ros import TransformBroadcaster
 
 from dataclasses import dataclass
 
-from .path_tracker import PathRequest, TunnelEnvelope, UnifiedPathTracker, wrap_angle
+from ...core.path_tracker import PathRequest, TunnelEnvelope, UnifiedPathTracker, wrap_angle
 
 
 @dataclass(frozen=True)

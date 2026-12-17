@@ -17,7 +17,7 @@ import xml.etree.ElementTree as ET
 
 import numpy as np
 
-from .common import SetpointCommandENU, audit_sdf_geometry
+from .models import SetpointCommandENU, audit_sdf_geometry
 
 
 @dataclass

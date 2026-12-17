@@ -87,13 +87,13 @@ def stop_managed_processes() -> int:
 
 def run_offline_mock(output_dir: Path, test_id: str) -> int:
     """Run a complete offline MOCK mission through Adapter + FSM + Health + SafetyGuard + Telemetry."""
-    from sky_sentinel_motion.common import AdapterMode
-    from sky_sentinel_motion.health_monitor import HealthMonitor
-    from sky_sentinel_motion.motion_state_machine import MotionFSMConfig, MotionState, MotionStateMachine
-    from sky_sentinel_motion.px4_adapter import MockPX4Adapter
-    from sky_sentinel_motion.safety_guard import SafetyGuard
-    from sky_sentinel_motion.telemetry_recorder import TelemetryRecorder
-    from sky_sentinel_motion.trajectory_manager import TrajectoryManager
+    from sky_sentinel_motion.core.models import AdapterMode
+    from sky_sentinel_motion.core.health_monitor import HealthMonitor
+    from sky_sentinel_motion.core.state_machine import MotionFSMConfig, MotionState, MotionStateMachine
+    from sky_sentinel_motion.backends.px4_sitl.px4_adapter import MockPX4Adapter
+    from sky_sentinel_motion.core.safety_guard import SafetyGuard
+    from sky_sentinel_motion.monitoring.telemetry_recorder import TelemetryRecorder
+    from sky_sentinel_motion.core.trajectory_manager import TrajectoryManager
 
     traj = TrajectoryManager.from_file(DEFAULT_TRAJ)
     traj_report = traj.validate()

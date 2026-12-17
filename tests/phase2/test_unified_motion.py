@@ -2,8 +2,8 @@
 import math
 import unittest
 
-from sky_sentinel_motion.common import AdapterMode, ControlAuthorizationError
-from sky_sentinel_motion.path_tracker import PathRequest, TunnelEnvelope, UnifiedPathTracker
+from sky_sentinel_motion.core.models import AdapterMode, ControlAuthorizationError
+from sky_sentinel_motion.core.path_tracker import PathRequest, TunnelEnvelope, UnifiedPathTracker
 
 
 class TestUnifiedPathTracker(unittest.TestCase):

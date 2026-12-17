@@ -13,8 +13,8 @@ from __future__ import annotations
 from collections import deque
 from typing import Any, Optional
 
-from .health_monitor import HealthLevel, HealthSnapshot
-from .trajectory_manager import TrajectoryBounds
+from ..core.health_monitor import HealthLevel, HealthSnapshot
+from ..core.trajectory_manager import TrajectoryBounds
 
 TOPIC_VIZ_GT_PATH = '/sky_sentinel/viz/gt_path'
 TOPIC_VIZ_LIO_PATH = '/sky_sentinel/viz/lio_path'

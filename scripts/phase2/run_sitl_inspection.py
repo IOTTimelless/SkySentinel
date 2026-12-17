@@ -91,7 +91,7 @@ def main() -> int:
         print(f'[Phase2] M0.5 SITL stack ready: px4_workdir={px4_workdir}', flush=True)
 
         # 2. Wait for PX4 preflight & EV fusion
-        from sky_sentinel_motion.sitl_instance import BIN, fields
+        from sky_sentinel_motion.backends.px4_sitl.instance import BIN, fields
 
         ev_deadline = time.monotonic() + 70.0
         while time.monotonic() < ev_deadline:

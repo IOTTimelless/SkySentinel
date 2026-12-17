@@ -12,11 +12,12 @@ PKG_SRC = Path(__file__).resolve().parents[2] / 'drone_ws/src/sky_sentinel_motio
 if str(PKG_SRC) not in sys.path:
     sys.path.insert(0, str(PKG_SRC))
 
-from sky_sentinel_motion.common import AdapterMode, REPO_ROOT, evaluate_preflight
-from sky_sentinel_motion.health_monitor import HealthMonitor
-from sky_sentinel_motion.safety_guard import SafetyGuard
-from sky_sentinel_motion.telemetry_recorder import TelemetryRecorder
-from sky_sentinel_motion.trajectory_manager import (
+from sky_sentinel_motion.backends.px4_sitl.preflight import evaluate_preflight
+from sky_sentinel_motion.core.models import AdapterMode, REPO_ROOT
+from sky_sentinel_motion.core.health_monitor import HealthMonitor
+from sky_sentinel_motion.core.safety_guard import SafetyGuard
+from sky_sentinel_motion.monitoring.telemetry_recorder import TelemetryRecorder
+from sky_sentinel_motion.core.trajectory_manager import (
     CoordinateOriginNotCalibratedError,
     TrajectoryManager,
 )

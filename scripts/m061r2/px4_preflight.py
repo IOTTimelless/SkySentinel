@@ -1,5 +1,5 @@
-"""Compatibility shim: canonical implementation lives in sky_sentinel_motion.px4_preflight."""
-from sky_sentinel_motion.px4_preflight import (
+"""Compatibility shim: canonical implementation lives in sky_sentinel_motion.backends.px4_sitl.preflight."""
+from sky_sentinel_motion.backends.px4_sitl.preflight import (
     PreflightVerdict,
     evaluate_preflight,
     inspect_local_px4,

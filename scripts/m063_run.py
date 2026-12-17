@@ -1,6 +1,6 @@
 """M0.6.3 SITL experiment and fault-injection wrapper.
 
-Canonical SITL control execution lives in sky_sentinel_motion.sitl_executor.
+Canonical SITL control execution lives in sky_sentinel_motion.backends.px4_sitl.executor.
 This script only wires optional M0.6.3 fault-injection scenarios on top of it.
 """
 import json
@@ -9,14 +9,14 @@ import time
 
 import rclpy
 
-from sky_sentinel_motion.motion_state_machine import MotionState
-from sky_sentinel_motion.sitl_executor import (
+from sky_sentinel_motion.core.state_machine import MotionState
+from sky_sentinel_motion.backends.px4_sitl.executor import (
     SITLMissionExecutor,
     evaluate_uorb_feedback_failures as feedback_failures,
     run_sitl_session,
     verify_single_dds_participant as participant,
 )
-from sky_sentinel_motion.sitl_instance import require
+from sky_sentinel_motion.backends.px4_sitl.instance import require
 
 SUPPORTED_CASES = (
     'normal', 'FI1', 'FI2', 'FI3', 'FI4', 'FI5', 'SP', 'LINK', 'EV_GUARD', 'SP_GUARD',

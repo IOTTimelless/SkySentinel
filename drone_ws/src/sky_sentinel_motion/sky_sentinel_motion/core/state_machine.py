@@ -17,13 +17,15 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
 import math
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 import numpy as np
 
-from .common import CommandLifecycleState, ControlAuthorizationError, PX4Constants, VehicleStateSnapshot
-from .px4_adapter import PX4ControlAdapter
+from .models import CommandLifecycleState, ControlAuthorizationError, PX4Constants, VehicleStateSnapshot
 from .trajectory_manager import TrajectoryManager
+
+if TYPE_CHECKING:
+    from ..backends.px4_sitl.px4_adapter import PX4ControlAdapter
 
 
 class MotionState(str, Enum):

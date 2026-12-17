@@ -175,7 +175,7 @@ def run_scenario(scenario: str, output_dir: Path, domain_id: int) -> int:
         report['px4_workdir'] = str(px4_workdir)
 
         # Wait for PX4 preflight & EV fusion
-        from sky_sentinel_motion.sitl_instance import BIN, fields
+        from sky_sentinel_motion.backends.px4_sitl.instance import BIN, fields
 
         ev_deadline = time.monotonic() + 70.0
         while time.monotonic() < ev_deadline:

@@ -25,31 +25,25 @@ from sensor_msgs.msg import Imu, PointCloud2
 import signal
 import tf2_ros
 
-from .common import (
+from ...core.health_monitor import HealthMonitor
+from ...core.models import (
     REPO_ROOT,
     UNDERLAY_ROOT,
     AdapterMode,
     ControlAuthorizationError,
     VehicleStateSnapshot,
     get_motion_config_dir,
-    run_live_preflight,
     transform_point,
 )
-from .health_monitor import HealthMonitor
-from .motion_state_machine import MotionFSMConfig, MotionStateMachine
-from .px4_adapter import (
+from ...core.safety_guard import SafetyGuard
+from ...core.state_machine import MotionFSMConfig, MotionStateMachine
+from ...core.trajectory_manager import TrajectoryManager
+from ...monitoring.telemetry_recorder import TelemetryRecorder
+from ...monitoring.visualizer import MotionVisualizer
+from ...ros_interface.conversions import CONTROL_TOPICS_MONITORED
+from ..px4_sitl.preflight import run_live_preflight
+from ..px4_sitl.px4_adapter import (
     SITLPX4Adapter,
-    TOPIC_OFFBOARD_CONTROL_MODE,
-    TOPIC_TRAJECTORY_SETPOINT,
-    TOPIC_VEHICLE_COMMAND,
-)
-from .safety_guard import SafetyGuard
-from .telemetry_recorder import TelemetryRecorder
-from .trajectory_manager import TrajectoryManager
-from .visualizer import MotionVisualizer
-
-
-CONTROL_TOPICS_MONITORED = (
     TOPIC_OFFBOARD_CONTROL_MODE,
     TOPIC_TRAJECTORY_SETPOINT,
     TOPIC_VEHICLE_COMMAND,

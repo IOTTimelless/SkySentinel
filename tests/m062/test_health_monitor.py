@@ -10,7 +10,7 @@ PKG_SRC = Path(__file__).resolve().parents[2] / 'drone_ws/src/sky_sentinel_motio
 if str(PKG_SRC) not in sys.path:
     sys.path.insert(0, str(PKG_SRC))
 
-from sky_sentinel_motion.health_monitor import HealthLevel, HealthMonitor, HealthMonitorConfig
+from sky_sentinel_motion.core.health_monitor import HealthLevel, HealthMonitor, HealthMonitorConfig
 
 
 def _feed_healthy(hm: HealthMonitor, sim_t: float, wall_t: float) -> None:

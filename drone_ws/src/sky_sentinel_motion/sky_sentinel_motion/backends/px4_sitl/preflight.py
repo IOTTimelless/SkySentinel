@@ -10,25 +10,13 @@ Rules:
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass, field
 import hashlib
 import json
 from pathlib import Path
 import re
 import subprocess
 
-
-@dataclass
-class PreflightVerdict:
-    allow_real_control: bool
-    enable_real_control_config: bool
-    binary_verified: bool
-    runtime_version_verified: bool
-    parameters_verified: bool
-    blocking_reasons: list[str] = field(default_factory=list)
-    binary_info: dict = field(default_factory=dict)
-    runtime_version: dict = field(default_factory=dict)
-    observed_parameters: dict = field(default_factory=dict)
+from ...core.models import PreflightVerdict
 
 
 def sha256_file(path: Path) -> str:
@@ -212,7 +200,7 @@ def run_live_preflight(policy_path: Path, px4_root: Path, px4_workdir: Path | No
 
 
 def main() -> None:
-    from sky_sentinel_motion.common import UNDERLAY_ROOT, get_motion_config_dir
+    from sky_sentinel_motion.core.models import UNDERLAY_ROOT, get_motion_config_dir
 
     parser = argparse.ArgumentParser()
     parser.add_argument('--policy', default=str(get_motion_config_dir() / 'px4_safety_policy.json'))

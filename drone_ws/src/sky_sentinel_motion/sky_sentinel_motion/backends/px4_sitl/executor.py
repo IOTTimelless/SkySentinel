@@ -22,11 +22,12 @@ import rclpy
 from px4_msgs.msg import VehicleAttitude
 from rclpy.qos import qos_profile_sensor_data
 
-from sky_sentinel_motion.common import AdapterMode
-from sky_sentinel_motion.motion_node import CONTROL_TOPICS_MONITORED, MotionNode
-from sky_sentinel_motion.motion_state_machine import AbortPhase, MotionState
-from sky_sentinel_motion.safety_guard import SafetyGuard
-from sky_sentinel_motion.sitl_instance import BASE, ROOT, Instance, require
+from sky_sentinel_motion.backends.observe_only.observe_node import MotionNode
+from sky_sentinel_motion.backends.px4_sitl.instance import BASE, ROOT, Instance, require
+from sky_sentinel_motion.core.models import AdapterMode
+from sky_sentinel_motion.core.safety_guard import SafetyGuard
+from sky_sentinel_motion.core.state_machine import AbortPhase, MotionState
+from sky_sentinel_motion.ros_interface.conversions import CONTROL_TOPICS_MONITORED
 
 
 def verify_single_dds_participant(node, own: bool) -> str:

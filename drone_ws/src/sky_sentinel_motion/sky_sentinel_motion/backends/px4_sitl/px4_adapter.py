@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 import math
 from typing import Any, Callable, Optional
 
-from .common import (
+from ...core.models import (
     AdapterMode,
     CommandLifecycleState,
     ControlAuthorizationError,
@@ -547,7 +547,7 @@ class SITLPX4Adapter(PX4ControlAdapter):
         self._px4_qos = px4_qos
 
     def attach_sitl(self, instance, guard):
-        from .sitl_instance import Instance
+        from .instance import Instance
         if not isinstance(instance, Instance) or self._enable_real_control or self.mode != AdapterMode.OBSERVE_ONLY:
             raise ControlAuthorizationError('invalid SITL session')
         instance.check()

@@ -43,7 +43,8 @@ from sky_sentinel_msgs.msg import MotionStatus
 from sky_sentinel_msgs.srv import ExecutePath, MotionCommand
 import tf2_ros
 
-from .common import (
+from ...core.health_monitor import HealthMonitor
+from ...core.models import (
     PX4Constants,
     REPO_ROOT,
     AdapterMode,
@@ -52,140 +53,23 @@ from .common import (
     SetpointCommandENU,
     VehicleStateSnapshot,
     get_motion_config_dir,
-    run_live_preflight,
     transform_point,
 )
-from .health_monitor import HealthMonitor
-from .motion_node import CONTROL_TOPICS_MONITORED
-from .motion_state_machine import AbortPhase
-from .path_tracker import PathRequest, TunnelEnvelope, UnifiedPathTracker, wrap_angle
+from ...core.path_tracker import PathRequest, TunnelEnvelope, UnifiedPathTracker, wrap_angle
+from ...core.safety_guard import SafetyGuard
+from ...core.state_machine import AbortPhase
+from ...core.trajectory_manager import TrajectoryBounds, TrajectoryValidationReport
+from ...monitoring.telemetry_recorder import TelemetryRecorder
+from ...monitoring.visualizer import MotionVisualizer
+from ...ros_interface.conversions import (
+    CONTROL_TOPICS_MONITORED,
+    quat_to_yaw as _quat_to_yaw,
+    yaw_to_quat as _yaw_to_quat,
+)
+from .executor import evaluate_uorb_feedback_failures, verify_single_dds_participant
+from .instance import BIN, PX4, Instance, SITLRuntimeHandle, connections, digest, fields, require
+from .preflight import run_live_preflight
 from .px4_adapter import SITLPX4Adapter
-from .safety_guard import SafetyGuard
-from .sitl_executor import evaluate_uorb_feedback_failures, verify_single_dds_participant
-from .sitl_instance import BIN, PX4, Instance, connections, digest, fields, require
-from .telemetry_recorder import TelemetryRecorder
-from .trajectory_manager import TrajectoryBounds, TrajectoryValidationReport
-from .visualizer import MotionVisualizer
-
-
-def _quat_to_yaw(qx: float, qy: float, qz: float, qw: float) -> float:
-    return math.atan2(2.0 * (qw * qz + qx * qy), 1.0 - 2.0 * (qy * qy + qz * qz))
-
-
-def _yaw_to_quat(yaw: float) -> Tuple[float, float, float, float]:
-    half = 0.5 * float(yaw)
-    return (0.0, 0.0, math.sin(half), math.cos(half))
-
-
-class SITLRuntimeHandle(Instance):
-    """Generalized, fail-closed PX4 SITL runtime verifier for isolated Docker sessions."""
-
-    def __init__(
-        self,
-        workdir: Path,
-        policy_path: Path,
-        *,
-        sitl_hover: float = 0.78,
-        sitl_loss_action: int = 4,
-    ):
-        self.cwd = Path(workdir).resolve(strict=True)
-        self.run = self.cwd.parent
-        self.policy_path = Path(policy_path)
-        self.sitl_hover = float(sitl_hover)
-        self.sitl_loss_action = int(sitl_loss_action)
-
-        require(Path('/.dockerenv').exists(), 'SITL_CONTROL requires isolated Docker container')
-        self.procs: dict[str, Path] = {}
-        for p in Path('/proc').glob('[0-9]*'):
-            try:
-                name = (p / 'comm').read_text().strip()
-                if name in ('px4', 'MicroXRCEAgent', 'gzserver'):
-                    if name == 'px4' and (p / 'cwd').resolve() != self.cwd:
-                        continue
-                    require(name not in self.procs, f'duplicate process {name}')
-                    self.procs[name] = p
-            except (FileNotFoundError, PermissionError, OSError):
-                continue
-
-        for req_name in ('px4', 'MicroXRCEAgent', 'gzserver'):
-            require(req_name in self.procs, f'missing runtime process: {req_name}')
-
-        self.px4 = self.procs['px4']
-        self.agent = self.procs['MicroXRCEAgent']
-        self.gz = self.procs['gzserver']
-        self.starts = {p: (p / 'stat').read_text().split()[21] for p in self.procs.values()}
-
-        require((self.px4 / 'exe').resolve() == BIN / 'px4', 'unexpected px4 binary path')
-        require((self.px4 / 'cwd').resolve() == self.cwd, 'unexpected px4 workdir')
-        self.check()
-
-        verdict = run_live_preflight(self.policy_path, PX4, self.cwd)
-        require(
-            verdict.binary_verified
-            and verdict.runtime_version_verified
-            and verdict.runtime_version.get('HW arch') == 'PX4_SITL'
-            and digest(self.px4 / 'exe') == verdict.binary_info['sha256']
-            and not verdict.enable_real_control_config,
-            'PX4 SITL preflight failed',
-        )
-        require(
-            all(v is not None for v in verdict.observed_parameters.values()),
-            'PX4 safety parameters unreadable',
-        )
-        self.preflight_verdict = verdict
-        self.evidence: dict[str, Any] = {
-            'pids': {k: p.name for k, p in self.procs.items()},
-            'px4_workdir': str(self.cwd),
-            'binary_sha256': verdict.binary_info.get('sha256'),
-            'git_commit': verdict.binary_info.get('git_commit'),
-            'observed_parameters': dict(verdict.observed_parameters),
-            'tcp': list(connections('tcp', self.px4)),
-            'udp': list(connections('udp', self.px4)),
-        }
-
-    def check(self) -> None:
-        for p, start in self.starts.items():
-            require((p / 'stat').read_text().split()[21] == start, 'process changed')
-        require(
-            any(a.startswith('0100007F:') and b == '0100007F:22B8' for a, b, _ in connections('udp', self.px4)),
-            'XRCE peer mismatch',
-        )
-        require(any(a.endswith(':22B8') for a, _, _ in connections('udp', self.agent)), 'agent socket mismatch')
-        peer = set(connections('tcp', self.gz))
-        require(
-            any(b == '0100007F:11D0' and s == '01' and (b, a, s) in peer for a, b, s in connections('tcp', self.px4)),
-            'Gazebo TCP lockstep peer mismatch',
-        )
-
-    def read(self, topic: str) -> dict[str, str]:
-        return fields(subprocess.check_output([BIN / 'px4-listener', topic], cwd=self.cwd, text=True, timeout=0.6))
-
-    def configure_sitl_params(self) -> None:
-        """Apply verified isolated SITL-only overrides while on ground & disarmed."""
-        self.check()
-        require(
-            self.read('vehicle_status').get('arming_state') == '1'
-            and self.read('vehicle_land_detected').get('landed') == 'True',
-            'cannot configure SITL params unless disarmed and landed',
-        )
-
-        def param(*args: str) -> str:
-            return subprocess.check_output([BIN / 'px4-param', *args], cwd=self.cwd, text=True, timeout=2.0)
-
-        hover_before = param('show', 'MPC_THR_HOVER')
-        if f' : {self.sitl_hover:.4f}' not in hover_before:
-            param('set', 'MPC_THR_HOVER', str(self.sitl_hover))
-        hover_after = param('show', 'MPC_THR_HOVER')
-        require(f' : {self.sitl_hover:.4f}' in hover_after, 'MPC_THR_HOVER readback failed')
-        self.evidence['hover'] = [hover_before.strip(), hover_after.strip()]
-
-        if self.sitl_loss_action == 4:
-            loss_before = param('show', 'COM_OBL_RC_ACT')
-            if ' : 4' not in loss_before:
-                param('set', 'COM_OBL_RC_ACT', '4')
-            loss_after = param('show', 'COM_OBL_RC_ACT')
-            require(' : 4' in loss_after, 'COM_OBL_RC_ACT readback failed')
-            self.evidence['loss_action'] = [loss_before.strip(), loss_after.strip()]
 
 
 class UnifiedSITLMotionNode(Node):

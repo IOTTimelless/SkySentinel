@@ -5,7 +5,7 @@ import time
 import rclpy
 from lio_px4_bridge.lio_px4_bridge import LioPx4Bridge
 
-from sky_sentinel_motion.dds_time import dds_sample_us
+from sky_sentinel_motion.core.dds_time import dds_sample_us
 
 
 class SimBridge(LioPx4Bridge):

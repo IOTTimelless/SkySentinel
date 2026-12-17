@@ -14,8 +14,8 @@ class TestObserveOnlyNode(unittest.TestCase):
     def test_observe_only_node_has_zero_control_publishers(self):
         try:
             import rclpy
-            from sky_sentinel_motion.common import ControlAuthorizationError, SetpointCommandENU
-            from sky_sentinel_motion.motion_node import CONTROL_TOPICS_MONITORED, MotionTestNode
+            from sky_sentinel_motion.core.models import ControlAuthorizationError, SetpointCommandENU
+            from sky_sentinel_motion.backends.observe_only.observe_node import CONTROL_TOPICS_MONITORED, MotionTestNode
         except ImportError as exc:
             self.skipTest(f'ROS 2 / px4_msgs environment not sourced: {exc}')
 

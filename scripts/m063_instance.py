@@ -1,5 +1,5 @@
-"""Compatibility shim: canonical implementation lives in sky_sentinel_motion.sitl_instance."""
-from sky_sentinel_motion.sitl_instance import (
+"""Compatibility shim: canonical implementation lives in sky_sentinel_motion.backends.px4_sitl.instance."""
+from sky_sentinel_motion.backends.px4_sitl.instance import (
     BASE,
     BIN,
     Instance,
