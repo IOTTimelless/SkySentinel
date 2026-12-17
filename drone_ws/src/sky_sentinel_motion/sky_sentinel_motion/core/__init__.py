@@ -15,6 +15,12 @@ from .models import (
     get_motion_config_dir,
 )
 from .path_tracker import PathRequest, TrackerTickResult, TunnelEnvelope, UnifiedPathTracker, wrap_angle
+from .ports import (
+    MotionBackendMode,
+    MotionBackendProtocol,
+    MotionCommandResult,
+    MotionFeedback,
+)
 from .safety_guard import ControlOwnershipLease, SafetyGuard, SafetyGuardVerdict
 from .state_machine import AbortPhase, MotionFSMConfig, MotionState, MotionStateMachine, StateTransitionRecord
 from .trajectory_manager import (

@@ -28,6 +28,7 @@ from tf2_ros import TransformBroadcaster
 from dataclasses import dataclass
 
 from ...core.path_tracker import PathRequest, TunnelEnvelope, UnifiedPathTracker, wrap_angle
+from ...core.ports import MotionBackendMode, MotionFeedback
 
 
 @dataclass(frozen=True)
@@ -134,6 +135,34 @@ class GazeboKinematicDriver(Node):
         self.get_logger().info(
             "GazeboKinematicDriver started (NO PX4 control; unified /sky_sentinel/motion/* enabled; entity=%s, init_cam=%s)"
             % (self.entity_name, self.pos_cam)
+        )
+
+    @property
+    def backend_mode(self) -> MotionBackendMode:
+        return MotionBackendMode.KINEMATIC
+
+    def get_feedback(self) -> MotionFeedback:
+        wx, wy, wz, wyaw = self._world_pose()
+        return MotionFeedback(
+            backend=MotionBackendMode.KINEMATIC.value,
+            state=self._motion_state,
+            armed=bool(self._armed),
+            offboard_active=bool(self._offboard),
+            landed=bool(self._landed),
+            ekf_ev_active=True,
+            position_world_enu=(wx, wy, wz),
+            yaw_rad=wyaw,
+            velocity_world_enu=(float(self.vel_cam[0]), float(self.vel_cam[1]), float(self.vel_cam[2])),
+            active_goal_id=self.tracker.active_goal_id,
+            active_path_version=int(self.tracker.active_revision),
+            active_waypoint_index=int(self.tracker.waypoint_index),
+            total_waypoints=int(self.tracker.total_waypoints),
+            goal_status=self.tracker.goal_status,
+            goal_reached=(self.tracker.goal_status == 'REACHED'),
+            control_authorized=True,
+            abort_phase='NONE',
+            health_ok=True,
+            message=self._state_detail,
         )
 
     def _world_pose(self) -> tuple[float, float, float, float]:

@@ -56,6 +56,7 @@ from ...core.models import (
     transform_point,
 )
 from ...core.path_tracker import PathRequest, TunnelEnvelope, UnifiedPathTracker, wrap_angle
+from ...core.ports import MotionBackendMode, MotionFeedback
 from ...core.safety_guard import SafetyGuard
 from ...core.state_machine import AbortPhase
 from ...core.trajectory_manager import TrajectoryBounds, TrajectoryValidationReport
@@ -63,6 +64,7 @@ from ...monitoring.telemetry_recorder import TelemetryRecorder
 from ...monitoring.visualizer import MotionVisualizer
 from ...ros_interface.conversions import (
     CONTROL_TOPICS_MONITORED,
+    feedback_to_motion_status_msg,
     quat_to_yaw as _quat_to_yaw,
     yaw_to_quat as _yaw_to_quat,
 )
@@ -959,45 +961,55 @@ class UnifiedSITLMotionNode(Node):
             if vs.landed and not vs.is_armed:
                 self._abort_phase = AbortPhase.SAFE_EXIT_COMPLETE
 
-    def _publish_status(self, sim_s: float, health_ok: bool) -> None:
-        msg = MotionStatus()
-        msg.header.stamp = self.get_clock().now().to_msg()
-        msg.header.frame_id = 'world'
-        msg.backend_mode = self.mode.value
-        msg.motion_state = self._motion_state
-        msg.abort_phase = self._abort_phase.value
-        vs = self.adapter.state
-        msg.armed = bool(vs.is_armed)
-        msg.offboard_active = bool(vs.is_offboard)
-        msg.landed = bool(vs.landed)
-        msg.failsafe = bool(vs.failsafe)
-        msg.ekf_ev_active = bool(self._uorb_ev_active or self._ev_fused)
-        msg.health_ok = bool(health_ok)
+    @property
+    def backend_mode(self) -> MotionBackendMode:
+        return MotionBackendMode(self.mode.value)
 
+    def get_feedback(self, health_ok: bool = True) -> MotionFeedback:
+        vs = self.adapter.state
         if self._lio_world_pose is not None:
             px, py, pz, pyaw = self._lio_world_pose
-            qx, qy, qz, qw = _yaw_to_quat(pyaw)
-            msg.world_pose.position.x = px
-            msg.world_pose.position.y = py
-            msg.world_pose.position.z = pz
-            msg.world_pose.orientation.x = qx
-            msg.world_pose.orientation.y = qy
-            msg.world_pose.orientation.z = qz
-            msg.world_pose.orientation.w = qw
-        msg.velocity_world.x = float(self._lio_world_vel[0])
-        msg.velocity_world.y = float(self._lio_world_vel[1])
-        msg.velocity_world.z = float(self._lio_world_vel[2])
-
-        msg.active_goal_id = self.tracker.active_goal_id
-        msg.active_path_revision = int(self.tracker.active_revision)
-        msg.active_waypoint_index = int(self.tracker.waypoint_index)
-        msg.total_waypoints = int(self.tracker.total_waypoints)
-        msg.goal_status = self.tracker.goal_status
+        else:
+            px, py, pz, pyaw = (0.0, 0.0, 0.0, 0.0)
+        dist_m = 0.0
+        yaw_err = 0.0
         if self.tracker.active_request is not None and self._lio_world_pose is not None:
             fw = self.tracker.active_request.waypoints[-1]
-            msg.distance_to_goal_m = float(math.dist(self._lio_world_pose[:3], fw[:3]))
-            msg.yaw_error_rad = float(abs(wrap_angle(fw[3] - self._lio_world_pose[3])))
-        msg.detail = self._state_detail
+            dist_m = float(math.dist(self._lio_world_pose[:3], fw[:3]))
+            yaw_err = float(abs(wrap_angle(fw[3] - self._lio_world_pose[3])))
+        return MotionFeedback(
+            backend=self.mode.value,
+            state=self._motion_state,
+            armed=bool(vs.is_armed),
+            offboard_active=bool(vs.is_offboard),
+            landed=bool(vs.landed),
+            failsafe=bool(vs.failsafe),
+            ekf_ev_active=bool(self._uorb_ev_active or self._ev_fused),
+            position_world_enu=(px, py, pz),
+            yaw_rad=pyaw,
+            velocity_world_enu=(
+                float(self._lio_world_vel[0]),
+                float(self._lio_world_vel[1]),
+                float(self._lio_world_vel[2]),
+            ),
+            active_goal_id=self.tracker.active_goal_id,
+            active_path_version=int(self.tracker.active_revision),
+            active_waypoint_index=int(self.tracker.waypoint_index),
+            total_waypoints=int(self.tracker.total_waypoints),
+            goal_status=self.tracker.goal_status,
+            distance_to_goal_m=dist_m,
+            yaw_error_rad=yaw_err,
+            goal_reached=(self.tracker.goal_status == 'REACHED'),
+            control_authorized=bool(self.safety_guard.last_verdict.allow_control),
+            abort_phase=self._abort_phase.value,
+            health_ok=bool(health_ok),
+            message=self._state_detail,
+        )
+
+    def _publish_status(self, sim_s: float, health_ok: bool) -> None:
+        msg = feedback_to_motion_status_msg(
+            self.get_feedback(health_ok=health_ok), self.get_clock().now().to_msg()
+        )
         self._status_pub.publish(msg)
 
 

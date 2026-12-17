@@ -4,6 +4,7 @@ from .conversions import (
     TOPIC_OFFBOARD_CONTROL_MODE,
     TOPIC_TRAJECTORY_SETPOINT,
     TOPIC_VEHICLE_COMMAND,
+    feedback_to_motion_status_msg,
     quat_to_yaw,
     yaw_to_quat,
 )
@@ -13,6 +14,7 @@ __all__ = [
     'TOPIC_OFFBOARD_CONTROL_MODE',
     'TOPIC_TRAJECTORY_SETPOINT',
     'TOPIC_VEHICLE_COMMAND',
+    'feedback_to_motion_status_msg',
     'quat_to_yaw',
     'yaw_to_quat',
 ]

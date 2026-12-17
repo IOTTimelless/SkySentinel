@@ -5,12 +5,16 @@ import ast
 from pathlib import Path
 
 from sky_sentinel_motion.backends.base import (
+    MotionBackendMode as BaseBackendMode,
+    MotionBackendProtocol as BaseBackendProtocol,
+)
+from sky_sentinel_motion.core.models import AdapterMode, IsolatedSITLRuntime
+from sky_sentinel_motion.core.ports import (
     MotionBackendMode,
     MotionBackendProtocol,
     MotionCommandResult,
     MotionFeedback,
 )
-from sky_sentinel_motion.core.models import AdapterMode, IsolatedSITLRuntime
 from sky_sentinel_motion.core.safety_guard import SafetyGuard
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -103,3 +107,19 @@ def test_safety_guard_enforces_isolated_sitl_runtime_abc():
     assert not verdict.allow_control
     assert 'invalid SITL isolation' in verdict.blocking_reasons
     assert not isinstance(_FakeInstance(), IsolatedSITLRuntime)
+
+
+def test_ports_reexport_and_backend_contract_surface():
+    """backends.base re-exports canonical core.ports and all 3 backends expose backend_mode/get_feedback."""
+    assert BaseBackendMode is MotionBackendMode
+    assert BaseBackendProtocol is MotionBackendProtocol
+
+    for rel in (
+        'sky_sentinel_motion/sky_sentinel_motion/backends/kinematic/driver_node.py',
+        'sky_sentinel_motion/sky_sentinel_motion/backends/observe_only/observe_node.py',
+        'sky_sentinel_motion/sky_sentinel_motion/backends/px4_sitl/sitl_motion_node.py',
+    ):
+        text = (SRC_ROOT / rel).read_text(encoding='utf-8')
+        assert 'def backend_mode(' in text, f'{rel} missing backend_mode property'
+        assert 'def get_feedback(' in text, f'{rel} missing get_feedback method'
+        assert '/sky_sentinel/motion/status' in text, f'{rel} missing unified status publisher'

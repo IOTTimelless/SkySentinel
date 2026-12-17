@@ -22,6 +22,7 @@ from geometry_msgs.msg import PoseStamped
 from nav_msgs.msg import Odometry
 from rosgraph_msgs.msg import Clock
 from sensor_msgs.msg import Imu, PointCloud2
+from sky_sentinel_msgs.msg import MotionStatus
 import signal
 import tf2_ros
 
@@ -35,12 +36,13 @@ from ...core.models import (
     get_motion_config_dir,
     transform_point,
 )
+from ...core.ports import MotionBackendMode, MotionFeedback
 from ...core.safety_guard import SafetyGuard
 from ...core.state_machine import MotionFSMConfig, MotionStateMachine
 from ...core.trajectory_manager import TrajectoryManager
 from ...monitoring.telemetry_recorder import TelemetryRecorder
 from ...monitoring.visualizer import MotionVisualizer
-from ...ros_interface.conversions import CONTROL_TOPICS_MONITORED
+from ...ros_interface.conversions import CONTROL_TOPICS_MONITORED, feedback_to_motion_status_msg
 from ..px4_sitl.preflight import run_live_preflight
 from ..px4_sitl.px4_adapter import (
     SITLPX4Adapter,
@@ -160,9 +162,15 @@ class MotionNode(Node):
             Odometry, str(self.get_parameter('gt_imu_topic').value), self._on_gt_imu, 10
         )
 
+        # Read-only unified motion status publisher (NEVER publishes /fmu/in/*).
+        self._status_pub = self.create_publisher(MotionStatus, '/sky_sentinel/motion/status', 20)
+
         self._latest_sim_s: float = 0.0
         self._latest_lio_world: Optional[tuple[float, float, float]] = None
         self._last_viz_wall_s: float = 0.0
+        self._last_health_ok: bool = False
+        self._last_guard_allowed: bool = False
+        self._last_blocking_summary: str = 'observe_only'
 
         rate_hz = max(1.0, float(self.get_parameter('control_rate_hz').value))
         self._timer = self.create_timer(1.0 / rate_hz, self._on_timer)
@@ -170,6 +178,29 @@ class MotionNode(Node):
             f'SkySentinel MotionTestNode started in mode={self.mode.value} '
             f'(enable_real_control={self.enable_real_control}, '
             f'control_publishers={self.adapter.control_publisher_topics})'
+        )
+
+    @property
+    def backend_mode(self) -> MotionBackendMode:
+        return MotionBackendMode(self.mode.value)
+
+    def get_feedback(self) -> MotionFeedback:
+        vs = self.adapter.state
+        pos = self._latest_lio_world if self._latest_lio_world is not None else (0.0, 0.0, 0.0)
+        return MotionFeedback(
+            backend=self.mode.value,
+            state=self.fsm.state.value,
+            armed=bool(vs.is_armed),
+            offboard_active=bool(vs.is_offboard),
+            landed=bool(vs.landed),
+            failsafe=bool(vs.failsafe),
+            position_world_enu=pos,
+            yaw_rad=0.0,
+            goal_status='OBSERVE_ONLY',
+            control_authorized=bool(self._last_guard_allowed),
+            abort_phase=self.fsm.abort_phase.value,
+            health_ok=bool(self._last_health_ok),
+            message=self._last_blocking_summary,
         )
 
     @staticmethod
@@ -314,6 +345,9 @@ class MotionNode(Node):
         )
 
         # Advance FSM (in OBSERVE_ONLY it remains safely in IDLE / never publishes controls)
+        self._last_health_ok = bool(health_snap.overall_healthy)
+        self._last_guard_allowed = bool(guard_verdict.allow_control)
+        self._last_blocking_summary = '; '.join(guard_verdict.blocking_reasons[:2]) or 'ok'
         self.fsm.tick(
             self._latest_sim_s,
             wall_t,
@@ -321,6 +355,9 @@ class MotionNode(Node):
             guard_allowed=guard_verdict.allow_control,
             guard_reasons=tuple(guard_verdict.blocking_reasons),
             health_failures=tuple(health_snap.active_failures),
+        )
+        self._status_pub.publish(
+            feedback_to_motion_status_msg(self.get_feedback(), self.get_clock().now().to_msg())
         )
 
         # Periodic RViz2 target path, markers, and diagnostics (~2 Hz)
