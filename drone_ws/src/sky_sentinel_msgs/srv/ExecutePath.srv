@@ -1,0 +1,14 @@
+string goal_id
+uint32 path_revision
+string frame_id
+geometry_msgs/Pose[] waypoints
+float64 max_speed_mps
+float64 yaw_rate_radps
+float64 position_tolerance_m
+float64 yaw_tolerance_rad
+float64 settle_time_s
+float64 timeout_s
+---
+bool accepted
+uint32 active_revision
+string message

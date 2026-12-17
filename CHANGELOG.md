@@ -1,5 +1,10 @@
 # 更新记录
 
+## Phase 2 PX4 SITL 全链路自主巡检集成
+
+- 在 `sky_sentinel_msgs` 新增统一运动执行类型化接口：`MotionStatus.msg`、`MotionCommand.srv`、`ExecutePath.srv`。
+- 在 `sky_sentinel_motion` 新增共享版本化路径跟踪器 `UnifiedPathTracker` 与统一 PX4 SITL 运动节点 `sitl_motion_node`（`unified_sitl_motion_node.py`），并升级 `kinematic_driver_node` 暴露完全一致的 `/sky_sentinel/motion/*` 接口，打通 KINEMATIC 与 PX4 SITL 上层统一契约；新增 `tests/phase2/test_unified_motion.py`。
+
 ## M6 完整系统集成与最终验收
 
 - 完成 10 个 SkySentinel 正式 ROS 2 Package 的独立干净检出全量构建验证（13.0 s，`ros2 pkg list` 全部发现）及 M0–M6 全量 13 组自动化回归测试（124/124 PASS）。

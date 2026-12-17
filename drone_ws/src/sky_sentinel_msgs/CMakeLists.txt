@@ -14,8 +14,11 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/InspectionTarget.msg"
   "msg/DeviceInspectionRecord.msg"
   "msg/MissionSummary.msg"
+  "msg/MotionStatus.msg"
   "srv/InspectDevice.srv"
   "srv/TriggerMission.srv"
+  "srv/MotionCommand.srv"
+  "srv/ExecutePath.srv"
   DEPENDENCIES builtin_interfaces geometry_msgs std_msgs
 )
 

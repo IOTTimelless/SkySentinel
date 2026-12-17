@@ -20,10 +20,14 @@ import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import PointCloud2
 from sensor_msgs_py import point_cloud2
+from sky_sentinel_msgs.msg import MotionStatus
+from sky_sentinel_msgs.srv import ExecutePath, MotionCommand
 from std_msgs.msg import Header
 from tf2_ros import TransformBroadcaster
 
 from dataclasses import dataclass
+
+from .path_tracker import PathRequest, TunnelEnvelope, UnifiedPathTracker, wrap_angle
 
 
 @dataclass(frozen=True)
@@ -48,6 +52,10 @@ class KinematicAnchor:
 def _yaw_to_quat(yaw: float) -> tuple[float, float, float, float]:
     half = 0.5 * yaw
     return (0.0, 0.0, math.sin(half), math.cos(half))
+
+
+def _quat_to_yaw(qx: float, qy: float, qz: float, qw: float) -> float:
+    return math.atan2(2.0 * (qw * qz + qx * qy), 1.0 - 2.0 * (qy * qy + qz * qz))
 
 
 class GazeboKinematicDriver(Node):
@@ -100,19 +108,157 @@ class GazeboKinematicDriver(Node):
 
         self.odom_pub = self.create_publisher(Odometry, "/Odometry", 20)
         self.cloud_pub = self.create_publisher(PointCloud2, "/cloud_registered", 10)
+        self.status_pub = self.create_publisher(MotionStatus, "/sky_sentinel/motion/status", 20)
         self.tf_broadcaster = TransformBroadcaster(self)
         self.set_state_cli = self.create_client(SetEntityState, "/set_entity_state")
 
+        # Unified motion interface state (shared contract with sitl_motion_node)
+        self.tracker = UnifiedPathTracker(
+            envelope=TunnelEnvelope(),
+            default_max_speed_mps=self.max_speed_mps,
+            default_max_vz_mps=max(0.5, self.max_speed_mps * 0.6),
+            default_yaw_rate_radps=1.2,
+            max_lead_distance_m=1.0,
+        )
+        self._motion_state = "READY_HOVER"
+        self._state_detail = "kinematic ready"
+        self._external_traj_enabled = True
+        self._sim_elapsed_s = 0.0
+
         self.create_subscription(PositionCommand, "/planning/pos_cmd", self._pos_cmd_cb, 20)
         self.create_subscription(PointCloud2, lidar_topic, self._lidar_cb, 10)
+        self.create_service(MotionCommand, "/sky_sentinel/motion/command", self._handle_motion_command)
+        self.create_service(ExecutePath, "/sky_sentinel/motion/execute_path", self._handle_execute_path)
 
-        self.create_timer(0.05, self._step)  # 20 Hz kinematic update + Odom + TF
+        self.create_timer(0.05, self._step)  # 20 Hz kinematic update + Odom + TF + MotionStatus
         self.get_logger().info(
-            "GazeboKinematicDriver started (NO PX4 control; entity=%s, init_cam=%s)"
+            "GazeboKinematicDriver started (NO PX4 control; unified /sky_sentinel/motion/* enabled; entity=%s, init_cam=%s)"
             % (self.entity_name, self.pos_cam)
         )
 
+    def _world_pose(self) -> tuple[float, float, float, float]:
+        wx, wy, wz = self.anchor.camera_init_to_world(*self.pos_cam)
+        return (wx, wy, wz, self.yaw)
+
+    def _world_to_cam(self, wx: float, wy: float, wz: float) -> tuple[float, float, float]:
+        return (
+            float(wx) - self.anchor.origin_x,
+            float(wy) - self.anchor.origin_y,
+            float(wz) - self.anchor.origin_z,
+        )
+
+    def _handle_motion_command(self, req: MotionCommand.Request, resp: MotionCommand.Response) -> MotionCommand.Response:
+        cmd = str(req.command).strip().upper()
+        cur_w = self._world_pose()
+        if cmd == "TAKEOFF":
+            target_z = float(req.target_z_world) if req.target_z_world > 0.3 else 1.5
+            cx, cy, cz = self._world_to_cam(cur_w[0], cur_w[1], target_z)
+            self.target_cam = [cx, cy, max(self.min_z_cam, min(self.max_z_cam, cz))]
+            self._motion_state = "READY_HOVER"
+            self._state_detail = f"kinematic hover z={target_z:.2f}m"
+            resp.accepted = True
+        elif cmd == "HOVER":
+            self.tracker.cancel(cur_w, reason=req.reason or "hover")
+            self.target_cam = list(self.pos_cam)
+            self.target_yaw = self.yaw
+            self._motion_state = "READY_HOVER"
+            self._state_detail = "holding hover"
+            resp.accepted = True
+        elif cmd == "PAUSE":
+            self.tracker.pause(cur_w)
+            self.target_cam = list(self.pos_cam)
+            self.target_yaw = self.yaw
+            self._motion_state = "PAUSED"
+            self._state_detail = req.reason or "paused"
+            resp.accepted = True
+        elif cmd == "RESUME":
+            self.tracker.resume(self._sim_elapsed_s)
+            self._motion_state = "EXECUTING_PATH" if self.tracker.active_request else "READY_HOVER"
+            self._state_detail = "resumed"
+            resp.accepted = True
+        elif cmd == "CANCEL_PATH":
+            self.tracker.cancel(cur_w, reason=req.reason or "cancelled")
+            self.target_cam = list(self.pos_cam)
+            self.target_yaw = self.yaw
+            self._motion_state = "READY_HOVER"
+            self._state_detail = req.reason or "cancelled"
+            resp.accepted = True
+        elif cmd == "ENABLE_EXTERNAL_TRAJ":
+            self.tracker.cancel(cur_w, reason="external_traj")
+            self._external_traj_enabled = True
+            self._motion_state = "EXTERNAL_TRAJ"
+            self._state_detail = "tracking /planning/pos_cmd"
+            resp.accepted = True
+        elif cmd == "DISABLE_EXTERNAL_TRAJ":
+            self._external_traj_enabled = False
+            self._motion_state = "READY_HOVER"
+            self._state_detail = "external traj disabled"
+            resp.accepted = True
+        elif cmd == "LAND":
+            self.tracker.cancel(cur_w, reason="landing")
+            self.target_cam = [self.pos_cam[0], self.pos_cam[1], 0.0]
+            self.pos_cam[2] = 0.0
+            self._motion_state = "LANDED"
+            self._state_detail = "kinematic landed"
+            resp.accepted = True
+        elif cmd == "ABORT":
+            self.tracker.abort(cur_w, reason=req.reason or "aborted")
+            self.target_cam = list(self.pos_cam)
+            self.target_yaw = self.yaw
+            self._motion_state = "ABORTED"
+            self._state_detail = req.reason or "aborted"
+            resp.accepted = True
+        else:
+            resp.accepted = False
+            resp.motion_state = self._motion_state
+            resp.message = f"unknown command: {cmd}"
+            return resp
+
+        resp.motion_state = self._motion_state
+        resp.message = self._state_detail
+        return resp
+
+    def _handle_execute_path(self, req: ExecutePath.Request, resp: ExecutePath.Response) -> ExecutePath.Response:
+        frame = str(req.frame_id or "world").strip()
+        wps: list[tuple[float, float, float, float]] = []
+        for p in req.waypoints:
+            yaw = _quat_to_yaw(p.orientation.x, p.orientation.y, p.orientation.z, p.orientation.w)
+            if frame == "camera_init":
+                wx, wy, wz = self.anchor.camera_init_to_world(p.position.x, p.position.y, p.position.z)
+                wps.append((wx, wy, wz, wrap_angle(yaw)))
+            elif frame == "world":
+                wps.append((float(p.position.x), float(p.position.y), float(p.position.z), wrap_angle(yaw)))
+            else:
+                resp.accepted = False
+                resp.active_revision = self.tracker.active_revision
+                resp.message = f"unsupported frame_id: {frame}"
+                return resp
+
+        path_req = PathRequest(
+            goal_id=str(req.goal_id or f"rev_{req.path_revision}"),
+            path_revision=int(req.path_revision),
+            waypoints=wps,
+            max_speed_mps=float(req.max_speed_mps) if req.max_speed_mps > 0.0 else self.max_speed_mps,
+            max_vz_mps=max(0.5, self.max_speed_mps * 0.6),
+            yaw_rate_radps=float(req.yaw_rate_radps) if req.yaw_rate_radps > 0.0 else 1.2,
+            position_tolerance_m=float(req.position_tolerance_m) if req.position_tolerance_m > 0.0 else 0.15,
+            yaw_tolerance_rad=float(req.yaw_tolerance_rad) if req.yaw_tolerance_rad > 0.0 else 0.08,
+            settle_speed_mps=0.15,
+            settle_time_s=float(req.settle_time_s) if req.settle_time_s > 0.0 else 0.25,
+            timeout_s=float(req.timeout_s) if req.timeout_s > 0.0 else 60.0,
+        )
+        ok, msg = self.tracker.submit_path(path_req, self._world_pose(), self._sim_elapsed_s)
+        if ok:
+            self._motion_state = "EXECUTING_PATH"
+            self._state_detail = f"executing goal={path_req.goal_id} rev={path_req.path_revision}"
+        resp.accepted = ok
+        resp.active_revision = self.tracker.active_revision
+        resp.message = msg
+        return resp
+
     def _pos_cmd_cb(self, msg: PositionCommand) -> None:
+        if not self._external_traj_enabled and self.tracker.active_request is not None:
+            return
         if msg.trajectory_flag == PositionCommand.TRAJECTORY_STATUS_EMPTY:
             return
         tx = float(msg.position.x)
@@ -128,6 +274,20 @@ class GazeboKinematicDriver(Node):
         now_wall = time.monotonic()
         dt = max(0.005, min(0.2, now_wall - self._last_step_wall))
         self._last_step_wall = now_wall
+        self._sim_elapsed_s += dt
+
+        if self.tracker.active_request is not None:
+            speed = math.sqrt(sum(v * v for v in self.vel_cam))
+            tick = self.tracker.step(self._world_pose(), speed, self._sim_elapsed_s)
+            sx, sy, sz, syaw = tick.setpoint_world
+            cx, cy, cz = self._world_to_cam(sx, sy, sz)
+            self.target_cam = [cx, cy, max(self.min_z_cam, min(self.max_z_cam, cz))]
+            self.target_yaw = syaw
+            self._state_detail = tick.detail
+            if tick.goal_status == "SUCCEEDED":
+                self._motion_state = "READY_HOVER"
+            elif tick.goal_status == "ABORTED":
+                self._motion_state = "ABORTED"
 
         dx = self.target_cam[0] - self.pos_cam[0]
         dy = self.target_cam[1] - self.pos_cam[1]
@@ -187,6 +347,42 @@ class GazeboKinematicDriver(Node):
         tf_msg.transform.rotation.z = qz
         tf_msg.transform.rotation.w = qw
         self.tf_broadcaster.sendTransform(tf_msg)
+
+        # Publish unified MotionStatus
+        st = MotionStatus()
+        st.header.stamp = stamp
+        st.header.frame_id = "world"
+        st.backend_mode = "KINEMATIC"
+        st.motion_state = self._motion_state
+        st.abort_phase = "NONE"
+        st.armed = self._motion_state != "LANDED"
+        st.offboard_active = self._motion_state != "LANDED"
+        st.landed = self._motion_state == "LANDED"
+        st.failsafe = False
+        st.ekf_ev_active = True
+        st.health_ok = True
+        wx, wy, wz = self.anchor.camera_init_to_world(*self.pos_cam)
+        st.world_pose.position.x = wx
+        st.world_pose.position.y = wy
+        st.world_pose.position.z = wz
+        st.world_pose.orientation.x = qx
+        st.world_pose.orientation.y = qy
+        st.world_pose.orientation.z = qz
+        st.world_pose.orientation.w = qw
+        st.velocity_world.x = float(self.vel_cam[0])
+        st.velocity_world.y = float(self.vel_cam[1])
+        st.velocity_world.z = float(self.vel_cam[2])
+        st.active_goal_id = self.tracker.active_goal_id
+        st.active_path_revision = int(self.tracker.active_revision)
+        st.active_waypoint_index = int(self.tracker.waypoint_index)
+        st.total_waypoints = int(self.tracker.total_waypoints)
+        st.goal_status = self.tracker.goal_status
+        if self.tracker.active_request is not None:
+            fw = self.tracker.active_request.waypoints[-1]
+            st.distance_to_goal_m = float(math.dist((wx, wy, wz), fw[:3]))
+            st.yaw_error_rad = float(abs(wrap_angle(fw[3] - self.yaw)))
+        st.detail = self._state_detail
+        self.status_pub.publish(st)
 
         # Move Gazebo sensor rig asynchronously via /set_entity_state.
         if self.set_state_cli.service_is_ready() and (
