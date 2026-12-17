@@ -1,64 +1,86 @@
-# SkySentinel 当前架构
+# SkySentinel 系统总体架构
 
-> 本文是当前实现的唯一总体架构入口。历史阶段报告位于 `docs/validation/`，不覆盖本文；目标能力若未被源码和运行记录证明，会标为 `PLANNED`、`BLOCKED` 或 `NOT RUN`。
+> 本文是 SkySentinel 当前架构的唯一总入口，严格以 `drone_ws/src/` 真实源码为准。详细模块说明见同目录其他 6 份专题文档。
 
-## 定位
+## 1. 系统定位与验证边界
 
-SkySentinel 是基于 ROS 2、Gazebo Classic 和 PX4 SITL 的工业管廊自主巡检无人机仿真工程。当前仓库包含 10 个正式 ROS 2 package，使用宿主机或 `skysentinel-dev` 中已经构建的 Underlay。真实硬件和真实飞行不属于本仓库验收范围。
+SkySentinel 是基于 **ROS 2 Humble**、**Gazebo Classic 11**、**PX4 SITL v1.14.3**、**Mid-360 LiDAR** 与 **FAST-LIO2** 构建的工业管廊自主巡检无人机 Overlay 软件系统：
 
-## 运行架构
+- **Underlay（`/workspace/mid360-uav-sim`，只读）**：提供 Gazebo 无人机仿真基础、PX4 SITL、FAST-LIO2、Mode A（FUEL / FrontierFinder / LKH TSP / Kinodynamic A* / B-spline）与 Mode B（OctoMap / `layered_global_planner` / `local_cost_volume_apf` / `camera_capture_node`）。
+- **Overlay（`drone_ws/src/`，10 个正式 ROS 2 Package）**：承担业务编排、地图交接、路径版本仲裁、统一运动执行与安全门禁、工业视觉感知与巡检报告。
+- **安全与验证边界**：全仓库默认 `enable_real_control: false`，未连接物理无人机、未进行真实硬件飞行验收。
+
+## 2. 图一：系统总体架构图
 
 ```mermaid
-flowchart LR
-  G[Gazebo Classic / PX4 SITL] --> D[Description + World]
-  D --> S[Mid-360 / IMU / Camera]
-  S --> U[Underlay: FAST-LIO2 / PX4 / planners]
-  U --> M[Mapping]
-  M --> E[Exploration]
-  M --> N[Navigation]
-  E --> N
-  N -->|typed ExecutePath / MotionCommand| MO[Motion]
-  MO -->|KINEMATIC or OBSERVE_ONLY or gated SITL_CONTROL| G
-  P[Perception] --> MI[Mission]
-  N --> MI
-  MI -->|mission sequencing only| MO
-  MI --> GS[optional GCS / visualization]
+flowchart TB
+  subgraph ENV["仿真与只读 Underlay (/workspace/mid360-uav-sim)"]
+    GZ["Gazebo Classic 11\n(Mid-360 / IMU / RGB Camera)"]
+    PX4["PX4 SITL v1.14.3\n+ Micro XRCE-DDS Agent"]
+    LIO["FAST-LIO2 (/Odometry, /cloud_registered)"]
+    MODEA["Underlay Mode A\n(FUEL / Frontier / LKH TSP / Kino A* / B-spline)"]
+    MODEB["Underlay Mode B\n(OctoMap / LayeredGlobalPlanner / Local APF / CameraCapture)"]
+  end
+
+  subgraph ASSETS["资产、契约与独立评估层"]
+    DESC["sky_sentinel_description\n(URDF/Xacro + 外参权威源)"]
+    WORLD["sky_sentinel_world\n(工业管廊 + 6类双态设备模型)"]
+    MSGS["sky_sentinel_msgs\n(7 Msg + 4 Srv 类型化契约)"]
+    GT["sky_sentinel_gt_plugin\n(50Hz 仿真时间 GT)\n仅离线评估/可视化"]
+  end
+
+  subgraph BUSINESS["SkySentinel 核心业务层 (Overlay)"]
+    MAP["sky_sentinel_mapping\n(WorldAnchor / 三态体素 / EDT / 快照)"]
+    EXP["sky_sentinel_exploration\n(Mode A 监督 / 覆盖率 / 终止策略)"]
+    NAV["sky_sentinel_navigation\n(全局规划适配 / 净空校验 / 路径仲裁 / 重规划)"]
+    PERC["sky_sentinel_perception\n(质量门禁 / 设备检测 / 状态与异常识别)\n严禁依赖 GT"]
+    MISS["sky_sentinel_mission\n(多目标调度 / 单设备生命周期 / 观察对准 / 报告)"]
+  end
+
+  subgraph MOTION["sky_sentinel_motion (唯一运动控制与安全门禁)"]
+    MCORE["Core + Ports\n(13态 FSM / 5阶段 AbortPhase / SafetyGuard / HealthMonitor / UnifiedPathTracker)"]
+    BK_KIN["Backend: KINEMATIC\n(GazeboKinematicDriver)"]
+    BK_OBS["Backend: OBSERVE_ONLY\n(MotionNode, 零 /fmu/in/*)"]
+    BK_SITL["Backend: PX4_SITL\n(UnifiedSITLMotionNode + PX4ControlAdapter + Preflight)"]
+  end
+
+  DESC --> GZ
+  WORLD --> GZ
+  GZ --> LIO
+  GZ -.->|"仅评估/可视化"| GT
+  LIO --> MAP
+  MODEA <--> EXP
+  MAP --> EXP
+  MAP --> NAV
+  MODEB <--> NAV
+  EXP -->|"地图交接"| MISS
+  NAV -->|"版本化路径"| MISS
+  MISS -->|"InspectDevice.srv"| PERC
+  GZ -->|"RGB Image + CameraInfo"| PERC
+  MISS -->|"ExecutePath / MotionCommand"| MCORE
+  MCORE --> BK_KIN
+  MCORE --> BK_OBS
+  MCORE --> BK_SITL
+  BK_KIN -->|"/set_entity_state"| GZ
+  BK_OBS -.->|"只读订阅 /fmu/out/*"| PX4
+  BK_SITL <-->|"/fmu/in/* & /fmu/out/*"| PX4
+  MSGS -.->|"类型化接口"| MISS
+  MSGS -.->|"类型化接口"| PERC
+  MSGS -.->|"类型化接口"| MCORE
 ```
 
-## Package responsibilities & internal layering
+## 3. 核心架构红线
 
-| Package | Internal Layering | Responsibility | README |
-|---|---|---|---|
-| `sky_sentinel_description` | `urdf/`, `config/`, `launch/` | URDF/Xacro, sensor extrinsics, robot TF launch | [README](../../drone_ws/src/sky_sentinel_description/README.md) |
-| `sky_sentinel_world` | `worlds/`, `models/`, `config/`, `scripts/` | Gazebo world, industrial models, ground-truth assets | [README](../../drone_ws/src/sky_sentinel_world/README.md) |
-| `sky_sentinel_gt_plugin` | `src/` | 50 Hz simulation-time Ground Truth plugin (evaluation only) | [README](../../drone_ws/src/sky_sentinel_gt_plugin/README.md) |
-| `sky_sentinel_msgs` | `msg/`, `srv/` | Typed perception, mission, and motion ROS 2 contracts | [README](../../drone_ws/src/sky_sentinel_msgs/README.md) |
-| `sky_sentinel_mapping` | `core/`, `ros_interface/`, `src/` | World anchor, map snapshots, tri-state volume, transforms | [README](../../drone_ws/src/sky_sentinel_mapping/README.md) |
-| `sky_sentinel_exploration` | `core/`, `ros_interface/` | Mode A exploration supervision, coverage, and termination | [README](../../drone_ws/src/sky_sentinel_exploration/README.md) |
-| `sky_sentinel_navigation` | `core/`, `adapters/`, `application/`, `ros_interface/` | Layered global planning, APF/replanning, and route arbitration | [README](../../drone_ws/src/sky_sentinel_navigation/README.md) |
-| `sky_sentinel_motion` | `core/`, `backends/{kinematic,observe_only,px4_sitl}/`, `monitoring/`, `ros_interface/` | Unified motion backends, 13-state FSM, AbortPhase, SafetyGuard | [README](../../drone_ws/src/sky_sentinel_motion/README.md) |
-| `sky_sentinel_perception` | `core/`, `application/`, `ros_interface/` | Image quality gate, device detection, state & anomaly recognition (zero GT) | [README](../../drone_ws/src/sky_sentinel_perception/README.md) |
-| `sky_sentinel_mission` | `core/`, `application/`, `ros_interface/` | Target scheduling, inspection lifecycle, reporting, full-system launch | [README](../../drone_ws/src/sky_sentinel_mission/README.md) |
+1. **分层调用链**：`Mission → Exploration / Navigation → Mapping → Motion → Backend (Kinematic / Observe-Only / PX4 SITL)`，严禁跨层越权。
+2. **Core 零平台依赖**：6 个业务包的 `core/` 层完全独立于 `rclpy`、`px4_msgs`、`gazebo_msgs`，由 `scripts/check_engineering_consistency.py` 与 `tests/phase2/test_architecture_boundaries.py` 自动门禁校验。
+3. **Motion 唯一控制源**：`Mission` 不发布 `/planning/pos_cmd` 或 `/fmu/in/*`；`Navigation` 不直接向飞控发控。
+4. **Ground Truth 严格隔离**：`sky_sentinel_gt_plugin` 与 `anomaly_ground_truth.yaml` 仅用于离线评分与 RViz2 可视化，严禁进入实时定位、控制或视觉感知推理。
 
-**Dependency invariants** (enforced automatically by `scripts/check_engineering_consistency.py` and `tests/phase2/test_architecture_boundaries.py`):
+## 4. 架构文档导航
 
-- All `core/` layers across the 6 Python business packages are free of `rclpy`, `px4_msgs`, and `gazebo_msgs`.
-- `sky_sentinel_motion/core/safety_guard.py` uses `IsolatedSITLRuntime` (DIP) instead of depending directly on `backends/px4_sitl`.
-- `sky_sentinel_perception` never imports or references Ground Truth topics.
-- Formal packages never inject `sys.path` or import `scripts/`.
-
-## Control ownership
-
-Mission chooses targets and order. Navigation produces and versions routes. Motion is the only execution owner. Mission no longer publishes `/planning/pos_cmd` or performs local interpolation; it calls `/sky_sentinel/motion/execute_path` and `/sky_sentinel/motion/command`, then waits for `MotionStatus` feedback. The Motion package retains an explicitly documented external trajectory adapter for legacy Underlay experiments; it is not used by the formal Mission launch.
-
-`KINEMATIC` is a fast regression backend. `OBSERVE_ONLY` subscribes to runtime state without publishing PX4 control. `SITL_CONTROL` requires explicit enablement, verified PX4/SITL processes, safety policy and unique control ownership. A successful SITL run is evidence for the recorded configuration only; it does not establish physical-flight acceptance.
-
-## Entrypoints and configuration
-
-Use `scripts/bringup.sh` as the canonical entrypoint. Set `SKY_SENTINEL_MOTION_BACKEND` to `kinematic`, `observe_only` or `sitl_control`; pass launch arguments for mission/map/output paths. `scripts/m0_5_*`, `m062_*`, `m063_*` and phase-specific scripts remain evidence/replay tools. `scripts/env.sh` accepts `SKY_SENTINEL_UNDERLAY_ROOT` and fails closed when the Underlay is absent.
-
-System configuration belongs in package `config/` files and mission examples. Generated logs belong in `logs/` or an explicit `output_dir`. Ground truth remains in the world package and is not an input to perception or control.
-
-## Verification boundary
-
-In `skysentinel-dev`, the current consolidated codebase has been verified with a clean isolated 10-package `colcon build` (13.0 s), 32/32 test files (152/152 automated tests passing), static CI checks (syntax, boundaries, config schema, safety defaults, doc links), and `scripts/bringup.sh` startup/shutdown checks across `kinematic`, `observe_only` (zero `/fmu/in/*` publishers), and `sitl_control` (fail-closed `TAKEOFF` rejection without a verified SITL workdir). Live PX4 SITL flight evidence is archived in [`docs/validation/Phase2_sitl_acceptance_report.md`](../validation/Phase2_sitl_acceptance_report.md). No claim of fresh-machine reproduction, GCS completion, or physical-flight acceptance is made by this document.
+- [Package 架构与依赖矩阵](package_architecture.md)
+- [运行时数据流与 ROS 2 接口对照表](runtime_dataflow.md)
+- [Motion 运动控制完整生命周期](motion_lifecycle.md)
+- [Navigation 自主导航生命周期](navigation_lifecycle.md)
+- [Mission 巡检任务生命周期](mission_lifecycle.md)
+- [关键架构决策记录（ADR）](architecture_decisions.md)

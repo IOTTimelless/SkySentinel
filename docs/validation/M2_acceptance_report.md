@@ -21,7 +21,7 @@
 
 已验证的正例全局规划 8/8（简单、分支、跨层、两段航点、两条阻断前路线和一次重规划）。被接受路线的已知地图包络碰撞率及未知侵入率均为 0/8。多航点队列回放完成 1/1。原场景 SDF 碰撞包围盒独立复核，最小路线净空下界 0.271 m。地图几何误差长尾与实时消息链尚未关闭，不能从这些比例推出其他场景的成功率。
 
-复用与源码位置见 [Mode B 审计](../architecture/M2_mode_b_audit.md)。地图生成、坐标与证据限制见 [交接报告](M2_map_handoff_report.md)。[RViz 配置](../../scripts/m2/m2_planning.rviz) 与[录像](m2/planning.mp4)展示三态采样点、六层、目标朝向、局部轨迹与重规划。
+复用与源码位置见 [Navigation 生命周期](../architecture/navigation_lifecycle.md)。地图生成、坐标与证据限制见 [交接报告](M2_map_handoff_report.md)。[RViz 配置](../../scripts/m2/m2_planning.rviz) 与[录像](m2/planning.mp4)展示三态采样点、六层、目标朝向、局部轨迹与重规划。
 
 在容器 /workspace/SkySentinel 下运行：
 

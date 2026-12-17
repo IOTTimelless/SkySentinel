@@ -1,5 +1,11 @@
 # 更新记录
 
+## Phase 3 架构审计、统一 Ports 修复与精简权威文档体系（2026-12-17）
+
+- **依赖倒置与三后端状态统一**：将 `MotionBackendProtocol`、`MotionBackendMode`、`MotionFeedback`、`MotionCommandResult` 迁入 `sky_sentinel_motion/core/ports.py`（`backends/base.py` 保留兼容重导出）；在 `ros_interface/conversions.py` 新增 `feedback_to_motion_status_msg()`，消除重复消息组装；让 `KINEMATIC`、`OBSERVE_ONLY`、`SITL_CONTROL` 三个后端统一实现 `backend_mode` 与 `get_feedback()`，并补齐 `OBSERVE_ONLY`（`motion_node`）的 `/sky_sentinel/motion/status` 只读发布器（仍保持零 `/fmu/in/*` 发布器）。
+- **精简高质量架构文档体系**：移除 `docs/architecture/` 下 9 份过时/冗余阶段架构文档（完整保留 `docs/validation/` 下所有历史验收与实验证据），建立 7 份源码级权威架构文档（`overview.md`、`package_architecture.md`、`runtime_dataflow.md`、`motion_lifecycle.md`、`navigation_lifecycle.md`、`mission_lifecycle.md`、`architecture_decisions.md`），含三张完整 Mermaid 架构图与实际 ROS 2 节点/Topic/Service 对照表，并同步更新 `docs/README.md`。
+- **真实运行时与全量回归验证**：在 `skysentinel-dev` 完成 10 包构建、33 组（157 项）自动化测试及隔离 `ROS_DOMAIN_ID` 下的 `OBSERVE_ONLY`、`KINEMATIC`（`TAKEOFF` + `ExecutePath` + 过期版本号拒绝）、`SITL_CONTROL`（fail-closed 门禁）与 `Mission + Perception + Motion` 多节点 ROS 2 服务网实测。
+
 ## 全项目内部架构分层重构与工程规范化（2026-12-17）
 
 - **重点重构 `sky_sentinel_motion`**：将 18 个平铺模块按职责重构为 `core/`（零 ROS 2/平台依赖的核心模型、13 状态机、5 阶段 `AbortPhase`、`SafetyGuard`、`HealthMonitor`、`TrajectoryManager`、`UnifiedPathTracker`、`dds_time`）、`backends/`（新增统一契约 `base.py`，清晰划分 `kinematic/`、`observe_only/`、`px4_sitl/` 三个后端；将 `SITLRuntimeHandle` 从 1142 行节点拆回 `px4_sitl/instance.py`）、`monitoring/` 与 `ros_interface/`；通过 `IsolatedSITLRuntime` 抽象基类实现依赖倒置，解除 `core/` 对 `px4_sitl` 的反向依赖且不降低安全门禁。
