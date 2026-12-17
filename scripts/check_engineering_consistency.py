@@ -1,14 +1,23 @@
 #!/usr/bin/env python3
-"""Fail-fast checks for boundaries that are easy to regress in formal packages."""
+"""Fail-fast checks for engineering boundaries, configs, safety gates, and documentation links."""
+from __future__ import annotations
+
+import json
 from pathlib import Path
 import re
 import sys
 
+try:
+    import yaml
+except ImportError:  # pragma: no cover
+    yaml = None
+
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / 'drone_ws' / 'src'
-errors = []
+errors: list[str] = []
 
-for path in SRC.rglob('*.py'):
+# 1. Formal package boundary checks: no sys.path injection, no reverse imports of scripts/.
+for path in sorted(SRC.rglob('*.py')):
     if '__pycache__' in path.parts or 'test' in path.parts:
         continue
     text = path.read_text(encoding='utf-8')
@@ -17,10 +26,64 @@ for path in SRC.rglob('*.py'):
     if re.search(r'(^|\n)\s*(from|import)\s+scripts\b', text):
         errors.append(f'{path.relative_to(ROOT)}: formal package imports scripts')
 
+# 2. Mission must not publish direct /planning/pos_cmd.
 mission = SRC / 'sky_sentinel_mission' / 'sky_sentinel_mission' / 'inspection_mission_node.py'
 mission_text = mission.read_text(encoding='utf-8')
 if '/planning/pos_cmd' in mission_text and 'retired' not in mission_text:
     errors.append(f'{mission.relative_to(ROOT)}: Mission contains an active direct position-command path')
+
+# 3. Validate JSON & YAML config syntax and fail-closed safety defaults.
+for cfg_root in (ROOT / 'config', SRC):
+    for json_path in sorted(cfg_root.rglob('*.json')):
+        if '__pycache__' in json_path.parts:
+            continue
+        try:
+            data = json.loads(json_path.read_text(encoding='utf-8'))
+        except Exception as exc:
+            errors.append(f'{json_path.relative_to(ROOT)}: invalid JSON ({exc})')
+            continue
+        if isinstance(data, dict) and 'enable_real_control' in data and data['enable_real_control'] is not False:
+            errors.append(f'{json_path.relative_to(ROOT)}: enable_real_control must remain false')
+
+    if yaml is not None:
+        for yaml_path in sorted(cfg_root.rglob('*.yaml')):
+            if '__pycache__' in yaml_path.parts:
+                continue
+            try:
+                data = yaml.safe_load(yaml_path.read_text(encoding='utf-8'))
+            except Exception as exc:
+                errors.append(f'{yaml_path.relative_to(ROOT)}: invalid YAML ({exc})')
+                continue
+            if isinstance(data, dict):
+                # Recursively check enable_real_control is never enabled by default in repo configs.
+                stack = [data]
+                while stack:
+                    cur = stack.pop()
+                    for k, v in cur.items():
+                        if k == 'enable_real_control' and v is True:
+                            errors.append(f'{yaml_path.relative_to(ROOT)}: enable_real_control must remain false')
+                        elif isinstance(v, dict):
+                            stack.append(v)
+
+# 4. Validate relative Markdown links in README.md and docs/.
+link_re = re.compile(r'\[[^\]]+\]\(([^)]+)\)')
+md_files = [ROOT / 'README.md', ROOT / 'AGENTS.md'] + sorted((ROOT / 'docs').rglob('*.md'))
+for md in md_files:
+    if not md.is_file():
+        continue
+    text = md.read_text(encoding='utf-8')
+    # Strip fenced code blocks so code examples are not mistaken for markdown links.
+    cleaned = re.sub(r'```.*?```', '', text, flags=re.S)
+    for match in link_re.finditer(cleaned):
+        target = match.group(1).strip()
+        if not target or target.startswith(('http://', 'https://', 'mailto:', '#')):
+            continue
+        rel_part = target.split('#', 1)[0]
+        if not rel_part:
+            continue
+        resolved = (md.parent / rel_part).resolve()
+        if not resolved.exists():
+            errors.append(f'{md.relative_to(ROOT)}: broken relative link -> {target}')
 
 if errors:
     print('\n'.join(errors), file=sys.stderr)

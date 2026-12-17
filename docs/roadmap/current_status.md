@@ -1,24 +1,25 @@
 # 当前状态与技术债务
 
-更新时间：2026-12-17（以当前 checkout 为准）
+更新时间：2026-12-17（以当前 checkout 与 `skysentinel-dev` 实测为准）
 
-## 已确认
+## 已确认（本轮实测通过）
 
-- 10 个正式 ROS 2 package 位于 `drone_ws/src`。
-- Mission、Navigation、Motion 已有 typed service 合同；正式 Mission 路径执行只走 Motion 服务。
-- KINEMATIC、OBSERVE_ONLY 和门控 SITL_CONTROL 入口已存在。
-- Gazebo 世界、机器人描述、工业设备模型、感知和历史验收材料均保留。
-- Underlay 仍是外部运行前提，当前仓库未声明可在全新系统独立构建。
+- 10 个正式 ROS 2 package 位于 `drone_ws/src`，在 `skysentinel-dev` 干净隔离构建 10/10 通过（13.0 s）。
+- 全部 32 个测试文件、152/152 自动化测试通过（含新增 Mission `PAUSE`/`RESUME` 防提前返航回归测试）。
+- Mission、Navigation、Motion 保持 typed service 契约；已修复 Mission `PAUSE` 提前返航、`START` 并发重入、`GazeboKinematicDriver` 外部轨迹拒收条件、`UnifiedSITLMotionNode` Abort 移交异常掩盖与退出清理、`navigation.launch.py` 无效默认节点及正式包硬编码容器路径。
+- `scripts/bringup.sh` 在 `kinematic`、`observe_only`（零 `/fmu/in/*` 发布者）、`sitl_control`（无核验 SITL workdir 时 fail-closed 拦截 `TAKEOFF`）三模式下均通过启动与零残留回收验证。
+- GitHub Actions 工作流已扩展至全量脚本语法、配置/安全门禁/文档链接一致性校验及 14 个纯 Python 单元测试套。
 
-## 未重新验证
+## 未运行 / 未声称（NOT RUN）
 
-- 本次治理后的 `colcon build`、ROS 2 启动、完整 Gazebo 和 PX4 SITL 回归（`NOT RUN`：当前环境没有可用 pytest/ROS 运行时证据）。
-- GCS 独立应用的当前实现与验收状态（`NOT RUN`：仓库未发现正式 `apps/ground_station`）。
+- 全新系统 / 无预构建 Underlay 的从零复现（`NOT RUN`：Underlay 仍是外部只读前提）。
+- 本轮治理后的在线全廊 Mode A（FUEL）+ PX4 SITL 同轮长时联飞（`NOT RUN`；历史 5 目标 PX4 SITL 巡检证据见 `docs/validation/Phase2_sitl_acceptance_report.md`）。
+- 连续不剪辑 RViz2 GUI 录屏（`NOT RUN`：当前容器无 X11 显示环境）。
+- GCS 独立应用（`NOT RUN`：仓库尚未包含正式 `apps/ground_station`）。
 
 ## 技术债务
 
-1. 仍有历史阶段脚本和旧接口适配器，需要继续按复现价值分类。
-2. 部分包和历史报告仍记录容器内绝对路径；运行入口已支持环境变量覆盖，存量引用需逐步收敛。
-3. Underlay 版本、补丁和构建选项需要补齐可机器读取的锁定文件。
-4. SITL 安全门禁和失败保护仍须在目标环境重跑，不能用单元测试替代。
-5. 根项目许可证尚未在本轮擅自选择；第三方许可证清单继续维护。
+1. 历史阶段脚本与旧接口适配器（如 `/r1/request`、`MissionOrchestratorNode`）仍保留以维持历史复现，后续可按需逐步收敛。
+2. `UnifiedSITLMotionNode` 中的 `px4-listener` 轮询仍使用短超时子进程，后续可进一步向纯 ROS 2 uORB 话题迁移以降低锁持有时间。
+3. Underlay 版本、补丁和构建选项仍需可机器读取的锁定文件。
+4. 根项目 `LICENSE` 属于法律选择，需项目所有者确认后添加；第三方许可证清单在 `sky_sentinel_description/THIRD_PARTY_LICENSES.md` 中持续维护。

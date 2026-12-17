@@ -12,9 +12,45 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.10'
+      - name: Install static check dependencies
+        run: python -m pip install --upgrade pip pyyaml
       - name: Python syntax
-        run: python -m compileall -q drone_ws/src scripts
-      - name: Architecture boundaries
+        run: python -m compileall -q drone_ws/src scripts tests
+      - name: Architecture, config, safety-gate and doc-link consistency
         run: python scripts/check_engineering_consistency.py
       - name: Shell syntax
-        run: bash -n scripts/*.sh
+        run: |
+          shopt -s globstar nullglob
+          bash -n scripts/*.sh scripts/**/*.sh
+
+  pure-python-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Install test dependencies
+        run: python -m pip install --upgrade pip pytest pyyaml numpy scipy opencv-python-headless
+      - name: Run ROS-independent unit tests
+        env:
+          PYTHONPATH: drone_ws/src/sky_sentinel_mapping:drone_ws/src/sky_sentinel_motion:drone_ws/src/sky_sentinel_navigation:drone_ws/src/sky_sentinel_mission:drone_ws/src/sky_sentinel_perception:drone_ws/src/sky_sentinel_exploration
+        run: |
+          for f in \
+            tests/assets/test_model_assets.py \
+            tests/m061r1/test_alignment.py \
+            tests/m061r1/test_dry_run.py \
+            tests/m061r1/test_geometry.py \
+            tests/m061r2/test_gt_plugin.py \
+            tests/m061r2/test_px4_preflight.py \
+            tests/m061r2/test_time_align.py \
+            tests/m061r2/test_transforms.py \
+            tests/m062/test_health_monitor.py \
+            tests/m062/test_motion_state_machine.py \
+            tests/m062/test_px4_adapter.py \
+            tests/m062/test_safety_and_trajectory.py \
+            tests/m4/test_perception_pipeline.py \
+            tests/m5/test_inspection_mission.py; do
+            echo "=== pytest $f ==="
+            pytest -q "$f"
+          done

@@ -1,0 +1,33 @@
+# SkySentinel Formal ROS 2 Interfaces
+
+This document summarizes the active typed ROS 2 contracts connecting **Mission**, **Navigation**, **Motion**, and **Perception**.
+
+## 1. Custom Messages & Services (`sky_sentinel_msgs`)
+
+| Interface | Kind | Purpose |
+|---|---|---|
+| `sky_sentinel_msgs/msg/MotionStatus` | Msg | Unified motion backend telemetry (`backend_mode`, `motion_state`, `abort_phase`, `armed`, `offboard_active`, `landed`, `failsafe`, `ekf_ev_active`, `health_ok`, `world_pose`, `active_path_revision`, `goal_status`, `distance_to_goal_m`). |
+| `sky_sentinel_msgs/srv/MotionCommand` | Srv | Lifecycle and safety commands (`TAKEOFF`, `HOLD`, `PAUSE`, `RESUME`, `CANCEL_PATH`, `LAND`, `ABORT`, `ENABLE_EXTERNAL_TRAJ`, `DISABLE_EXTERNAL_TRAJ`). |
+| `sky_sentinel_msgs/srv/ExecutePath` | Srv | Versioned world-frame trajectory execution (`goal_id`, `path_revision`, `waypoints`, `max_speed_mps`, tolerances, timeout). |
+| `sky_sentinel_msgs/srv/TriggerMission` | Srv | Mission control (`START`, `PAUSE`, `RESUME`, `CANCEL`) returning `accepted`, `message`, and `current_state`. |
+| `sky_sentinel_msgs/msg/MissionSummary` | Msg | Structured multi-device mission summary and per-device outcomes. |
+| `sky_sentinel_msgs/srv/InspectDevice` | Srv | Synchronous device visual inspection request returning `PerceptionResult`. |
+| `sky_sentinel_msgs/msg/PerceptionResult` | Msg | Typed quality gate, device detection, state recognition, anomaly classification, confidence, and image evidence paths. |
+
+## 2. Active Runtime Endpoints
+
+| Endpoint | Type | Owner / Direction |
+|---|---|---|
+| `/sky_sentinel/mission/trigger` | `TriggerMission` | `sky_sentinel_inspection_mission_node` (server) |
+| `/sky_sentinel/mission/summary` | `MissionSummary` | `sky_sentinel_inspection_mission_node` (pub) |
+| `/sky_sentinel/motion/command` | `MotionCommand` | `sky_sentinel_kinematic_driver` or `sky_sentinel_sitl_motion_node` (server) |
+| `/sky_sentinel/motion/execute_path` | `ExecutePath` | `sky_sentinel_kinematic_driver` or `sky_sentinel_sitl_motion_node` (server) |
+| `/sky_sentinel/motion/status` | `MotionStatus` | Active Motion backend (pub, ~20–22 Hz) |
+| `/sky_sentinel/perception/inspect_device` | `InspectDevice` | `sky_sentinel_perception_node` (server) |
+| `/sky_sentinel/gt/{model_pose,imu_pose,lidar_pose}` | `PoseStamped` / `Odometry` | `sky_sentinel_gt_plugin` (**evaluation & visualization only; never control/perception input**) |
+
+## 3. Coordinate Frames
+
+- **`world`**: Gazebo ENU world frame (mission targets, `ExecutePath` waypoints, `MotionStatus.world_pose`).
+- **`camera_init`**: FAST-LIO2 / OctoMap local odometry frame, anchored once to `world` at startup (`world_anchor_node`).
+- **`body` / `base_link`**: UAV FLU body frame; PX4 adapter converts ENU/FLU ↔ NED/FRD via `sky_sentinel_mapping.transforms`.

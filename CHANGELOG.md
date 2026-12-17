@@ -1,5 +1,13 @@
 # 更新记录
 
+## 工程深度治理与稳定性加固（2026-12-17）
+
+- 修复 `sky_sentinel_mission` 中 `PAUSE` 导致任务提前退出并返航的逻辑缺陷及 `START` 并发重入风险，新增 `PAUSE/RESUME` 自动化回归测试。
+- 修复 `sky_sentinel_motion` 中 `GazeboKinematicDriver` 禁用外部轨迹后悬停态仍放行 `/planning/pos_cmd` 的逻辑缺陷、`UnifiedSITLMotionNode` Abort 移交异常掩盖与退出清理问题，并消除正式包内硬编码容器绝对路径。
+- 修复 `sky_sentinel_navigation/launch/navigation.launch.py` 默认启动未注册 Underlay 可执行文件问题，为 `PlanningWorkerNode` 增加畸形请求容错与 `LayeredPlannerAdapter.close()` 资源释放；补齐 8 个包的 `package.xml` 运行依赖，对齐 `motion_default.yaml` 与 `iris_mid360.urdf.xacro`。
+- 强化 `scripts/check_engineering_consistency.py` 与 `.github/workflows/consistency.yml`（增加 YAML/JSON 配置语法、`enable_real_control=false` 门禁、Markdown 相对链接及 14 个纯 Python 单元测试套）；补齐 `docs/interfaces/ros2_interfaces.md`、`docs/guides/quickstart.md` 并同步架构与状态文档。
+- 完成 10 包干净隔离构建（13.0 s）、32 文件 152/152 全量回归测试及 `scripts/bringup.sh` 三模式（`kinematic` / `observe_only` / `sitl_control`）运行时与零残留回收验证。
+
 ## Phase 2 PX4 SITL 全链路自主巡检集成
 
 - 在 `sky_sentinel_msgs` 新增统一运动执行类型化接口：`MotionStatus.msg`、`MotionCommand.srv`、`ExecutePath.srv`。

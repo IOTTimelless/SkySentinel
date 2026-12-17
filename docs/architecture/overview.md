@@ -54,4 +54,4 @@ System configuration belongs in package `config/` files and mission examples. Ge
 
 ## Verification boundary
 
-The latest repository history records a clean 10-package build and 130 automated regression checks, plus Phase 2 SITL evidence. This checkout still requires re-running those checks after governance changes. No claim of a fresh build, live simulation, GCS completion or physical acceptance is made by this document.
+In `skysentinel-dev`, the current consolidated codebase has been verified with a clean isolated 10-package `colcon build` (13.0 s), 32/32 test files (152/152 automated tests passing), static CI checks (syntax, boundaries, config schema, safety defaults, doc links), and `scripts/bringup.sh` startup/shutdown checks across `kinematic`, `observe_only` (zero `/fmu/in/*` publishers), and `sitl_control` (fail-closed `TAKEOFF` rejection without a verified SITL workdir). Live PX4 SITL flight evidence is archived in [`docs/validation/Phase2_sitl_acceptance_report.md`](../validation/Phase2_sitl_acceptance_report.md). No claim of fresh-machine reproduction, GCS completion, or physical-flight acceptance is made by this document.
