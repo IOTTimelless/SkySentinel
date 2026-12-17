@@ -65,9 +65,40 @@ for cfg_root in (ROOT / 'config', SRC):
                         elif isinstance(v, dict):
                             stack.append(v)
 
-# 4. Validate relative Markdown links in README.md and docs/.
+# 4. Enforce internal layering rules: core/ must remain ROS2/platform-agnostic,
+#    and sky_sentinel_perception must never reference Ground Truth.
+CORE_FORBIDDEN_IMPORTS = ('rclpy', 'px4_msgs', 'gazebo_msgs')
+for core_dir in sorted(SRC.glob('sky_sentinel_*/sky_sentinel_*/core')):
+    for py_path in sorted(core_dir.rglob('*.py')):
+        if '__pycache__' in py_path.parts:
+            continue
+        text = py_path.read_text(encoding='utf-8')
+        for forbidden in CORE_FORBIDDEN_IMPORTS:
+            if re.search(rf'(^|\n)\s*(from|import)\s+{forbidden}\b', text):
+                errors.append(
+                    f'{py_path.relative_to(ROOT)}: core/ layer must not import platform/ROS2 module {forbidden}'
+                )
+
+perception_dir = SRC / 'sky_sentinel_perception' / 'sky_sentinel_perception'
+for py_path in sorted(perception_dir.rglob('*.py')):
+    if '__pycache__' in py_path.parts:
+        continue
+    text = py_path.read_text(encoding='utf-8')
+    if '/sky_sentinel/gt/' in text or 'sky_sentinel_gt_plugin' in text:
+        errors.append(f'{py_path.relative_to(ROOT)}: perception must never depend on Ground Truth')
+
+# 5. Every formal ROS 2 package must have a README.md.
+pkg_readmes = []
+for pkg_xml in sorted(SRC.glob('*/package.xml')):
+    pkg_readme = pkg_xml.parent / 'README.md'
+    if not pkg_readme.is_file():
+        errors.append(f'{pkg_xml.parent.relative_to(ROOT)}: missing package README.md')
+    else:
+        pkg_readmes.append(pkg_readme)
+
+# 6. Validate relative Markdown links in README.md, AGENTS.md, docs/, and package READMEs.
 link_re = re.compile(r'\[[^\]]+\]\(([^)]+)\)')
-md_files = [ROOT / 'README.md', ROOT / 'AGENTS.md'] + sorted((ROOT / 'docs').rglob('*.md'))
+md_files = [ROOT / 'README.md', ROOT / 'AGENTS.md'] + sorted((ROOT / 'docs').rglob('*.md')) + pkg_readmes
 for md in md_files:
     if not md.is_file():
         continue

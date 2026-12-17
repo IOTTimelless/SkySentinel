@@ -25,20 +25,27 @@ flowchart LR
   MI --> GS[optional GCS / visualization]
 ```
 
-## Package responsibilities
+## Package responsibilities & internal layering
 
-| Package | Responsibility | Current status |
-|---|---|---|
-| `sky_sentinel_description` | URDF/Xacro, sensor extrinsics, robot TF launch | implemented |
-| `sky_sentinel_world` | Gazebo world, industrial models, ground-truth assets | implemented |
-| `sky_sentinel_gt_plugin` | simulation truth for evaluation only | implemented; never used for control |
-| `sky_sentinel_msgs` | typed perception, mission and motion contracts | implemented |
-| `sky_sentinel_mapping` | world anchor, map snapshots, volume and transforms | implemented |
-| `sky_sentinel_exploration` | Mode A exploration supervision and termination | implemented with Underlay algorithms |
-| `sky_sentinel_navigation` | layered global planning, APF/replanning and route arbitration | implemented with Underlay adapters |
-| `sky_sentinel_motion` | KINEMATIC, OBSERVE_ONLY and gated SITL motion backends, safety and feedback | implemented; SITL remains safety-gated |
-| `sky_sentinel_perception` | camera quality, device detection and anomaly result | implemented in controlled simulation |
-| `sky_sentinel_mission` | target ordering, inspection lifecycle, reporting and orchestration | implemented; delegates movement via typed Motion services |
+| Package | Internal Layering | Responsibility | README |
+|---|---|---|---|
+| `sky_sentinel_description` | `urdf/`, `config/`, `launch/` | URDF/Xacro, sensor extrinsics, robot TF launch | [README](../../drone_ws/src/sky_sentinel_description/README.md) |
+| `sky_sentinel_world` | `worlds/`, `models/`, `config/`, `scripts/` | Gazebo world, industrial models, ground-truth assets | [README](../../drone_ws/src/sky_sentinel_world/README.md) |
+| `sky_sentinel_gt_plugin` | `src/` | 50 Hz simulation-time Ground Truth plugin (evaluation only) | [README](../../drone_ws/src/sky_sentinel_gt_plugin/README.md) |
+| `sky_sentinel_msgs` | `msg/`, `srv/` | Typed perception, mission, and motion ROS 2 contracts | [README](../../drone_ws/src/sky_sentinel_msgs/README.md) |
+| `sky_sentinel_mapping` | `core/`, `ros_interface/`, `src/` | World anchor, map snapshots, tri-state volume, transforms | [README](../../drone_ws/src/sky_sentinel_mapping/README.md) |
+| `sky_sentinel_exploration` | `core/`, `ros_interface/` | Mode A exploration supervision, coverage, and termination | [README](../../drone_ws/src/sky_sentinel_exploration/README.md) |
+| `sky_sentinel_navigation` | `core/`, `adapters/`, `application/`, `ros_interface/` | Layered global planning, APF/replanning, and route arbitration | [README](../../drone_ws/src/sky_sentinel_navigation/README.md) |
+| `sky_sentinel_motion` | `core/`, `backends/{kinematic,observe_only,px4_sitl}/`, `monitoring/`, `ros_interface/` | Unified motion backends, 13-state FSM, AbortPhase, SafetyGuard | [README](../../drone_ws/src/sky_sentinel_motion/README.md) |
+| `sky_sentinel_perception` | `core/`, `application/`, `ros_interface/` | Image quality gate, device detection, state & anomaly recognition (zero GT) | [README](../../drone_ws/src/sky_sentinel_perception/README.md) |
+| `sky_sentinel_mission` | `core/`, `application/`, `ros_interface/` | Target scheduling, inspection lifecycle, reporting, full-system launch | [README](../../drone_ws/src/sky_sentinel_mission/README.md) |
+
+**Dependency invariants** (enforced automatically by `scripts/check_engineering_consistency.py` and `tests/phase2/test_architecture_boundaries.py`):
+
+- All `core/` layers across the 6 Python business packages are free of `rclpy`, `px4_msgs`, and `gazebo_msgs`.
+- `sky_sentinel_motion/core/safety_guard.py` uses `IsolatedSITLRuntime` (DIP) instead of depending directly on `backends/px4_sitl`.
+- `sky_sentinel_perception` never imports or references Ground Truth topics.
+- Formal packages never inject `sys.path` or import `scripts/`.
 
 ## Control ownership
 

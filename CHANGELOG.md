@@ -1,5 +1,12 @@
 # 更新记录
 
+## 全项目内部架构分层重构与工程规范化（2026-12-17）
+
+- **重点重构 `sky_sentinel_motion`**：将 18 个平铺模块按职责重构为 `core/`（零 ROS 2/平台依赖的核心模型、13 状态机、5 阶段 `AbortPhase`、`SafetyGuard`、`HealthMonitor`、`TrajectoryManager`、`UnifiedPathTracker`、`dds_time`）、`backends/`（新增统一契约 `base.py`，清晰划分 `kinematic/`、`observe_only/`、`px4_sitl/` 三个后端；将 `SITLRuntimeHandle` 从 1142 行节点拆回 `px4_sitl/instance.py`）、`monitoring/` 与 `ros_interface/`；通过 `IsolatedSITLRuntime` 抽象基类实现依赖倒置，解除 `core/` 对 `px4_sitl` 的反向依赖且不降低安全门禁。
+- **分层重构其余 5 个核心业务包**：`sky_sentinel_mapping`（`core/` + `ros_interface/`，拆出 `MapSnapshotNode`）、`sky_sentinel_navigation`（`core/` + `adapters/` + `application/` + `ros_interface/`）、`sky_sentinel_exploration`（`core/` + `ros_interface/`）、`sky_sentinel_perception`（`core/` + `application/` + `ros_interface/`）、`sky_sentinel_mission`（`core/` + `application/` + `ros_interface/`）。
+- **补齐全部 10 个 ROS 2 Package 的独立 `README.md`**，同步更新 `docs/architecture/overview.md`。
+- **升级架构门禁与 CI**：在 `scripts/check_engineering_consistency.py` 新增 `core/` 零 ROS 2/平台依赖检查、Perception 零 Ground Truth 依赖检查与 10 包 README/链接检查；新增 `tests/phase2/test_architecture_boundaries.py` 并纳入 `.github/workflows/consistency.yml`。
+
 ## 仓库首页、工程规则与文档入口完善（2026-12-17）
 
 - 全面更新 `README.md`，补齐 ROS 2 分层架构图、10 个正式 Package 职责表、核心技术栈、M0–M6 与 Phase 2 真实阶段验收矩阵（严格区分 Kinematic / PX4 SITL / NOT RUN / 物理硬件边界）、真实场景与异常样例截图/报告入口、快速构建启动与已知限制。

@@ -50,7 +50,8 @@ jobs:
             tests/m062/test_px4_adapter.py \
             tests/m062/test_safety_and_trajectory.py \
             tests/m4/test_perception_pipeline.py \
-            tests/m5/test_inspection_mission.py; do
+            tests/m5/test_inspection_mission.py \
+            tests/phase2/test_architecture_boundaries.py; do
             echo "=== pytest $f ==="
             pytest -q "$f"
           done
