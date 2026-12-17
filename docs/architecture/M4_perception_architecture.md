@@ -1,5 +1,7 @@
 # SkySentinel M4 — 工业设备视觉感知系统架构文档
 
+> **历史阶段文档**：本文记录 M4 阶段 `sky_sentinel_perception` 模块设计；当前总体架构唯一入口见 [`overview.md`](overview.md)。
+
 ## 1. 模块定位与系统边界
 
 `sky_sentinel_perception` 是 SkySentinel 架构中负责工业设备图像采集适配、图像质量门禁、设备视觉检测、专有状态识别、异常业务诊断与 RViz2 可视化输出的正式 ROS 2 Package。

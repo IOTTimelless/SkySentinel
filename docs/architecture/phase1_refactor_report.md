@@ -1,5 +1,7 @@
 # SkySentinel Phase 1 — 核心业务代码归位与架构规范化验收报告
 
+> **历史阶段文档**：本文记录 Phase 1 重构验收基线；当前总体架构唯一入口见 [`overview.md`](overview.md)。
+
 - **完成日期**：2026-12-16
 - **改造基线 Commit**：`1a2d10c`（基于历史基线 `f0ac645`）
 - **最新业务 Commit**：`8f89e06`（分支 `main`，未 Push）

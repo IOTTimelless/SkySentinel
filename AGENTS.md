@@ -1,39 +1,60 @@
 # SkySentinel 工程规则
 
-## 项目边界
+## 1. 项目定位与仓库边界
 
-SkySentinel 是 ROS 2 / Gazebo Classic / PX4 SITL 工业管廊巡检仿真 Overlay。正式源码位于 `drone_ws/src`；`scripts/` 只放构建、启动、环境、实验采集、回放和评分工具。Underlay（FAST-LIO2、FUEL、OctoMap、PX4 等）只读复用，不在本仓库修改。
+SkySentinel 是基于 ROS 2 Humble、Gazebo Classic 11 与 PX4 SITL 的工业管廊自主巡检无人机仿真 Overlay 工程。
 
-当前架构唯一入口是 [`docs/architecture/overview.md`](docs/architecture/overview.md)。历史阶段报告保留在 `docs/validation/`，必须按其中的版本和 PASS/BLOCKED/NOT RUN 边界引用。
+- **正式业务代码**统一位于 `drone_ws/src/` 的 10 个正式 ROS 2 Package；禁止正式 Package 通过 `sys.path.insert` 或 `import scripts` 反向依赖 `scripts/`。
+- **`scripts/`** 仅承载构建（`build.sh`）、环境加载（`env.sh`）、统一启动（`bringup.sh`）、一致性校验（`check_engineering_consistency.py`）以及历史实验采集/回放/评分工具，不再承担长期运行的核心业务。
+- **Underlay（`/workspace/mid360-uav-sim` / `/data/workspace/mid360-uav-sim`）** 保持只读复用，严禁在本仓库任务中擅自修改 Underlay 源码或配置。
+- **当前架构唯一入口**为 [`docs/architecture/overview.md`](docs/architecture/overview.md)；`docs/validation/` 与其他历史架构文档仅作阶段证据保留，不覆盖当前架构。
 
-## 架构约束
+## 2. 现有 10 个正式 ROS 2 Package 与依赖方向
 
-- Mission 只负责任务目标、顺序、生命周期和结果汇总。
-- Navigation 负责路径生成、版本和重规划。
-- Motion 是唯一运动执行和安全控制拥有者；Mission 通过 `sky_sentinel_msgs` 的 typed services 调用 Motion，并消费 `MotionStatus`。
-- 正式 Mission 不得发布 `/planning/pos_cmd`、插值轨迹或直接操作 PX4。Motion 中的遗留外部轨迹适配器只服务历史实验。
-- Ground Truth 只用于评价和可视化，不能进入定位、导航、控制或感知推理。
-- KINEMATIC、OBSERVE_ONLY、SITL_CONTROL 必须明确区分；运动学和观察模式不能写成 PX4 飞行验收。
-- 不重复实现 Underlay 算法，不为形式创建空包。
+**禁止重复创建已有职责的包**（例如历史构想中的 `inspection_mission_manager`、`inspection_ai_analyzer` 等已由下方正式包承担）；新增能力应优先归入对应正式包。
 
-## 配置、启动与资源
+| Package | 唯一职责边界 | 允许依赖的方向 |
+|---|---|---|
+| `sky_sentinel_msgs` | 正式类型化 ROS 2 Msg / Srv 契约（Motion / Mission / Perception） | 仅依赖标准 ROS 2 消息 |
+| `sky_sentinel_description` | 无人机 URDF/Xacro、传感器外参权威定义与 TF 启动 | 独立描述包 |
+| `sky_sentinel_world` | 工业管廊 Gazebo World、6 类独立工业模型库与资产配置 | 独立场景资产包 |
+| `sky_sentinel_gt_plugin` | 50 Hz 仿真时间 Ground Truth C++ 插件（仅评估与可视化） | 仅依赖 Gazebo / ROS 2 |
+| `sky_sentinel_mapping` | `WorldAnchor`、坐标变换、三态体素地图、EDT 净空与版本化快照 | 仅依赖标准 ROS 2 / 数学库 |
+| `sky_sentinel_exploration` | Mode A（FUEL）探索监督、覆盖率统计与终止判定 | 复用 Underlay Mode A + `sky_sentinel_mapping` |
+| `sky_sentinel_navigation` | 分层全局规划适配、净空校验、路径版本仲裁、局部恢复与重规划 | 复用 Underlay Mode B + `sky_sentinel_mapping` |
+| `sky_sentinel_motion` | 统一运动后端（`KINEMATIC` / `OBSERVE_ONLY` / `SITL_CONTROL`）、PX4 适配、健康监测与 `SafetyGuard` | `sky_sentinel_msgs`、`sky_sentinel_mapping`、Underlay `px4_msgs` |
+| `sky_sentinel_perception` | 相机适配、图像质量门禁、工业设备检测、状态识别与异常诊断 | `sky_sentinel_msgs`、标准传感器消息（**严禁依赖 GT**） |
+| `sky_sentinel_mission` | 多目标巡检调度、单设备生命周期、观察对准、断点恢复、报告生成与统一系统 Launch | `sky_sentinel_msgs`、`sky_sentinel_navigation`、`sky_sentinel_perception`、`sky_sentinel_motion`、`sky_sentinel_description` |
 
-- 新运行使用 `scripts/bringup.sh`；阶段脚本仅用于证据复现。
-- Underlay 路径通过 `SKY_SENTINEL_UNDERLAY_ROOT` 配置；缺少依赖时 fail-closed，不写入临时绝对路径。
-- 系统配置放根 `config/`，包参数放各包 `config/`，任务示例放 `examples/missions/` 或任务包配置。
-- 机器人外参、碰撞几何和工业模型保持现有权威来源；修改必须有实验依据。
-- 运行实例必须有独立日志目录，关闭进程按启动归属回收，禁止宽泛 `pkill`/`killall`。
+## 3. 核心架构与控制权约束
 
-## ROS 2 与安全
+- **分层调用链**：`Mission → Navigation → Motion → PX4 / Gazebo`，禁止跨层越权。
+- **Mission 边界**：只负责任务目标、顺序、生命周期、异常处理与结果汇总；**不得**直接发布 `/planning/pos_cmd`、自行做轨迹插值或直接向 `/fmu/in/*` 发控。
+- **Motion 唯一控制源**：Motion 是唯一运动执行与安全守卫拥有者；Mission 必须通过 `sky_sentinel_msgs` 的类型化服务（`/sky_sentinel/motion/execute_path`、`/sky_sentinel/motion/command`）调用 Motion 并消费 `/sky_sentinel/motion/status`。Motion 中保留的外部轨迹适配接口仅服务受控历史实验与 Mode A 门控桥接。
+- **Underlay 复用原则**：优先直接复用 Underlay 已验证的 Mode A（FUEL、SDFMap、FrontierFinder、LKH TSP、Kinodynamic A*、B-spline）与 Mode B（FAST-LIO2、OctoMap、`LayeredGlobalPlanner`、APF），严禁无必要重写成熟算法。
+- **Ground Truth 严格隔离**：GT 只能用于离线误差评估、评分和可视化，**严禁**作为定位估计、导航控制或视觉感知推理的输入。
+- **运行模式明确区分**：`KINEMATIC`、`OBSERVE_ONLY`、`SITL_CONTROL` 必须清晰隔离；运动学和观察模式结果严禁表述为 PX4 飞行验收，SITL 仿真结果严禁表述为真实硬件飞行验收。
 
-消息必须带明确时间戳和坐标系；长任务优先使用可取消的 Action，现有服务契约不得无说明替换。PX4 控制必须通过现有安全门禁，单实例只有一个有效控制源；不得通过关闭检查掩盖故障。禁止连接真实硬件、真实飞行或修改宿主机环境。
+## 4. 配置、启动与安全门禁
 
-## 开发、测试与 Git
+- **统一启动入口**：日常运行与系统集成统一使用 `scripts/bringup.sh`；阶段脚本（`m0_5_*`、`m062_*`、`m063_*`、`m2/`、`m3/`、`phase2/`）仅保留用于历史证据复现。
+- **路径与环境**：Underlay 路径通过 `SKY_SENTINEL_UNDERLAY_ROOT` 指定；依赖缺失时 fail-closed，禁止在正式包内硬编码容器或宿主机绝对路径。
+- **安全门禁（fail-closed）**：仓库所有配置中的 `enable_real_control` 必须保持 `false`；PX4 控制必须通过预检与唯一控制源检查，禁止通过关闭检查或放宽阈值掩盖故障。
+- **进程与安全红线**：运行实例使用独立日志目录并按启动归属精确回收进程，禁止宽泛 `pkill`/`killall`。禁止连接真实硬件、执行物理飞行、修改未经审批的 PX4 安全参数或修改宿主机环境。
 
-修改前查看 `git status --short`、最近提交、相关包配置和调用链，保护用户已有修改。优先小范围、可回滚的改动。至少执行相关 Python 语法/单元检查；可用时执行 `colcon build --packages-select`，再按条件做 Gazebo、ROS 2 和 SITL 验证。未运行的测试必须标注 `NOT RUN`。
+## 5. 开发、测试与 Git 规范
 
-每个独立改动使用一个聚焦的本地 commit，提交前检查 diff 和暂存内容。禁止 `git reset --hard`、`git clean -fd`、amend、强制推送、改写历史和删除实验数据。未经明确授权不得 Push、发布 Release、修改远端设置、改 Underlay、重建容器或安装系统级依赖。
+- 修改前先核对 `git status --short`、最近提交、相关包配置与真实调用链，保护用户已有未提交修改。
+- 改动后至少运行：
+  - `python3 -m compileall -q drone_ws/src scripts tests`
+  - `python3 scripts/check_engineering_consistency.py`
+  - `bash -c 'shopt -s globstar nullglob; bash -n scripts/*.sh scripts/**/*.sh'`
+  - 相关 `pytest` 单元测试；涉及 ROS 2 包改动时在 `skysentinel-dev` 执行 `colcon build` 与对应回归测试。
+- 严格区分 `PASS / FAIL / BLOCKED / NOT RUN`，未运行的测试必须如实标为 `NOT RUN`。
+- 每个聚焦改动创建独立本地 Commit（Conventional Commits 风格）并同步更新 `CHANGELOG.md`；禁止 `git reset --hard`、`git clean -fd`、`--amend` 或删除历史实验证据。
+- **未经用户明确授权**，严禁 `git push`、修改 GitHub 远端配置/Release、修改 Underlay、重建 Docker 容器或安装系统级依赖。
 
-## 文档维护
+## 6. 文档维护规则
 
-功能变更同步更新现有模块文档和 CHANGELOG；只有独立架构决策才新增 ADR，只有真实验收才新增验收报告。README 只描述已证实能力和清晰限制；不要把目标架构、历史结果或受控仿真指标写成当前现场能力。
+- 功能、接口或架构变更需同步更新 [`docs/architecture/overview.md`](docs/architecture/overview.md)、[`docs/interfaces/ros2_interfaces.md`](docs/interfaces/ros2_interfaces.md)、[`docs/roadmap/current_status.md`](docs/roadmap/current_status.md) 与 [`CHANGELOG.md`](CHANGELOG.md)。
+- `README.md` 只陈述已证实能力、明确验证边界与已知限制，不夸大完成度，不保留过时占位符或重复章节。

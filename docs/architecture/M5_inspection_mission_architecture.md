@@ -1,5 +1,7 @@
 # SkySentinel M5 — 自主工业巡检任务系统架构文档
 
+> **历史阶段文档**：本文记录 M5 阶段 `sky_sentinel_mission` 模块设计；当前总体架构唯一入口见 [`overview.md`](overview.md)。
+
 ## 1. 总体架构
 
 M5 在现有正式 ROS 2 Package `sky_sentinel_mission` 中演进建设，未创建空包、未把核心调度逻辑寄生在 `scripts/` 中，也未绕过统一运动接口直接瞬移 Gazebo 模型。

@@ -1,5 +1,7 @@
 # SkySentinel M6 — 完整自主工业巡检系统架构
 
+> **历史阶段文档**：本文记录 M6 阶段系统集成架构（后续已在 Phase 2 与工程治理中演进）；当前总体架构唯一入口见 [`overview.md`](overview.md)。
+
 ## 1. 最终 10 包 ROS 2 Overlay 软件架构
 
 SkySentinel 已从早期实验脚本拼装形态，完整演进为 **10 个职责清晰、零反向依赖、可独立干净构建的正式 ROS 2 Package**（Underlay `/workspace/mid360-uav-sim` 保持只读复用）：

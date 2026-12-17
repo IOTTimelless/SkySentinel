@@ -1,5 +1,11 @@
 # 更新记录
 
+## 仓库首页、工程规则与文档入口完善（2026-12-17）
+
+- 全面更新 `README.md`，补齐 ROS 2 分层架构图、10 个正式 Package 职责表、核心技术栈、M0–M6 与 Phase 2 真实阶段验收矩阵（严格区分 Kinematic / PX4 SITL / NOT RUN / 物理硬件边界）、真实场景与异常样例截图/报告入口、快速构建启动与已知限制。
+- 完善 `AGENTS.md`，显式列出 10 个正式 Package 的职责与依赖方向，防止重复建包并明确 Underlay 复用与安全门禁。
+- 扩展 `docs/README.md` 为统一的权威文档与 M0–M6 / Phase 2 验收报告入口，并在 8 份历史阶段架构/审计文档顶部标注归档标识指向唯一总体架构入口 `docs/architecture/overview.md`。
+
 ## 工程深度治理与稳定性加固（2026-12-17）
 
 - 修复 `sky_sentinel_mission` 中 `PAUSE` 导致任务提前退出并返航的逻辑缺陷及 `START` 并发重入风险，新增 `PAUSE/RESUME` 自动化回归测试。

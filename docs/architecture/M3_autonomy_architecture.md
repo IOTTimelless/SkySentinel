@@ -1,5 +1,7 @@
 # M3 任务管理 · KINEMATIC_SIM
 
+> **历史阶段文档**：本文记录 M3 阶段 KINEMATIC 探索到导航闭环设计；当前总体架构唯一入口见 [`overview.md`](overview.md)。
+
 基线 main 91e0641 包含 c6f6915；此后的 M2 证据、日志忽略、M0.5 依赖和 M1 文档未修改 M2 跟随器。正式录像在 [demo2](../validation/m2final/demo2/rviz.mp4)。原 M2 依赖临时 reader、固定历史地图和单目标，M1 的覆盖区域和 FUEL 范围原先分开配置。故按以下边界集成，不改变规划算法。
 
 1. 容器干净 shell 运行 scripts/build.sh、scripts/m2/build_reader.sh，再 source scripts/env.sh。reader 用容器已有 g++ 和 liboctomap 构建至本检出 drone_ws/build/m2_tools，所有原 M2 入口默认共用；不依赖 /tmp 下旧二进制。

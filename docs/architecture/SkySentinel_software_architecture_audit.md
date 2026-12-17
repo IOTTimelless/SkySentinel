@@ -1,5 +1,7 @@
 # SkySentinel 软件工程架构审计与产品化改造蓝图
 
+> **历史阶段文档**：本文记录 Phase 1 前期的架构审计与改造蓝图；当前总体架构唯一入口见 [`overview.md`](overview.md)。
+
 - **审计基准时间**：2026-12-16
 - **审计基准 Commit**：`f0ac645`（分支 `main`，与 `origin/main` 同步，工作区干净）
 - **工程路径**：宿主机 `/data/workspace/SkySentinel`（容器内 `/workspace/SkySentinel`）

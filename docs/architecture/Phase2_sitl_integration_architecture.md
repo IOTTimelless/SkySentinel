@@ -1,5 +1,7 @@
 # SkySentinel Phase 2 — PX4 SITL 全链路自主巡检系统架构
 
+> **历史阶段文档**：本文记录 Phase 2 阶段 PX4 SITL 集成设计；当前总体架构唯一入口见 [`overview.md`](overview.md)。
+
 ## 1. 架构演进目标
 
 Phase 2 彻底消除了 M0–M6 中 KINEMATIC 仿真后端与 PX4 SITL 真实控制后端之间的接口割裂：上层 `sky_sentinel_mission`、`sky_sentinel_navigation`、`sky_sentinel_exploration` 不再直接向底层发 `/planning/pos_cmd` 逐点插值或触碰 `/fmu/in/*`，而是通过**同一套类型化 ROS 2 运动接口**与底层运动执行后端交互，实现**唯一运动控制源**与**安全门禁前置**。

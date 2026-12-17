@@ -1,5 +1,7 @@
 # M2 Mode B 源码审计（STATIC VERIFIED）
 
+> **历史阶段文档**：本文记录 M2 阶段对 Underlay Mode B 的源码审计；当前总体架构唯一入口见 [`overview.md`](overview.md)。
+
 以下相对路径以原工程 drone_ws 为根。原启动入口 start_mode_b_stack_to_offboard.sh:372 开始先启动 OctoMap，再启动高度层与规划栈，随后接入控制。M2 只实例化规划组件。
 
 |分类|源码与函数|实质和复用边界|
