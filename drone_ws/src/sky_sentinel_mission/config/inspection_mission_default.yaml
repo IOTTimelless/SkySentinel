@@ -1,0 +1,106 @@
+# SkySentinel M5/M6 multi-target industrial inspection mission manifest.
+# Covers 6 industrial devices (T1..T6 across Zones C, D, E) plus 1 unmodelled-wall
+# target (T7_UNLISTED) to verify UNKNOWN/failure handling in continuous operation.
+mission_id: skysentinel_industrial_inspection_01
+home_pose: [4.0, 14.0, 1.5, 0.0]
+cruise_speed_mps: 2.2
+return_waypoints:
+  - [29.0, 10.5, 2.25]
+  - [29.0, 14.0, 2.25]
+  - [22.0, 12.8, 2.25]
+  - [18.0, 12.8, 2.25]
+  - [14.0, 13.0, 1.5]
+  - [7.0, 14.0, 1.5]
+
+targets:
+  # Priority 1: Zone D (Pressure Gauges)
+  - device_id: T3
+    device_type: gauge
+    world_position: [9.8, 6.5, 1.6]
+    observation_pose: [13.05, 6.5, 2.4, 3.141592653589793]
+    priority: 1
+    inspection_requirements: pressure_reading_and_overlimit_check
+    timeout_sec: 45.0
+    retry_limit: 2
+    initial_yaw_offset_rad: 0.35
+    waypoints_to_target:
+      - [7.0, 14.0, 1.5]
+      - [14.0, 13.0, 1.5]
+      - [14.0, 10.0, 1.8]
+
+  - device_id: T4
+    device_type: gauge
+    world_position: [15.2, 7.5, 1.8]
+    observation_pose: [15.2, 4.0, 2.6, 1.5707963267948966]
+    priority: 1
+    inspection_requirements: pressure_reading_and_overlimit_check
+    timeout_sec: 45.0
+    retry_limit: 2
+    waypoints_to_target:
+      - [14.0, 5.5, 2.4]
+
+  # Priority 2: Zone C (Valves)
+  - device_id: T2
+    device_type: valve
+    world_position: [15.5, 23.5, 1.75]
+    observation_pose: [15.5, 20.0, 2.6, 1.5707963267948966]
+    priority: 2
+    inspection_requirements: valve_handwheel_and_leak_check
+    timeout_sec: 45.0
+    retry_limit: 2
+    waypoints_to_target:
+      - [14.0, 10.0, 1.8]
+      - [14.0, 13.0, 1.8]
+      - [15.0, 16.0, 2.0]
+      - [15.0, 18.5, 2.4]
+
+  - device_id: T1
+    device_type: valve
+    world_position: [12.0, 23.0, 1.35]
+    observation_pose: [14.9, 22.22, 2.1, 2.8788452629871832]
+    priority: 2
+    inspection_requirements: valve_handwheel_and_leak_check
+    timeout_sec: 45.0
+    retry_limit: 2
+    waypoints_to_target:
+      - [15.2, 21.2, 2.2]
+
+  # Priority 3: Zone E (Electrical Cabinets)
+  - device_id: T6
+    device_type: cabinet
+    world_position: [32.5, 7.5, 1.5]
+    observation_pose: [29.67, 10.33, 2.9, -0.7853981633974486]
+    priority: 3
+    inspection_requirements: cabinet_door_and_indicator_check
+    timeout_sec: 55.0
+    retry_limit: 2
+    waypoints_to_target:
+      - [15.0, 18.0, 2.25]
+      - [15.0, 15.5, 2.25]
+      - [18.0, 12.8, 2.25]
+      - [22.0, 12.8, 2.25]
+      - [29.0, 14.0, 2.25]
+      - [29.0, 11.0, 2.6]
+
+  - device_id: T5
+    device_type: cabinet
+    world_position: [25.5, 6.5, 1.5]
+    observation_pose: [29.25, 6.5, 2.9, 3.141592653589793]
+    priority: 3
+    inspection_requirements: cabinet_door_and_indicator_check
+    timeout_sec: 45.0
+    retry_limit: 2
+    waypoints_to_target:
+      - [29.25, 8.5, 2.9]
+
+  # Priority 4: Unrecognized blank-wall station (verifies UNKNOWN / retry exhaustion without false NORMAL)
+  - device_id: T7_UNLISTED
+    device_type: unknown
+    world_position: [31.5, 4.5, 1.8]
+    observation_pose: [29.5, 6.5, 2.2, -0.7853981633974486]
+    priority: 4
+    inspection_requirements: unmodelled_equipment_rejection_check
+    timeout_sec: 30.0
+    retry_limit: 1
+    waypoints_to_target:
+      - [29.5, 6.5, 2.2]

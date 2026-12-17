@@ -1,0 +1,418 @@
+"""Formal ROS 2 autonomous industrial inspection mission node (M5)."""
+import math
+from pathlib import Path
+from threading import Lock
+import time
+from typing import List, Optional, Tuple
+
+from geometry_msgs.msg import PoseStamped
+from nav_msgs.msg import Path as NavPath
+from quadrotor_msgs.msg import PositionCommand
+import rclpy
+from rclpy.node import Node
+from sky_sentinel_msgs.msg import DeviceInspectionRecord, MissionSummary
+from sky_sentinel_msgs.srv import InspectDevice, TriggerMission
+from visualization_msgs.msg import Marker, MarkerArray
+import yaml
+
+from sky_sentinel_mission.inspection_executor import (
+    DeviceInspectionExecutor,
+    InspectionMissionEngine,
+)
+from sky_sentinel_mission.inspection_models import (
+    DeviceLifecycleState,
+    InspectionMissionReport,
+    InspectionTargetSpec,
+    PerceptionSnapshot,
+)
+from sky_sentinel_mission.inspection_scheduler import InspectionScheduler
+from sky_sentinel_mission.observation_planner import ObservationPlanner, wrap_angle
+
+
+def load_mission_config(config_path: Path) -> dict:
+    data = yaml.safe_load(config_path.read_text(encoding='utf-8'))
+    targets: List[InspectionTargetSpec] = []
+    for item in data.get('targets', []):
+        targets.append(
+            InspectionTargetSpec(
+                device_id=str(item['device_id']),
+                device_type=str(item['device_type']),
+                world_position=tuple(float(v) for v in item['world_position']),
+                observation_pose=tuple(float(v) for v in item['observation_pose']),
+                priority=int(item.get('priority', 1)),
+                inspection_requirements=str(item.get('inspection_requirements', 'standard_visual_check')),
+                timeout_sec=float(item.get('timeout_sec', 60.0)),
+                retry_limit=int(item.get('retry_limit', 2)),
+                waypoints_to_target=[tuple(float(v) for v in wp) for wp in item.get('waypoints_to_target', [])],
+                initial_yaw_offset_rad=float(item.get('initial_yaw_offset_rad', 0.0)),
+            )
+        )
+    home = tuple(float(v) for v in data.get('home_pose', [4.0, 14.0, 1.5, 0.0]))
+    return {
+        'mission_id': str(data.get('mission_id', 'skysentinel_m5_mission')),
+        'home_pose': home,
+        'return_waypoints': [tuple(float(v) for v in wp) for wp in data.get('return_waypoints', [])],
+        'cruise_speed_mps': float(data.get('cruise_speed_mps', 1.8)),
+        'targets': targets,
+    }
+
+
+class InspectionMissionNode(Node):
+    """Executes multi-target industrial inspection over ROS 2 motion & perception interfaces."""
+
+    def __init__(self) -> None:
+        super().__init__('sky_sentinel_inspection_mission_node')
+        self.declare_parameter('mission_config', '')
+        self.declare_parameter('output_dir', '/workspace/SkySentinel/logs/m5_mission')
+        self.declare_parameter('pose_topic', '/sky_sentinel/gt/model_pose')
+        self.declare_parameter('pos_cmd_topic', '/planning/pos_cmd')
+        self.declare_parameter('perception_service', '/sky_sentinel/perception/inspect_device')
+        self.declare_parameter('auto_start', False)
+        self.declare_parameter('cruise_speed_mps', 2.0)
+
+        self._lock = Lock()
+        self._current_pose: Optional[Tuple[float, float, float, float]] = None
+        self._mission_state = 'IDLE'
+        self._active_scheduler: Optional[InspectionScheduler] = None
+
+        pose_topic = str(self.get_parameter('pose_topic').value)
+        pos_cmd_topic = str(self.get_parameter('pos_cmd_topic').value)
+        perc_srv = str(self.get_parameter('perception_service').value)
+
+        self._pose_sub = self.create_subscription(PoseStamped, pose_topic, self._on_pose, 10)
+        self._cmd_pub = self.create_publisher(PositionCommand, pos_cmd_topic, 10)
+        self._summary_pub = self.create_publisher(MissionSummary, '/sky_sentinel/mission/summary', 10)
+        self._marker_pub = self.create_publisher(MarkerArray, '/sky_sentinel/mission/inspection_markers', 10)
+        self._path_pub = self.create_publisher(NavPath, '/sky_sentinel/mission/planned_path', 10)
+        self._perc_client = self.create_client(InspectDevice, perc_srv)
+        self._trigger_srv = self.create_service(
+            TriggerMission,
+            '/sky_sentinel/mission/trigger',
+            self._handle_trigger,
+        )
+        self.get_logger().info(
+            f'InspectionMissionNode ready: trigger=/sky_sentinel/mission/trigger, '
+            f'pos_cmd={pos_cmd_topic}, perception={perc_srv}'
+        )
+
+    def _on_pose(self, msg: PoseStamped) -> None:
+        q = msg.pose.orientation
+        yaw = math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
+        with self._lock:
+            self._current_pose = (
+                float(msg.pose.position.x),
+                float(msg.pose.position.y),
+                float(msg.pose.position.z),
+                float(yaw),
+            )
+
+    def current_pose(self) -> Optional[Tuple[float, float, float, float]]:
+        with self._lock:
+            return self._current_pose
+
+    def _publish_pos_cmd(self, x: float, y: float, z: float, yaw: float) -> None:
+        cmd = PositionCommand()
+        cmd.header.stamp = self.get_clock().now().to_msg()
+        cmd.header.frame_id = 'world'
+        cmd.position.x = float(x)
+        cmd.position.y = float(y)
+        cmd.position.z = float(z)
+        cmd.yaw = float(yaw)
+        cmd.trajectory_flag = PositionCommand.TRAJECTORY_STATUS_READY
+        self._cmd_pub.publish(cmd)
+
+    def fly_segment(
+        self,
+        waypoints: List[Tuple[float, float, float]],
+        final_pose: Tuple[float, float, float, float],
+        speed_mps: float = 2.0,
+        timeout_sec: float = 35.0,
+    ) -> Tuple[bool, str]:
+        """Fly smoothly via /planning/pos_cmd (kinematic_driver_node) and verify actual pose feedback."""
+        start_pose = self.current_pose()
+        if start_pose is None:
+            return False, 'no_pose_feedback'
+
+        pts: List[Tuple[float, float, float, float]] = []
+        prev = start_pose
+        for wx, wy, wz in waypoints:
+            yaw = math.atan2(wy - prev[1], wx - prev[0]) if math.hypot(wx - prev[0], wy - prev[1]) > 0.05 else prev[3]
+            pts.append((wx, wy, wz, yaw))
+            prev = (wx, wy, wz, yaw)
+        pts.append(final_pose)
+
+        # Publish RViz planned path
+        path_msg = NavPath()
+        path_msg.header.frame_id = 'world'
+        path_msg.header.stamp = self.get_clock().now().to_msg()
+        for px, py, pz, _ in [start_pose] + pts:
+            ps = PoseStamped()
+            ps.header = path_msg.header
+            ps.pose.position.x, ps.pose.position.y, ps.pose.position.z = px, py, pz
+            path_msg.poses.append(ps)
+        self._path_pub.publish(path_msg)
+
+        dt = 0.05
+        deadline = time.monotonic() + timeout_sec
+        cur = start_pose
+        for gx, gy, gz, gyaw in pts:
+            dist = math.sqrt((gx - cur[0]) ** 2 + (gy - cur[1]) ** 2 + (gz - cur[2]) ** 2)
+            yaw_diff = abs(wrap_angle(gyaw - cur[3]))
+            steps = max(1, int(math.ceil(max(dist / max(0.2, speed_mps), yaw_diff / 1.5) / dt)))
+            for s in range(1, steps + 1):
+                if time.monotonic() > deadline:
+                    return False, 'navigation_timeout'
+                if self._active_scheduler and self._active_scheduler.cancelled:
+                    return False, 'mission_cancelled'
+                alpha = s / float(steps)
+                ix = cur[0] + (gx - cur[0]) * alpha
+                iy = cur[1] + (gy - cur[1]) * alpha
+                iz = cur[2] + (gz - cur[2]) * alpha
+                iyaw = wrap_angle(cur[3] + wrap_angle(gyaw - cur[3]) * alpha)
+                self._publish_pos_cmd(ix, iy, iz, iyaw)
+                rclpy.spin_once(self, timeout_sec=dt)
+            cur = (gx, gy, gz, gyaw)
+
+        # Hold and verify feedback convergence
+        settle_deadline = min(deadline, time.monotonic() + 4.0)
+        while time.monotonic() < settle_deadline:
+            self._publish_pos_cmd(*final_pose)
+            rclpy.spin_once(self, timeout_sec=0.05)
+            p = self.current_pose()
+            if p is not None:
+                pos_err = math.sqrt((p[0] - final_pose[0]) ** 2 + (p[1] - final_pose[1]) ** 2 + (p[2] - final_pose[2]) ** 2)
+                yaw_err = abs(wrap_angle(p[3] - final_pose[3]))
+                if pos_err <= 0.15 and yaw_err <= 0.08:
+                    return True, 'arrived_verified'
+        return False, 'pose_convergence_timeout'
+
+    def call_perception(
+        self,
+        inspection_id: str,
+        target: InspectionTargetSpec,
+        pose: Tuple[float, float, float, float],
+        artifacts_dir: Path,
+    ) -> PerceptionSnapshot:
+        if not self._perc_client.wait_for_service(timeout_sec=5.0):
+            return PerceptionSnapshot(success=False, inspection_id=inspection_id, diagnostic_message='perception_service_unavailable')
+        # Give Gazebo camera 0.35s to render fresh frame at aligned pose
+        t_wait = time.monotonic() + 0.35
+        while time.monotonic() < t_wait:
+            self._publish_pos_cmd(*pose)
+            rclpy.spin_once(self, timeout_sec=0.05)
+
+        req = InspectDevice.Request()
+        req.inspection_id = inspection_id
+        req.device_id = target.device_id
+        req.expected_device_type = target.device_type
+        req.save_artifacts = True
+        req.output_dir = str(artifacts_dir)
+        req.camera_pose_world.header.frame_id = 'world'
+        req.camera_pose_world.pose.position.x = float(pose[0])
+        req.camera_pose_world.pose.position.y = float(pose[1])
+        req.camera_pose_world.pose.position.z = float(pose[2])
+        req.camera_pose_world.pose.orientation.z = math.sin(pose[3] * 0.5)
+        req.camera_pose_world.pose.orientation.w = math.cos(pose[3] * 0.5)
+
+        fut = self._perc_client.call_async(req)
+        rclpy.spin_until_future_complete(self, fut, timeout_sec=10.0)
+        resp = fut.result()
+        if resp is None:
+            return PerceptionSnapshot(success=False, inspection_id=inspection_id, diagnostic_message='perception_service_timeout')
+        r = resp.result
+        stamp = float(r.image_timestamp.sec) + float(r.image_timestamp.nanosec) * 1e-9
+        return PerceptionSnapshot(
+            success=bool(resp.success),
+            inspection_id=r.inspection_id or inspection_id,
+            device_type=r.device_type,
+            detection_status=r.detection_status,
+            device_state=r.device_state,
+            anomaly_type=r.anomaly_type,
+            diagnostic_status=r.diagnostic_status,
+            confidence=float(r.confidence),
+            estimated_reading=float(r.estimated_reading),
+            quality_acceptable=bool(r.quality.acceptable),
+            quality_reason=r.quality.reason,
+            image_timestamp_sec=stamp,
+            image_path=r.image_path,
+            annotated_image_path=r.annotated_image_path,
+            diagnostic_message=r.diagnostic_message or resp.message,
+            inference_time_ms=float(r.inference_time_ms),
+        )
+
+    def publish_mission_markers(self, targets: List[InspectionTargetSpec], outcomes: dict) -> None:
+        arr = MarkerArray()
+        now = self.get_clock().now().to_msg()
+        for idx, t in enumerate(targets):
+            m = Marker()
+            m.header.frame_id = 'world'
+            m.header.stamp = now
+            m.ns = 'inspection_targets'
+            m.id = idx + 1
+            m.type = Marker.SPHERE
+            m.action = Marker.ADD
+            m.pose.position.x, m.pose.position.y, m.pose.position.z = t.world_position
+            m.scale.x = m.scale.y = m.scale.z = 0.45
+            out = outcomes.get(t.device_id)
+            if out is None:
+                m.color.r, m.color.g, m.color.b, m.color.a = 0.05, 0.78, 0.92, 0.90  # Sci-Fi cyan (pending)
+            elif out.lifecycle_state == DeviceLifecycleState.ANOMALY_DETECTED:
+                m.color.r, m.color.g, m.color.b, m.color.a = 0.98, 0.14, 0.10, 1.0  # Red (anomaly)
+            elif out.lifecycle_state == DeviceLifecycleState.COMPLETED:
+                m.color.r, m.color.g, m.color.b, m.color.a = 0.10, 0.92, 0.35, 1.0  # Green (normal)
+            else:
+                m.color.r, m.color.g, m.color.b, m.color.a = 0.98, 0.55, 0.05, 1.0  # Orange (failed/skipped)
+            arr.markers.append(m)
+        self._marker_pub.publish(arr)
+
+    def run_mission_from_config(
+        self,
+        config_path: Path,
+        output_dir: Path,
+        override_perceive_fn=None,
+    ) -> Tuple[InspectionMissionReport, Optional[Tuple[Path, Path, Path]]]:
+        cfg = load_mission_config(config_path)
+        self._mission_state = 'INSPECTING'
+        artifacts_dir = output_dir / 'artifacts'
+        checkpoint_path = output_dir / f"{cfg['mission_id']}_checkpoint.json"
+        speed = float(cfg.get('cruise_speed_mps', self.get_parameter('cruise_speed_mps').value))
+
+        scheduler = InspectionScheduler(
+            mission_id=cfg['mission_id'],
+            targets=cfg['targets'],
+            start_xy=(cfg['home_pose'][0], cfg['home_pose'][1]),
+            checkpoint_path=checkpoint_path,
+        )
+        self._active_scheduler = scheduler
+        planner = ObservationPlanner()
+        outcomes_map = {}
+        self.publish_mission_markers(cfg['targets'], outcomes_map)
+
+        def nav_fn(target: InspectionTargetSpec, pose: Tuple[float, float, float, float]) -> Tuple[bool, str]:
+            return self.fly_segment(target.waypoints_to_target, pose, speed_mps=speed, timeout_sec=target.timeout_sec)
+
+        def align_fn(target: InspectionTargetSpec, pose: Tuple[float, float, float, float]) -> Tuple[bool, str]:
+            return self.fly_segment([], pose, speed_mps=max(0.8, speed * 0.5), timeout_sec=12.0)
+
+        def perc_fn(insp_id: str, target: InspectionTargetSpec, pose: Tuple[float, float, float, float]) -> PerceptionSnapshot:
+            if override_perceive_fn is not None:
+                return override_perceive_fn(insp_id, target, pose, artifacts_dir)
+            return self.call_perception(insp_id, target, pose, artifacts_dir)
+
+        def return_home_fn(home_pose: Tuple[float, float, float, float]) -> Tuple[bool, str]:
+            self._mission_state = 'RETURNING'
+            return self.fly_segment(cfg['return_waypoints'], home_pose, speed_mps=speed, timeout_sec=45.0)
+
+        executor = DeviceInspectionExecutor(
+            planner=planner,
+            navigate_fn=nav_fn,
+            align_fn=align_fn,
+            perceive_fn=perc_fn,
+            is_cancelled_fn=lambda: scheduler.cancelled,
+        )
+        engine = InspectionMissionEngine(
+            scheduler=scheduler,
+            executor=executor,
+            return_home_fn=return_home_fn,
+            home_pose=cfg['home_pose'],
+            report_dir=output_dir,
+        )
+        report, report_paths = engine.run(resume_checkpoint=True)
+        for rec in report.records:
+            outcomes_map[rec.device_id] = rec
+        self.publish_mission_markers(cfg['targets'], outcomes_map)
+        self._publish_summary(report, report_paths)
+        self._mission_state = report.mission_state
+        return report, report_paths
+
+    def _publish_summary(self, report: InspectionMissionReport, report_paths) -> None:
+        msg = MissionSummary()
+        msg.header.stamp = self.get_clock().now().to_msg()
+        msg.header.frame_id = 'world'
+        msg.mission_id = report.mission_id
+        msg.mission_state = report.mission_state
+        msg.mission_start_time = float(report.mission_start_time)
+        msg.mission_end_time = float(report.mission_end_time)
+        msg.total_devices = int(report.total_devices)
+        msg.completed_devices = int(report.completed_devices)
+        msg.abnormal_devices = int(report.abnormal_devices)
+        msg.failed_devices = int(report.failed_devices)
+        msg.skipped_devices = int(report.skipped_devices)
+        msg.inspection_duration = float(report.inspection_duration)
+        if report_paths is not None:
+            msg.report_json_path = str(report_paths[0])
+            msg.report_markdown_path = str(report_paths[1])
+        for rec in report.records:
+            r = DeviceInspectionRecord()
+            r.device_id = rec.device_id
+            r.device_type = rec.device_type
+            r.lifecycle_state = rec.lifecycle_state.value
+            r.observation_pose.position.x = float(rec.observation_pose[0])
+            r.observation_pose.position.y = float(rec.observation_pose[1])
+            r.observation_pose.position.z = float(rec.observation_pose[2])
+            r.retry_count = int(rec.retry_count)
+            r.failure_reason = rec.failure_reason
+            r.duration_sec = float(rec.duration_sec)
+            msg.records.append(r)
+        self._summary_pub.publish(msg)
+
+    def _handle_trigger(self, request: TriggerMission.Request, response: TriggerMission.Response):
+        cmd = request.command.strip().upper()
+        if cmd == 'CANCEL':
+            if self._active_scheduler:
+                self._active_scheduler.cancel()
+            response.accepted = True
+            response.message = 'cancellation_requested'
+            response.current_state = 'ABORTED'
+            return response
+        if cmd == 'PAUSE' and self._active_scheduler:
+            self._active_scheduler.pause()
+            response.accepted = True
+            response.message = 'mission_paused'
+            response.current_state = 'PAUSED'
+            return response
+        if cmd == 'RESUME' and self._active_scheduler:
+            self._active_scheduler.resume()
+            response.accepted = True
+            response.message = 'mission_resumed'
+            response.current_state = self._mission_state
+            return response
+        if cmd == 'START':
+            cfg_path = Path(request.mission_config_path or str(self.get_parameter('mission_config').value))
+            if not cfg_path.is_file():
+                response.accepted = False
+                response.message = f'mission_config_not_found: {cfg_path}'
+                response.current_state = self._mission_state
+                return response
+            out_dir = Path(str(self.get_parameter('output_dir').value))
+            report, _ = self.run_mission_from_config(cfg_path, out_dir)
+            response.accepted = True
+            response.message = f'mission_{report.mission_state.lower()}'
+            response.current_state = report.mission_state
+            return response
+        response.accepted = False
+        response.message = f'unsupported_command: {cmd}'
+        response.current_state = self._mission_state
+        return response
+
+
+def main(args=None) -> None:
+    rclpy.init(args=args)
+    node = InspectionMissionNode()
+    try:
+        if bool(node.get_parameter('auto_start').value):
+            cfg = Path(str(node.get_parameter('mission_config').value))
+            out = Path(str(node.get_parameter('output_dir').value))
+            if cfg.is_file():
+                node.run_mission_from_config(cfg, out)
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
+
+
+if __name__ == '__main__':
+    main()

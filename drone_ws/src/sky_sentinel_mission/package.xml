@@ -22,7 +22,9 @@
   <exec_depend>sky_sentinel_exploration</exec_depend>
   <exec_depend>sky_sentinel_mapping</exec_depend>
   <exec_depend>sky_sentinel_motion</exec_depend>
+  <exec_depend>sky_sentinel_msgs</exec_depend>
   <exec_depend>sky_sentinel_navigation</exec_depend>
+  <exec_depend>sky_sentinel_perception</exec_depend>
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>std_srvs</exec_depend>
   <exec_depend>visualization_msgs</exec_depend>

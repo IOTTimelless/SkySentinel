@@ -23,6 +23,7 @@ setup(
     entry_points={
         'console_scripts': [
             'mission_orchestrator_node = sky_sentinel_mission.mission_orchestrator_node:main',
+            'inspection_mission_node = sky_sentinel_mission.inspection_mission_node:main',
         ],
     },
 )
