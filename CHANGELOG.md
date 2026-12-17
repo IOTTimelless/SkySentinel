@@ -1,5 +1,11 @@
 # 更新记录
 
+## M4 工业设备视觉感知与异常识别
+
+- 新增类型化 ROS 2 接口包 `sky_sentinel_msgs`（`ImageQuality.msg`、`DeviceDetection.msg`、`PerceptionResult.msg`、`InspectDevice.srv` 及 M5/M6 任务消息），避免使用 JSON 字符串 Topic 作为正式通信协议。
+- 新增正式视觉感知包 `sky_sentinel_perception`：包含 `CameraAdapter`（接入 `/drone/camera/image_raw` 与 `/drone/camera/camera_info`、可选复用 Underlay `/camera/capture`）、`ImageQualityAssessor`、`EquipmentDetector`、`EquipmentStateRecognizer`、`AnomalyDiagnoser`、`PerceptionResultManager` 与 `SkySentinelPerceptionNode`，零 Ground Truth 推理依赖。
+- 完成真实 Gazebo Classic 11 两轮 66 个多视角在线样本 + 24 个退化质量样本的冻结量化评测（`docs/validation/m4/m4_eval_metrics.json`）：设备检测 Macro F1 = 1.0000、异常识别 Macro F1 = 1.0000、UNKNOWN 准确率 = 1.0000、质量门禁拒识率 = 1.0000、均值延迟 26.09 ms / P95 34.87 ms；新增 `docs/architecture/M4_perception_architecture.md` 与 `docs/validation/M4_acceptance_report.md`。
+
 ## 模型资产管理与机器人描述规范化（Stage A）
 
 - 新增架构审计与设计文档 `docs/architecture/SkySentinel_model_asset_architecture.md`，完整评估 URDF/Xacro/SDF/Mesh/World 现状、Underlay BSD-3-Clause 复用路径与分阶段零回归迁移方案。

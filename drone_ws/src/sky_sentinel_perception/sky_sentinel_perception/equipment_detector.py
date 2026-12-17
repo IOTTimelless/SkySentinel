@@ -19,7 +19,7 @@ def _hsv_masks(bgr: np.ndarray) -> dict:
     red = cv2.bitwise_or(red1, red2)
     green = cv2.inRange(hsv, (42, 110, 90), (88, 255, 255))
     white = cv2.inRange(hsv, (0, 0, 125), (180, 48, 255))
-    leak_blue = cv2.inRange(hsv, (92, 135, 130), (114, 255, 255))
+    leak_blue = cv2.inRange(hsv, (86, 130, 120), (116, 255, 255))
     return {
         'hsv': hsv,
         'orange': orange,
@@ -79,12 +79,18 @@ class EquipmentDetector:
             if roi_orange < self.cfg.valve_min_orange_pixels:
                 continue
             aspect = min(bw, bh) / max(bw, bh)
-            # Valve handwheel is roughly circular (viewed front or oblique: aspect >= 0.40)
-            if aspect < 0.35:
+            # Valve handwheel is roughly circular (viewed front or oblique: aspect >= 0.55)
+            if aspect < 0.55:
                 continue
-            # Handwheel is a ring, so fill ratio inside bbox is moderate (0.08 .. 0.75)
+            # Handwheel is a hollow ring, whereas orange barriers/toolboxes are solid rectangles.
             fill = roi_orange / float(max(1, bw * bh))
-            if fill < 0.05 or fill > 0.85:
+            if fill < 0.06 or fill > 0.52:
+                continue
+            # Verify hollow center (hub/spokes occupy small fraction of center core)
+            cx0, cx1 = x + int(bw * 0.35), x + int(bw * 0.65)
+            cy0, cy1 = y + int(bh * 0.35), y + int(bh * 0.65)
+            core = masks['orange'][cy0:cy1, cx0:cx1]
+            if core.size > 0 and float((core > 0).mean()) > 0.45:
                 continue
             # Prefer central-ish, larger handwheels
             size_score = min(1.0, roi_orange / 5000.0)

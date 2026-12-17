@@ -41,7 +41,7 @@ class EquipmentStateRecognizer:
             return StateAssessment('UNKNOWN', 'UNKNOWN', 0.2, evidence='valve_leak_roi_out_of_frame')
 
         roi = hsv[ry0:ry1, rx0:rx1]
-        leak_mask = cv2.inRange(roi, (92, 135, 130), (114, 255, 255))
+        leak_mask = cv2.inRange(roi, (86, 130, 120), (116, 255, 255))
         # Filter out long thin horizontal wall guide stripes (aspect > 4.5)
         contours, _ = cv2.findContours(leak_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         leak_px = 0
