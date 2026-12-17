@@ -7,7 +7,6 @@ from typing import List, Optional, Tuple
 
 from geometry_msgs.msg import Pose, PoseStamped
 from nav_msgs.msg import Odometry, Path as NavPath
-from quadrotor_msgs.msg import PositionCommand
 import rclpy
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
@@ -65,11 +64,11 @@ class InspectionMissionNode(Node):
     def __init__(self) -> None:
         super().__init__('sky_sentinel_inspection_mission_node')
         self.declare_parameter('mission_config', '')
-        self.declare_parameter('output_dir', '/workspace/SkySentinel/logs/m5_mission')
+        self.declare_parameter('output_dir', 'logs/m5_mission')
         self.declare_parameter('odom_topic', '/Odometry')
-        self.declare_parameter('pos_cmd_topic', '/planning/pos_cmd')
         self.declare_parameter('perception_service', '/sky_sentinel/perception/inspect_device')
-        self.declare_parameter('motion_interface', 'unified')  # unified | legacy_pos_cmd
+        # Mission owns sequencing only; movement is delegated through typed Motion services.
+        self.declare_parameter('motion_interface', 'unified')
         self.declare_parameter('motion_status_topic', '/sky_sentinel/motion/status')
         self.declare_parameter('motion_command_service', '/sky_sentinel/motion/command')
         self.declare_parameter('motion_execute_path_service', '/sky_sentinel/motion/execute_path')
@@ -88,6 +87,8 @@ class InspectionMissionNode(Node):
             float(self.get_parameter('origin_z').value),
         )
         self._motion_interface = str(self.get_parameter('motion_interface').value).strip().lower()
+        if self._motion_interface != 'unified':
+            raise ValueError('direct /planning/pos_cmd control is retired; use the unified Motion backend')
         self._auto_takeoff = bool(self.get_parameter('auto_takeoff').value)
         self._auto_land = bool(self.get_parameter('auto_land').value)
         self._navigator = None
@@ -110,7 +111,6 @@ class InspectionMissionNode(Node):
         self._active_scheduler: Optional[InspectionScheduler] = None
 
         odom_topic = str(self.get_parameter('odom_topic').value)
-        pos_cmd_topic = str(self.get_parameter('pos_cmd_topic').value)
         perc_srv = str(self.get_parameter('perception_service').value)
         motion_status_topic = str(self.get_parameter('motion_status_topic').value)
         motion_cmd_srv = str(self.get_parameter('motion_command_service').value)
@@ -122,7 +122,6 @@ class InspectionMissionNode(Node):
         self._motion_status_sub = self.create_subscription(
             MotionStatus, motion_status_topic, self._on_motion_status, 20, callback_group=self._cb_group
         )
-        self._cmd_pub = self.create_publisher(PositionCommand, pos_cmd_topic, 10)
         self._summary_pub = self.create_publisher(MissionSummary, '/sky_sentinel/mission/summary', 10)
         self._marker_pub = self.create_publisher(MarkerArray, '/sky_sentinel/mission/inspection_markers', 10)
         self._path_pub = self.create_publisher(NavPath, '/sky_sentinel/mission/planned_path', 10)
@@ -184,18 +183,6 @@ class InspectionMissionNode(Node):
     def current_pose(self) -> Optional[Tuple[float, float, float, float]]:
         with self._lock:
             return self._current_pose
-
-    def _publish_pos_cmd(self, x: float, y: float, z: float, yaw: float) -> None:
-        """Convert world ENU setpoint to camera_init frame for unified motion backend."""
-        cmd = PositionCommand()
-        cmd.header.stamp = self.get_clock().now().to_msg()
-        cmd.header.frame_id = 'camera_init'
-        cmd.position.x = float(x - self._origin[0])
-        cmd.position.y = float(y - self._origin[1])
-        cmd.position.z = float(z - self._origin[2])
-        cmd.yaw = float(yaw)
-        cmd.trajectory_flag = PositionCommand.TRAJECTORY_STATUS_READY
-        self._cmd_pub.publish(cmd)
 
     def _fly_segment_unified(
         self,
@@ -298,69 +285,10 @@ class InspectionMissionNode(Node):
         timeout_sec: float = 35.0,
         goal_id: str = 'segment',
     ) -> Tuple[bool, str]:
-        """Fly smoothly via unified Motion backend (preferred) or legacy /planning/pos_cmd."""
-        if self._motion_interface == 'unified' and self._motion_exec_client.service_is_ready():
-            return self._fly_segment_unified(waypoints, final_pose, speed_mps, timeout_sec, goal_id=goal_id)
-
-        wait_odom = time.monotonic() + 5.0
-        while self.current_pose() is None and time.monotonic() < wait_odom:
-            time.sleep(0.05)
-        start_pose = self.current_pose()
-        if start_pose is None:
-            return False, 'no_pose_feedback'
-
-        pts: List[Tuple[float, float, float, float]] = []
-        prev = start_pose
-        for wx, wy, wz in waypoints:
-            yaw = math.atan2(wy - prev[1], wx - prev[0]) if math.hypot(wx - prev[0], wy - prev[1]) > 0.05 else prev[3]
-            pts.append((wx, wy, wz, yaw))
-            prev = (wx, wy, wz, yaw)
-        pts.append(final_pose)
-
-        # Publish RViz planned path
-        path_msg = NavPath()
-        path_msg.header.frame_id = 'world'
-        path_msg.header.stamp = self.get_clock().now().to_msg()
-        for px, py, pz, _ in [start_pose] + pts:
-            ps = PoseStamped()
-            ps.header = path_msg.header
-            ps.pose.position.x, ps.pose.position.y, ps.pose.position.z = px, py, pz
-            path_msg.poses.append(ps)
-        self._path_pub.publish(path_msg)
-
-        dt = 0.05
-        deadline = time.monotonic() + timeout_sec
-        cur = start_pose
-        for gx, gy, gz, gyaw in pts:
-            dist = math.sqrt((gx - cur[0]) ** 2 + (gy - cur[1]) ** 2 + (gz - cur[2]) ** 2)
-            yaw_diff = abs(wrap_angle(gyaw - cur[3]))
-            steps = max(1, int(math.ceil(max(dist / max(0.2, speed_mps), yaw_diff / 1.1) / dt)))
-            for s in range(1, steps + 1):
-                if time.monotonic() > deadline:
-                    return False, 'navigation_timeout'
-                if self._active_scheduler and self._active_scheduler.cancelled:
-                    return False, 'mission_cancelled'
-                alpha = s / float(steps)
-                ix = cur[0] + (gx - cur[0]) * alpha
-                iy = cur[1] + (gy - cur[1]) * alpha
-                iz = cur[2] + (gz - cur[2]) * alpha
-                iyaw = wrap_angle(cur[3] + wrap_angle(gyaw - cur[3]) * alpha)
-                self._publish_pos_cmd(ix, iy, iz, iyaw)
-                time.sleep(dt)
-            cur = (gx, gy, gz, gyaw)
-
-        # Hold and verify feedback convergence
-        settle_deadline = min(deadline, time.monotonic() + 6.0)
-        while time.monotonic() < settle_deadline:
-            self._publish_pos_cmd(*final_pose)
-            time.sleep(0.05)
-            p = self.current_pose()
-            if p is not None:
-                pos_err = math.sqrt((p[0] - final_pose[0]) ** 2 + (p[1] - final_pose[1]) ** 2 + (p[2] - final_pose[2]) ** 2)
-                yaw_err = abs(wrap_angle(p[3] - final_pose[3]))
-                if pos_err <= 0.15 and yaw_err <= 0.08:
-                    return True, 'arrived_verified'
-        return False, 'pose_convergence_timeout'
+        """Execute a route through Navigation's typed Motion service contract."""
+        if not self._motion_exec_client.service_is_ready():
+            return False, 'motion_execute_path_unavailable'
+        return self._fly_segment_unified(waypoints, final_pose, speed_mps, timeout_sec, goal_id=goal_id)
 
     def call_perception(
         self,
@@ -374,8 +302,6 @@ class InspectionMissionNode(Node):
         # Give Gazebo camera 0.55s to render fresh frame at aligned hover pose
         t_wait = time.monotonic() + 0.55
         while time.monotonic() < t_wait:
-            if self._motion_interface != 'unified' or not self._motion_exec_client.service_is_ready():
-                self._publish_pos_cmd(*pose)
             time.sleep(0.05)
 
         req = InspectDevice.Request()

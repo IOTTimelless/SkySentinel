@@ -31,7 +31,7 @@ def generate_launch_description():
         DeclareLaunchArgument('px4_workdir', default_value=''),
         DeclareLaunchArgument('map_bt_path', default_value=''),
         DeclareLaunchArgument('mission_config', default_value=default_mission_cfg),
-        DeclareLaunchArgument('output_dir', default_value='/workspace/SkySentinel/logs/m6_mission'),
+        DeclareLaunchArgument('output_dir', default_value='logs/m6_mission'),
         DeclareLaunchArgument('max_speed_mps', default_value='2.5'),
         DeclareLaunchArgument('sitl_max_speed_mps', default_value='0.50'),
 

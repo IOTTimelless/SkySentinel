@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -eo pipefail
 
-underlay=/workspace/mid360-uav-sim/drone_ws/install/setup.bash
+underlay_root="${SKY_SENTINEL_UNDERLAY_ROOT:-/workspace/mid360-uav-sim}"
+underlay="$underlay_root/drone_ws/install/setup.bash"
 workspace=$(cd "$(dirname "$0")/../drone_ws" && pwd)
 
 if [[ ! -f "$underlay" || ! -d "$workspace/src" ]]; then

@@ -1,439 +1,50 @@
-# SkySentinel
-## Autonomous Industrial Inspection Drone System
+# SkySentinel — Autonomous Industrial Inspection UAV System
 
-**项目定位：基于 ROS 2、PX4、Gazebo 和三维感知技术的自主工业巡检无人机系统。**
+SkySentinel is a ROS 2, Gazebo Classic and PX4 SITL research system for autonomous inspection in industrial utility tunnels. It combines Mid-360 sensing, FAST-LIO2 localization, exploration, 3D navigation, typed motion backends, simulated equipment perception and multi-target mission reporting.
 
-**当前进度：[M2-Final](docs/validation/M2_Final_acceptance_report.md) 已在 A 区完成 Gazebo 运动学闭环验证。** 该结果不代表 PX4 飞行验收通过。下文列出项目目标和阶段验收条件，实际验证范围以各阶段报告为准。
+> **Evidence boundary:** KINEMATIC simulation, OBSERVE_ONLY telemetry and PX4 SITL_CONTROL are separate runtime modes. Historical acceptance records remain under [`docs/validation/`](docs/validation/); this project does not claim physical-flight acceptance.
 
-- 项目资料：[项目设计书](docs/SkySentinel_Project_Design_Book_V1.0.pdf) · [工程盘点](docs/development/M-1_inventory.md) · [环境接入](docs/development/M-1a_environment_plan.md) · [启动说明](docs/development/M-0.5_bringup.md)
-- 验收记录：[M0.5 感知](docs/validation/M0.5_acceptance_report.md) · [M0.6.3 受控运动](docs/validation/M0.6.3_acceptance_report.md) · [M1 探索](docs/validation/M1_acceptance_report.md) · [M2 演示录像](docs/validation/m2final/demo2/rviz.mp4)
+## Current capabilities
 
-项目风格：Sci-Fi Industrial / Futuristic Robotics
+- Gazebo industrial tunnel, modular robot description and independent equipment assets.
+- Underlay reuse for FAST-LIO2, FUEL/frontier exploration, OctoMap and layered planning.
+- Versioned map snapshots, route arbitration and dynamic replanning adapters.
+- Unified typed Mission → Navigation → Motion contract (`ExecutePath`, `MotionCommand`, `MotionStatus`).
+- KINEMATIC regression, OBSERVE_ONLY and safety-gated PX4 SITL motion backends.
+- Camera quality gating, device recognition, anomaly results and structured inspection reports.
+- Historical M0–M6 and Phase 2 evidence, tests and failure records.
 
-核心目标：构建一套能够在复杂工业环境中自主感知、探索、规划、导航、识别设备并完成巡检任务的无人机系统。
+## Quick start
 
----
+The project expects a verified ROS 2 Humble Underlay. Set its checkout if the default container path is unavailable:
 
-# 一、项目要解决什么问题？
+```bash
+export SKY_SENTINEL_UNDERLAY_ROOT=/workspace/mid360-uav-sim
+./scripts/build.sh
+source ./scripts/env.sh
+SKY_SENTINEL_MOTION_BACKEND=kinematic ./scripts/bringup.sh
+```
 
-传统工业巡检依赖人工进入工业管廊、设备间和复杂设施区域，对分散的工业设备进行检查。
+`observe_only` is read-only with respect to PX4 control. `sitl_control` requires an isolated, verified PX4 SITL environment and explicit safety gates:
 
-这种方式存在一些问题：
+```bash
+SKY_SENTINEL_MOTION_BACKEND=sitl_control ./scripts/bringup.sh px4_workdir:=/path/to/px4-instance
+```
 
-1. 部分工业环境空间狭窄、结构复杂。
-2. 设备分布不规则，人工巡检路线难以统一。
-3. 人工难以快速获取完整的三维环境信息。
-4. 巡检结果依赖人工记录，缺少统一的数据管理。
-5. 对复杂环境中的自主导航、避障和设备识别能力要求较高。
+These commands are entrypoints, not a claim that a fresh machine can reproduce the full environment. See [`dependencies/`](dependencies/), [`docs/architecture/overview.md`](docs/architecture/overview.md) and [`docs/roadmap/current_status.md`](docs/roadmap/current_status.md).
 
-SkySentinel 希望构建一个自主无人机巡检系统，通过三维感知、定位、探索、路径规划、视觉识别和任务管理，实现工业环境中的自动巡检。
+## Project structure
 
-本项目首先在 Gazebo 仿真环境中完成完整验证，为未来机器人自主系统研究和实际部署提供基础。
+- `drone_ws/src/`: ten formal ROS 2 packages.
+- `scripts/`: build, bringup and historical evidence/replay tools; long-running business logic lives in packages.
+- `config/`: system-level runtime inputs.
+- `docs/`: current architecture, interfaces, validation evidence and archived history.
+- `logs/`: experimental output; not a substitute for source or acceptance records.
 
-# 二、最终希望实现什么效果？
+## Status and limitations
 
-这是整个项目最重要的目标。
+The latest repository history records Phase 2 SITL inspection evidence and a 10-package clean build. The current checkout has not been re-built or run in this governance pass because the available environment lacks the ROS 2 runtime and `pytest`. GCS is not represented by a formal `apps/ground_station` package in this checkout. Open technical debt and exact validation boundaries are tracked in [`docs/validation/engineering_consolidation_report.md`](docs/validation/engineering_consolidation_report.md).
 
-最终演示场景：
+## Documentation and attribution
 
-一架无人机部署在科幻工业管廊内部的起降平台。
-
-操作人员只需要选择巡检任务并启动系统。
-
-随后无人机能够：
-
-1. 自主启动并检查传感器和飞控状态。
-2. 利用 Mid-360 感知周围三维环境。
-3. 利用 FAST-LIO2 完成实时定位与建图。
-4. 自主探索尚未观测的工业区域。
-5. 根据地图和任务要求选择巡检目标。
-6. 通过三维路径规划和避障到达目标区域。
-7. 识别工业设备并采集图像。
-8. 判断设备是否存在异常。
-9. 记录设备位置、图像、检测结果和时间。
-10. 完成巡检后自主返回起降平台。
-11. 生成完整的工业巡检任务报告。
-
-最终演示应该包含：
-
-- 科幻工业风格 Gazebo 世界。
-- 无人机实时三维运动。
-- Mid-360 点云感知。
-- FAST-LIO2 实时建图。
-- 无人机真实估计轨迹。
-- 自主探索过程。
-- 三维路径规划和动态避障。
-- 工业设备视觉识别。
-- 巡检结果与异常告警。
-- 任务进度和状态监控。
-- 最终巡检报告。
-
-**最终效果不是一架能够飞行的无人机，而是一套能够自主完成工业巡检任务的机器人系统。**
-
----
-
-# 三、总体开发路线
-
-## 阶段一：M0.1–M0.4
-### 工业场景与仿真世界建设
-
-<badge>已完成</badge>
-
-**阶段目标：建立一个具有实际工业结构的无人机仿真环境。**
-
-主要成果：
-
-- 科幻工业管廊 Gazebo World。
-- 工业设备、管线和环境结构。
-- 三维障碍物和碰撞模型。
-- 无人机起降区域。
-- 可扩展的场景模型和资源体系。
-- 独立 SkySentinel 工程与 Git 管理。
-
-**验收条件：**
-
-- 世界能够稳定加载。
-- 无人机能够正常生成。
-- 工业场景具有可辨识的空间结构。
-- 视觉模型与碰撞模型基本一致。
-- 障碍物能够参与物理碰撞检测。
-- 场景能够重复启动。
-- 原有仿真工程保持独立，不被破坏。
-
-## 阶段二：M0.5
-### PX4、Mid-360、FAST-LIO 接入
-
-<badge>已完成</badge>
-
-**阶段目标：建立完整的无人机仿真、感知和定位基础设施。**
-
-主要成果：
-
-- PX4 SITL 飞控。
-- Micro XRCE-DDS Agent。
-- Mid-360 LiDAR。
-- IMU 数据链路。
-- FAST-LIO2 定位与建图。
-- ROS 2 TF 坐标变换。
-- Gazebo 与 ROS 2 通信。
-- 独立启动和停止机制。
-
-**验收条件：**
-
-- PX4 能够正常启动。
-- LiDAR 和 IMU 数据持续输出。
-- FAST-LIO2 能够正常处理传感器数据。
-- 点云地图能够生成。
-- TF 链路完整。
-- PX4 能够接收定位信息。
-- 整套环境能够重复启动和停止。
-
-## 阶段三：M0.6.1–M0.6.3
-### 定位验证、运动控制与飞行系统
-
-<badge color="success">M0.6.1、M0.6.2 已完成</badge> <badge color="info">M0.6.3：正常运动通过，失效保护整体验收仍受阻</badge>
-
-**阶段目标：建立可靠的无人机运动控制系统，使无人机能够按照指定轨迹完成受控飞行。**
-
-主要成果：
-
-- Ground Truth 时间同步。
-- FAST-LIO2 定位精度修复。
-- 坐标系与参考原点管理。
-- 三维碰撞包络检查。
-- PX4 运行时版本和安全预检。
-- 独立运动控制适配器。
-- 运动状态机。
-- 轨迹管理与安全监测。
-- 实时遥测和轨迹评价。
-- RViz2 运动可视化。
-
-**M0.6.3 最终验收条件：**
-
-1. 无人机能够完成受控解锁和起飞。
-2. 能够稳定悬停。
-3. 能够按照指定轨迹移动。
-4. 能够返回起降区域。
-5. 能够完成降落。
-6. 运动过程能够持续记录 Ground Truth、FAST-LIO 和 PX4 数据。
-7. 能够量化定位误差和轨迹跟踪误差。
-8. 能够在 SITL 中验证关键异常情况下的 PX4 失效保护。
-9. 所有控制状态转换都有真实飞控反馈。
-10. 整套流程可以重复运行并生成实验报告。
-
-本阶段完成后，SkySentinel 将拥有一套经过验证的无人机运动控制基础。
-
-## 阶段四：M1
-### 自主探索算法
-
-**阶段目标：让无人机能够主动探索未知的三维工业环境，而不是依赖人工指定完整飞行路线。**
-
-主要研究方向：
-
-- Frontier-based Exploration。
-- FUEL 等无人机自主探索方法。
-- 未知区域检测。
-- 探索目标选择。
-- 信息增益评价。
-- 探索路径管理。
-- 已访问区域管理。
-- 探索终止条件。
-
-AI 可以根据现有仿真环境和算法特点，自主选择合适的开源算法或设计实现方案。
-
-**最终效果：**
-
-无人机进入一个尚未完整观测的工业区域，通过传感器获取环境信息，自主选择下一个探索目标，并持续更新三维地图。
-
-**验收条件：**
-
-- 不需要人工逐点指定探索路线。
-- 能够根据当前地图识别未知区域。
-- 能够自主选择探索目标。
-- 能够完成多轮探索与目标更新。
-- 地图覆盖率持续提高。
-- 不会无限重复探索已经充分观测的区域。
-- 达到终止条件后能够结束探索并返回起点。
-- 能够统计探索覆盖率、路径长度和任务耗时。
-
-## 阶段五：M2
-### 三维路径规划与自主避障
-
-**阶段目标：让无人机能够在复杂三维工业环境中规划可执行路径，并在环境变化时调整路线。**
-
-主要研究方向：
-
-- 三维环境地图。
-- 体素地图与障碍物表达。
-- 3D A* 等全局路径规划。
-- 局部路径规划。
-- 轨迹优化。
-- 障碍物膨胀。
-- 动态障碍物检测。
-- 在线路径重规划。
-- 轨迹平滑和运动约束。
-
-具体算法由 AI 根据环境复杂度、计算资源和现有 ROS 2 架构选择。
-
-**最终效果：**
-
-无人机获得一个探索目标后，能够在三维工业管廊中自主规划路径，绕过管线、支架、墙体和其他障碍物，到达目标区域。
-
-如果原有路线被阻挡，能够重新规划。
-
-**验收条件：**
-
-- 能够根据三维地图生成路径。
-- 路径满足无人机运动学约束。
-- 路径通过几何碰撞检查。
-- 能够绕开预先存在的障碍物。
-- 环境发生变化时能够触发重规划。
-- 规划路径能够交给 M0.6 运动控制系统执行。
-- 能够评价路径长度、规划耗时和碰撞情况。
-
-## 阶段六：M3
-### 自主导航闭环
-
-**阶段目标：将自主探索、三维路径规划、轨迹控制和实时感知整合为完整的自主导航系统。**
-
-这是整个项目从独立算法模块走向完整自主机器人的关键阶段。
-
-主要组成：
-
-- 环境感知。
-- 实时定位与建图。
-- 自主探索。
-- 目标选择。
-- 全局路径规划。
-- 局部避障。
-- 轨迹跟踪。
-- PX4 控制。
-- 状态反馈。
-- 异常处理。
-- 任务完成与返航。
-
-**最终效果：**
-
-无人机只接收一个探索或导航任务，不需要人工指定每一段路线。
-
-它能够：
-
-感知环境 → 更新地图 → 选择目标 → 规划路径 → 执行运动 → 获取反馈 → 重新规划 → 完成任务。
-
-**验收条件：**
-
-- 自主探索能够调用路径规划。
-- 路径规划能够驱动实际 SITL 运动。
-- 运动反馈能够更新导航状态。
-- 地图变化能够触发重新规划。
-- 遇到障碍物能够避让。
-- 定位或通信异常能够进入规定的安全处理流程。
-- 能够完成指定区域的自主导航任务。
-- 能够在没有人工中途干预的情况下完成任务和返航。
-
-## 阶段七：M4–M6
-### 工业设备识别与自主巡检
-
-**阶段目标：让无人机从自主导航平台升级为真正能够完成工业巡检任务的机器人。**
-
-主要研究方向：
-
-- 工业设备检测与识别。
-- 视觉感知。
-- 设备位置估计。
-- 巡检观察点规划。
-- 设备状态识别。
-- 异常检测。
-- 图像采集与管理。
-- 巡检任务调度。
-- 多设备巡检。
-- 巡检报告生成。
-
-设备类型、识别模型和检测方式由 AI 根据项目场景及可用模型自主调研和选择。
-
-**最终效果：**
-
-无人机能够自主进入工业管廊，探索环境，识别指定设备，飞到合适的观察位置，采集图像，分析设备状态，并完成巡检任务。
-
-例如，能够识别指定设备，判断其外观或仪表状态是否存在异常，并保留对应图像和位置证据。
-
-**验收条件：**
-
-- 能够识别配置中指定的巡检目标。
-- 能够估计目标在环境中的位置。
-- 能够生成可执行的观察位置。
-- 能够自主到达观察位置。
-- 能够完成图像采集。
-- 能够输出设备状态或异常检测结果。
-- 能够保存图像、位置、时间和检测结果。
-- 能够完成多个巡检目标的任务管理。
-- 能够自主返航。
-- 能够生成结构化巡检报告。
-
----
-
-# 四、最终项目验收：SkySentinel Industrial Inspection Demo
-
-最终项目必须完成一个完整的工业巡检演示。
-
-## 演示场景
-
-一个具有科幻工业风格的三维管廊环境。
-
-环境包含：
-
-- 工业管道。
-- 支撑结构。
-- 设备平台。
-- 巡检目标。
-- 不同高度的空间结构。
-- 未知或未观测区域。
-- 可供无人机通行的空间。
-
-## 演示流程
-
-**第一步：任务启动**
-
-操作人员选择巡检区域和任务目标。
-
-**第二步：自主探索**
-
-无人机启动感知系统，建立环境地图并探索未知区域。
-
-**第三步：自主导航**
-
-根据地图规划三维路径，绕过障碍物，前往巡检目标。
-
-**第四步：设备识别**
-
-识别目标设备，选择合适的观察位置并采集图像。
-
-**第五步：异常检测**
-
-分析设备状态，输出正常、异常或无法确定的检测结论。
-
-**第六步：自主返航**
-
-完成巡检后返回起降区域并降落。
-
-**第七步：报告生成**
-
-输出包含巡检目标、图像证据、设备状态、异常信息、运动轨迹和任务统计的完整报告。
-
-## 最终验收标准
-
-1. 整套系统能够从规定入口独立启动。
-2. 不需要人工逐点控制无人机。
-3. 能够完成环境感知和自主探索。
-4. 能够完成三维路径规划和避障。
-5. 能够完成自主运动和返航。
-6. 能够识别指定工业设备。
-7. 能够完成设备状态检测。
-8. 能够生成可追溯的巡检报告。
-9. 无碰撞完成规定的演示任务。
-10. 能够在相同配置下重复运行，保留完整实验数据。
-11. 最终演示具有完整的三维可视化和任务展示效果。
-
-最终验收前，需要确定具体的探索覆盖率、定位误差、轨迹误差、设备识别准确率和任务完成率阈值，并在正式测试前冻结，不得在看到结果后随意调整。
-
----
-
-# 五、AI 编程代理的工作原则
-
-本项目的具体技术实现不在总体规划中提前限定。
-
-Codex 或其他 AI 编程代理负责：
-
-1. 阅读现有项目结构和 AGENTS.md。
-2. 调研当前阶段最合适的开源算法和技术方案。
-3. 设计合理的系统架构。
-4. 决定必要的软件包、模块和接口。
-5. 完成代码实现。
-6. 完成自动化测试和仿真验证。
-7. 主动修复实现中发现的问题。
-8. 维护技术文档。
-9. 按功能拆分 Git Commit。
-10. 汇报阶段验收结果。
-
-允许 AI 自主决定实现细节，但必须遵守：
-
-- 不随意修改已经验收的前置阶段。
-- 不破坏原有仿真工程和 underlay。
-- 不擅自扩大项目范围。
-- 不用 Mock 结果冒充真实仿真结果。
-- 不用静态分析冒充动态测试。
-- 不用仿真通过冒充真实硬件验证。
-- 所有重大修改必须有测试和 Git 记录。
-- 涉及真实运动控制、安全配置和外部操作时遵循授权要求。
-
-每个大阶段只需要提交：
-
-- 阶段实现成果。
-- 关键架构说明。
-- 运行方式。
-- 测试结果。
-- 演示证据。
-- Git 版本记录。
-- 未解决问题。
-
-不要求每个小功能都单独向用户汇报和审批。
-
----
-
-# 六、项目管理原则
-
-SkySentinel 采用阶段式开发。
-
-每个阶段有三个状态：
-
-- IN PROGRESS：开发中。
-- ACCEPTED：验收通过。
-- BLOCKED：存在影响后续阶段的关键问题。
-
-前置阶段通过后进入下一阶段。
-
-如果发现非关键优化问题，记录到技术债务，不无限期阻塞主线。
-
-如果发现安全、定位、控制或核心功能缺陷，则必须解决后才能进入依赖该能力的阶段。
-
-**项目最终目标保持不变：构建一套能够在复杂工业环境中自主探索、导航、识别设备、完成巡检并生成报告的无人机自主系统。**
+Start with [`docs/README.md`](docs/README.md). Third-party reuse and license notes are maintained in package documentation, including [`sky_sentinel_description/THIRD_PARTY_LICENSES.md`](drone_ws/src/sky_sentinel_description/THIRD_PARTY_LICENSES.md). The root project license is intentionally not selected by this consolidation pass.

@@ -139,3 +139,9 @@
 - 完成原工程 `/data/workspace/mid360-uav-sim` 中 Mode A（FUEL / Frontier / LKH TSP / Kinodynamic A* / B-spline / `traj_server`）与 Mode B（OctoMap / 六层高度地图 / 3D A* / APF / Global Replan / `/camera/capture` 拍照服务）只读源码审计与 A/B/C/D 复用分类，零修改原工程。
 - 新增 SkySentinel Overlay 包 `sky_sentinel_exploration` 与启动入口 `scripts/m1_mode_a_start.{py,sh}`：通过 Underlay 直接复用原有 Mode A 核心算法并适配 40m×28m×4.5m 工业管廊参数（自动生成独立 LKH `single.par` 修复原硬编码路径段错误），补齐探索历史记录、A–H 区域覆盖率与探索效率评价、确定性终止策略以及 `enable_real_control: false` / 零 PX4 控制发布者与 Mode A/B 互斥审计。
 - 完成 12 项 M1 单元测试（M0.6.2 27 项无回归）、真实 Gazebo 工业管廊多区域闭环探索实验（75s 生成 94 条 B-spline 轨迹、航程 55.77 m、覆盖 441.5 m² / 54.24%、效率 5.58 m²/s、零 PX4 控制）及真实 M0.5 静止 SITL + FAST-LIO2 在线接入验证。见 [M1 审计与复用方案](docs/validation/M1_mode_a_b_audit_and_reuse.md) 与 [M1 验收报告](docs/validation/M1_acceptance_report.md)。
+
+## Engineering consolidation (2026-12-17)
+
+- 收敛正式 Mission 的运动职责：移除 `/planning/pos_cmd` 业务直控和本地插值后备链路，统一使用 `ExecutePath`、`MotionCommand` 和 `MotionStatus`。
+- 新增 `scripts/bringup.sh` 作为 KINEMATIC、OBSERVE_ONLY、SITL_CONTROL 的统一入口；环境和构建脚本支持 `SKY_SENTINEL_UNDERLAY_ROOT`。
+- 建立 `docs/architecture/overview.md`、文档索引、当前状态、依赖复现边界和工程治理验收报告。

@@ -1,0 +1,20 @@
+name: repository-consistency
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Python syntax
+        run: python -m compileall -q drone_ws/src scripts --exclude __pycache__
+      - name: Architecture boundaries
+        run: python scripts/check_engineering_consistency.py
+      - name: Shell syntax
+        run: bash -n scripts/*.sh

@@ -24,7 +24,7 @@ class SkySentinelPerceptionNode(Node):
         self.declare_parameter('capture_service', '/camera/capture')
         self.declare_parameter('use_underlay_capture_service', False)
         self.declare_parameter('max_frame_age_sec', 2.0)
-        self.declare_parameter('default_output_dir', '/workspace/SkySentinel/logs/perception_artifacts')
+        self.declare_parameter('default_output_dir', 'logs/perception_artifacts')
         self.declare_parameter('publish_annotated_image', True)
         self.declare_parameter('publish_markers', True)
         self.declare_parameter('model_name', 'skysentinel_cv_multi_expert')

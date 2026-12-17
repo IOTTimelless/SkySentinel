@@ -5,7 +5,7 @@ sky_sentinel_perception_node:
     capture_service: /camera/capture
     use_underlay_capture_service: false
     max_frame_age_sec: 2.0
-    default_output_dir: /workspace/SkySentinel/logs/perception_artifacts
+    default_output_dir: logs/perception_artifacts
     publish_annotated_image: true
     publish_markers: true
     model_name: skysentinel_cv_multi_expert

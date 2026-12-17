@@ -1,0 +1,19 @@
+# Only versions evidenced by repository documentation are listed. Unknown values stay explicit.
+os:
+  distribution: Ubuntu 22.04
+ros:
+  distribution: Humble
+simulation:
+  gazebo_classic: "11 (recorded; verify on target host)"
+  px4: "v1.14.3 (recorded in Phase 2 evidence; verify binary before SITL_CONTROL)"
+  micro_xrce_dds_agent: "v2.4.2 (recorded path; verify installation)"
+algorithms:
+  fast_lio2: recorded_underlay
+  fuel: recorded_underlay
+  octomap: recorded_underlay
+  layered_global_planner: recorded_underlay
+python:
+  lock_status: unpinned
+notes:
+  - Unknown Underlay commits are intentionally not invented.
+  - See dependencies/README.md for clean-overlay and fresh-environment boundaries.

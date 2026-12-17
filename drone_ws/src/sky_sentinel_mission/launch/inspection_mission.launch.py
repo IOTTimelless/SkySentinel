@@ -14,7 +14,7 @@ def generate_launch_description():
 
     return LaunchDescription([
         DeclareLaunchArgument('mission_config', default_value=default_cfg),
-        DeclareLaunchArgument('output_dir', default_value='/workspace/SkySentinel/logs/m5_mission'),
+        DeclareLaunchArgument('output_dir', default_value='logs/m5_mission'),
         DeclareLaunchArgument('auto_start', default_value='false'),
         DeclareLaunchArgument('use_sim_time', default_value='true'),
         DeclareLaunchArgument('motion_interface', default_value='unified'),
