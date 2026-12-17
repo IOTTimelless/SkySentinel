@@ -1,0 +1,8 @@
+# Mission control command (start / pause / resume / cancel).
+string command            # START | PAUSE | RESUME | CANCEL
+string mission_id
+string mission_config_path
+---
+bool accepted
+string message
+string current_state

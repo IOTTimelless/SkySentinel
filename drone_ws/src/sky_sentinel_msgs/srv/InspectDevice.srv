@@ -1,0 +1,11 @@
+# Request an on-demand visual inspection from the latest camera frame.
+string inspection_id
+string device_id          # Correlation tag only; perception inference ignores it
+string expected_device_type # Optional hint for post-check logging only; never used to fabricate detection
+bool save_artifacts
+string output_dir
+geometry_msgs/PoseStamped camera_pose_world
+---
+bool success
+string message
+PerceptionResult result

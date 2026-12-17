@@ -1,0 +1,30 @@
+sky_sentinel_perception_node:
+  ros__parameters:
+    image_topic: /drone/camera/image_raw
+    camera_info_topic: /drone/camera/camera_info
+    capture_service: /camera/capture
+    use_underlay_capture_service: false
+    max_frame_age_sec: 2.0
+    default_output_dir: /workspace/SkySentinel/logs/perception_artifacts
+    publish_annotated_image: true
+    publish_markers: true
+    model_name: skysentinel_cv_multi_expert
+    model_version: "1.0.0"
+
+    # Image Quality Assessment thresholds (tuned for Sci-Fi dark industrial tunnel)
+    min_image_width: 320
+    min_image_height: 240
+    min_sharpness_laplacian: 45.0
+    min_mean_brightness: 22.0
+    max_mean_brightness: 225.0
+    max_underexposed_ratio: 0.65
+    max_overexposed_ratio: 0.45
+    max_occlusion_ratio: 0.65
+
+    # Detection & state thresholds
+    min_detection_confidence: 0.50
+    gauge_overpressure_mpa: 8.0
+    valve_min_orange_pixels: 900
+    valve_leak_min_pixels: 25
+    cabinet_indicator_min_pixels: 45
+    cabinet_door_open_orange_min_pixels: 40
