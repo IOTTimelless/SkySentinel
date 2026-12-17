@@ -7,6 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 import math
+import os
 from pathlib import Path
 from typing import Optional
 
@@ -67,7 +68,16 @@ def find_repo_root() -> Optional[Path]:
     return None
 
 
+def find_underlay_root() -> Path:
+    """Resolve the read-only Underlay root from SKY_SENTINEL_UNDERLAY_ROOT or default path."""
+    env_val = os.environ.get('SKY_SENTINEL_UNDERLAY_ROOT', '').strip()
+    if env_val:
+        return Path(env_val)
+    return Path('/workspace/mid360-uav-sim')
+
+
 REPO_ROOT = find_repo_root() or Path(__file__).resolve().parent.parent
+UNDERLAY_ROOT = find_underlay_root()
 
 
 class AdapterMode(str, Enum):

@@ -212,9 +212,11 @@ def run_live_preflight(policy_path: Path, px4_root: Path, px4_workdir: Path | No
 
 
 def main() -> None:
+    from sky_sentinel_motion.common import UNDERLAY_ROOT, get_motion_config_dir
+
     parser = argparse.ArgumentParser()
-    parser.add_argument('--policy', default='/workspace/SkySentinel/config/m061r2/px4_safety_policy.json')
-    parser.add_argument('--px4-root', default='/workspace/mid360-uav-sim/PX4-Autopilot')
+    parser.add_argument('--policy', default=str(get_motion_config_dir() / 'px4_safety_policy.json'))
+    parser.add_argument('--px4-root', default=str(UNDERLAY_ROOT / 'PX4-Autopilot'))
     parser.add_argument('--px4-workdir', default=None, help='Running PX4 SITL instance working directory')
     args = parser.parse_args()
 

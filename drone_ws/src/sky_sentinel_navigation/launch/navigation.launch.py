@@ -18,7 +18,9 @@ def generate_launch_description():
         DeclareLaunchArgument('map_bt_path', default_value=''),
         DeclareLaunchArgument('use_sim_time', default_value='true'),
         DeclareLaunchArgument('start_underlay_apf', default_value='true'),
-        DeclareLaunchArgument('start_replan_manager', default_value='true'),
+        # NOTE: my_mission/global_replan_manager is not registered in the current Underlay entry_points;
+        # keep disabled by default unless an Underlay providing it is explicitly used.
+        DeclareLaunchArgument('start_replan_manager', default_value='false'),
         Node(
             package='sky_sentinel_navigation',
             executable='planning_worker_node',

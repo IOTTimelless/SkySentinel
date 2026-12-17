@@ -70,7 +70,12 @@ class PlanningWorkerNode(Node):
         )
 
     def solve(self, msg: String) -> None:
-        req = json.loads(msg.data)
+        try:
+            req = json.loads(msg.data)
+            revision = req["revision"]
+        except (ValueError, KeyError, TypeError) as exc:
+            self.get_logger().error(f"Ignoring malformed planning request: {exc}")
+            return
         self.vol.reset_to_base()
         self.vol.apply_occupied_keys(
             req.get("keys", []), invalidate_column_free=self.shadow
@@ -87,11 +92,15 @@ class PlanningWorkerNode(Node):
                     break
         payload = dict(
             goal_id=req.get("goal_id", ""),
-            revision=req["revision"],
+            revision=revision,
             route=route,
             generated=time.monotonic(),
         )
         self.pub.publish(String(data=json.dumps(payload)))
+
+    def destroy_node(self) -> bool:
+        self.planner.close()
+        return super().destroy_node()
 
 
 def main(args=None):

@@ -103,6 +103,7 @@ class InspectionMissionNode(Node):
                 self.get_logger().warn(f'Failed to initialize MissionNavigator({map_bt}): {exc}')
 
         self._lock = Lock()
+        self._mission_active = False
         self._cb_group = ReentrantCallbackGroup()
         self._current_pose: Optional[Tuple[float, float, float, float]] = None
         self._latest_motion_status: Optional[MotionStatus] = None
@@ -551,11 +552,22 @@ class InspectionMissionNode(Node):
                 response.message = f'mission_config_not_found: {cfg_path}'
                 response.current_state = self._mission_state
                 return response
+            with self._lock:
+                if self._mission_active:
+                    response.accepted = False
+                    response.message = 'mission_already_running'
+                    response.current_state = self._mission_state
+                    return response
+                self._mission_active = True
             out_dir = Path(str(self.get_parameter('output_dir').value))
-            report, _ = self.run_mission_from_config(cfg_path, out_dir)
-            response.accepted = True
-            response.message = f'mission_{report.mission_state.lower()}'
-            response.current_state = report.mission_state
+            try:
+                report, _ = self.run_mission_from_config(cfg_path, out_dir)
+                response.accepted = True
+                response.message = f'mission_{report.mission_state.lower()}'
+                response.current_state = report.mission_state
+            finally:
+                with self._lock:
+                    self._mission_active = False
             return response
         response.accepted = False
         response.message = f'unsupported_command: {cmd}'

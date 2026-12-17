@@ -6,11 +6,11 @@ from pathlib import Path
 import re
 import subprocess
 
-from sky_sentinel_motion.common import get_motion_config_dir
+from sky_sentinel_motion.common import REPO_ROOT, UNDERLAY_ROOT, get_motion_config_dir
 from sky_sentinel_motion.px4_preflight import run_live_preflight
 
-ROOT = Path('/workspace/SkySentinel')
-PX4 = Path('/workspace/mid360-uav-sim/PX4-Autopilot')
+ROOT = REPO_ROOT
+PX4 = UNDERLAY_ROOT / 'PX4-Autopilot'
 BIN = PX4 / 'build/px4_sitl_default/bin'
 BASE = Path('/tmp/skysentinel-m05-1000')
 TRAJ = get_motion_config_dir() / 'candidate_trajectory.json'
@@ -54,7 +54,7 @@ class Instance:
         marker = json.loads((BASE/'supervisor.json').read_text())
         self.parent = Path('/proc', str(marker['pid']))
         require(self.parent.joinpath('stat').read_text().split()[21] == str(marker['start_time']) and
-                b'/workspace/SkySentinel/scripts/m0_5_start.py\0' in (self.parent/'cmdline').read_bytes(), 'supervisor')
+                str(ROOT / 'scripts/m0_5_start.py').encode() + b'\0' in (self.parent/'cmdline').read_bytes(), 'supervisor')
         self.procs = {}
         for p in Path('/proc').glob('[0-9]*'):
             try:

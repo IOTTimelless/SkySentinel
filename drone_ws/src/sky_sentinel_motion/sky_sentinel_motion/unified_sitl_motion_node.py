@@ -1067,7 +1067,7 @@ class UnifiedSITLMotionNode(Node):
                 self._abort_phase = AbortPhase.HANDOVER_REQUESTED
             except Exception as exc:
                 self._state_detail = f'{self._state_detail} (land_req_failed:{exc})'
-                self._abort_phase = AbortPhase.AWAITING_PX4_CONFIRMATION
+                # Keep MISSION_ABORTED so the next tick retries handover instead of masking failure.
         elif self._abort_phase in (AbortPhase.HANDOVER_REQUESTED, AbortPhase.AWAITING_PX4_CONFIRMATION):
             self.adapter.poll_command_lifecycle(sim_s)
             if vs.nav_state in (PX4Constants.NAVIGATION_STATE_AUTO_LAND, PX4Constants.NAVIGATION_STATE_DESCEND):
@@ -1127,6 +1127,8 @@ def main(args=None) -> None:
     except KeyboardInterrupt:
         pass
     finally:
+        node._timer.cancel()
+        executor.shutdown()
         try:
             summary = node.recorder.evaluate()
             if node.recorder.output_dir is not None:

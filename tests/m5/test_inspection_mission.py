@@ -154,3 +154,44 @@ def test_mission_cancel_and_checkpoint_resume(tmp_path: Path):
     assert rep2.completed_devices == 3
     assert len(calls_resumed) == 2
     assert calls[0] not in calls_resumed
+
+
+def test_engine_pause_waits_and_resumes_without_early_return_home():
+    import threading
+    import time as _time
+
+    targets = _make_targets()[:2]
+    sched = InspectionScheduler('m5_pause_resume', targets)
+    visited = []
+    home_calls = []
+
+    def ok_nav(t, _p):
+        return True, 'ok'
+
+    def ok_align(t, _p):
+        return True, 'ok'
+
+    def pause_after_first(insp_id, t, _p):
+        visited.append(t.device_id)
+        if len(visited) == 1:
+            sched.pause()
+
+            def _resume_later():
+                _time.sleep(0.15)
+                sched.resume()
+
+            threading.Thread(target=_resume_later, daemon=True).start()
+        return PerceptionSnapshot(True, insp_id, t.device_type, 'DETECTED', 'NORMAL', 'NONE', 'NORMAL', 0.9, quality_acceptable=True)
+
+    def return_home(_h):
+        home_calls.append(len(visited))
+        return True, 'home'
+
+    exec_ = DeviceInspectionExecutor(ObservationPlanner(), ok_nav, ok_align, pause_after_first)
+    eng = InspectionMissionEngine(sched, exec_, return_home)
+    rep, _ = eng.run(resume_checkpoint=False)
+    assert rep.mission_state == 'COMPLETED'
+    assert rep.completed_devices == 2
+    assert len(visited) == 2
+    # Must NOT return home early during pause; home is only called after both targets finish.
+    assert home_calls == [2]

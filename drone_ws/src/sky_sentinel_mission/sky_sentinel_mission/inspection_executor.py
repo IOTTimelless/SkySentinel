@@ -262,6 +262,9 @@ class InspectionMissionEngine:
             if self.scheduler.cancelled:
                 self.events.append({'event': 'mission_cancelled', 't': self.clock_fn()})
                 break
+            if self.scheduler.paused:
+                time.sleep(0.05)
+                continue
             target = self.scheduler.next_target()
             if target is None:
                 break

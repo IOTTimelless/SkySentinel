@@ -130,7 +130,7 @@ class GazeboKinematicDriver(Node):
         self.create_service(MotionCommand, "/sky_sentinel/motion/command", self._handle_motion_command)
         self.create_service(ExecutePath, "/sky_sentinel/motion/execute_path", self._handle_execute_path)
 
-        self.create_timer(0.05, self._step)  # 20 Hz kinematic update + Odom + TF + MotionStatus
+        self._step_timer = self.create_timer(0.05, self._step)  # 20 Hz kinematic update + Odom + TF + MotionStatus
         self.get_logger().info(
             "GazeboKinematicDriver started (NO PX4 control; unified /sky_sentinel/motion/* enabled; entity=%s, init_cam=%s)"
             % (self.entity_name, self.pos_cam)
@@ -257,7 +257,7 @@ class GazeboKinematicDriver(Node):
         return resp
 
     def _pos_cmd_cb(self, msg: PositionCommand) -> None:
-        if not self._external_traj_enabled and self.tracker.active_request is not None:
+        if (not self._external_traj_enabled) or (self.tracker.active_request is not None):
             return
         if msg.trajectory_flag == PositionCommand.TRAJECTORY_STATUS_EMPTY:
             return
@@ -439,8 +439,9 @@ def main(args: Optional[List[str]] = None) -> None:
     except KeyboardInterrupt:
         pass
     finally:
+        node._step_timer.cancel()
+        node.destroy_node()
         if rclpy.ok():
-            node.destroy_node()
             rclpy.shutdown()
 
 

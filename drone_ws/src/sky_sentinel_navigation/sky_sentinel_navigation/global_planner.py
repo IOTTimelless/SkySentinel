@@ -37,6 +37,15 @@ class LayeredPlannerAdapter:
         self.node.robot_radius = self.node.obstacle_margin = 0.0  # Already enforced by Volume EDT
         self._active = None
 
+    def close(self) -> None:
+        """Destroy the underlying ROS 2 planner node cleanly."""
+        if getattr(self, 'node', None) is not None:
+            try:
+                self.node.destroy_node()
+            except Exception:
+                pass
+            self.node = None
+
     @property
     def active(self):
         if self._active and self._active["map_version"] != self.volume.version_id:

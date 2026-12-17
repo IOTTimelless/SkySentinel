@@ -27,6 +27,7 @@ import tf2_ros
 
 from .common import (
     REPO_ROOT,
+    UNDERLAY_ROOT,
     AdapterMode,
     ControlAuthorizationError,
     VehicleStateSnapshot,
@@ -70,7 +71,7 @@ class MotionNode(Node):
         self.declare_parameter('auto_write_px4_parameters', False)
         self.declare_parameter('trajectory_config', default_traj)
         self.declare_parameter('px4_policy_path', default_policy)
-        self.declare_parameter('px4_root', '/workspace/mid360-uav-sim/PX4-Autopilot')
+        self.declare_parameter('px4_root', str(UNDERLAY_ROOT / 'PX4-Autopilot'))
         self.declare_parameter('px4_workdir', '')
         self.declare_parameter('telemetry_dir', str(REPO_ROOT / 'logs/m062_telemetry'))
         self.declare_parameter('test_id', f'm062_observe_{int(time.time())}')

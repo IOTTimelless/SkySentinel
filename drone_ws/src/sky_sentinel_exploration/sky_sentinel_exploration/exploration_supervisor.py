@@ -386,8 +386,8 @@ def main(args: Optional[List[str]] = None) -> None:
         pass
     finally:
         node.write_report()
+        node.destroy_node()
         if rclpy.ok():
-            node.destroy_node()
             rclpy.shutdown()
 
 
