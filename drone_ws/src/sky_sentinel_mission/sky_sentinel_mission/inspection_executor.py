@@ -281,7 +281,15 @@ class InspectionMissionEngine:
             returned_home = bool(ok)
             self.events.append({'event': 'return_home', 'ok': returned_home, 'msg': msg, 't': self.clock_fn()})
 
-        mission_state = 'ABORTED' if self.scheduler.cancelled else 'COMPLETED'
+        outcomes = self.scheduler.ordered_outcomes()
+        any_inspected = any(
+            r.lifecycle_state in (DeviceLifecycleState.COMPLETED, DeviceLifecycleState.ANOMALY_DETECTED)
+            for r in outcomes
+        )
+        if self.scheduler.cancelled or (len(outcomes) > 0 and not any_inspected and not returned_home):
+            mission_state = 'ABORTED'
+        else:
+            mission_state = 'COMPLETED'
         report = InspectionMissionReport(
             mission_id=self.scheduler.mission_id,
             mission_state=mission_state,
@@ -289,7 +297,7 @@ class InspectionMissionEngine:
             mission_end_time=self.clock_fn(),
             home_pose=self.home_pose,
             returned_home=returned_home,
-            records=self.scheduler.ordered_outcomes(),
+            records=outcomes,
             events=self.events,
         )
         artifacts = None

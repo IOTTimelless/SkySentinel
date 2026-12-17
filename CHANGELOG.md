@@ -6,6 +6,7 @@
 - 在 `sky_sentinel_motion` 新增共享版本化路径跟踪器 `UnifiedPathTracker` 与统一 PX4 SITL 运动节点 `sitl_motion_node`（`unified_sitl_motion_node.py`），并升级 `kinematic_driver_node` 暴露完全一致的 `/sky_sentinel/motion/*` 接口，打通 KINEMATIC 与 PX4 SITL 上层统一契约；新增 `tests/phase2/test_unified_motion.py`。
 - 完成 4 项真实 PX4 SITL 1.14.3 + FAST-LIO2 物理飞行与移动中故障保护实测并归档至 `docs/validation/phase2/`：`single_target`（起飞、多航点偏航、过期路径拒绝、PAUSE/RESUME、返航缓降自动上锁）、`moving_cancel`（移动中撤销路径并安全降落）、`moving_ev_loss`（移动中 EV 断流触发 ABORT 与 PX4 自主降落上锁）、`duplicate_source`（飞行中重复控制源检出并触发安全退出上锁），4/4 PASS。
 - 在 `sky_sentinel_navigation` 新增 `MissionNavigator`（复用 Underlay `LayeredGlobalPlanner` + `Volume` 扫掠球体净空校核 + `RouteArbitrator` 动态障碍旧路径撤销与重规划，新增 `tests/phase2/test_mission_navigator.py`）；升级 `sky_sentinel_mission/inspection_mission_node.py` 与 `skysentinel_full_system.launch.py` 支持统一 `kinematic | observe_only | sitl_control` 后端切换，新增 `config/sitl_inspection_mission.yaml` 与 `scripts/phase2/run_sitl_inspection.py`。
+- 完成真实 PX4 SITL 1.14.3 + FAST-LIO2 + M4 真实相机感知驱动的 5 目标连续自主工业巡检与自主返航缓降自动上锁闭环（`logs/phase2_sitl_inspection_03`，耗时 487.70 s，`returned_home=true, returned_landed_disarmed`，T3/T4/T2/T1 全部准确识别、T7 空墙有限重试后标记 `PERCEPTION_FAILED`；FAST-LIO2 vs GT 3D RMSE = 0.0480 m），完成 10 包独立干净检出构建与 14 组 130/130 自动化回归测试，发布 `docs/architecture/Phase2_sitl_integration_architecture.md` 与 `docs/validation/Phase2_sitl_acceptance_report.md`。
 
 ## M6 完整系统集成与最终验收
 

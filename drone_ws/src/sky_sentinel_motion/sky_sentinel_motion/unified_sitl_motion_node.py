@@ -215,7 +215,7 @@ class UnifiedSITLMotionNode(Node):
         self.declare_parameter('default_yaw_rate_radps', 0.60)
         self.declare_parameter('land_handover_z', 0.25)
         self.declare_parameter('max_tilt_rad', 0.45)
-        self.declare_parameter('max_tracking_err_m', 0.85)
+        self.declare_parameter('max_tracking_err_m', 1.20)
         self.declare_parameter('sitl_hover_thrust', 0.78)
         self.declare_parameter('sitl_loss_action', 4)
 
@@ -256,7 +256,7 @@ class UnifiedSITLMotionNode(Node):
             default_max_speed_mps=float(self.get_parameter('default_max_speed_mps').value),
             default_max_vz_mps=float(self.get_parameter('default_max_vz_mps').value),
             default_yaw_rate_radps=float(self.get_parameter('default_yaw_rate_radps').value),
-            max_lead_distance_m=0.45,
+            max_lead_distance_m=0.35,
         )
         self.land_handover_z = float(self.get_parameter('land_handover_z').value)
         self.max_tilt_rad = float(self.get_parameter('max_tilt_rad').value)

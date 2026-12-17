@@ -1,0 +1,244 @@
+{
+  "mission_id": "skysentinel_phase2_sitl_inspection_01",
+  "mission_state": "COMPLETED",
+  "mission_start_time": 1797474805.467,
+  "mission_end_time": 1797475254.188,
+  "inspection_duration_sec": 448.72,
+  "home_pose": [
+    4.0,
+    14.0,
+    1.5,
+    0.0
+  ],
+  "returned_home": true,
+  "total_devices": 5,
+  "completed_devices": 4,
+  "abnormal_devices": 2,
+  "failed_devices": 1,
+  "skipped_devices": 0,
+  "records": [
+    {
+      "device_id": "T3",
+      "device_type": "gauge",
+      "lifecycle_state": "COMPLETED",
+      "observation_pose": [
+        13.05,
+        6.5,
+        2.4,
+        3.141592653589793
+      ],
+      "inspection_id": "skysentinel_phase2_sitl_inspection_01_T3_try0",
+      "detection_status": "DETECTED",
+      "detected_device_type": "gauge",
+      "device_state": "NORMAL",
+      "anomaly_type": "NONE",
+      "diagnostic_status": "NORMAL",
+      "confidence": 0.937,
+      "estimated_reading": 2.99,
+      "image_timestamp_sec": 90.184,
+      "image_path": "/workspace/SkySentinel/logs/phase2_sitl_inspection_03/artifacts/skysentinel_phase2_sitl_inspection_01_T3_try0_T3_raw.jpg",
+      "annotated_image_path": "/workspace/SkySentinel/logs/phase2_sitl_inspection_03/artifacts/skysentinel_phase2_sitl_inspection_01_T3_try0_T3_annotated.jpg",
+      "retry_count": 0,
+      "failure_reason": "",
+      "duration_sec": 111.04,
+      "state_history": [
+        "PENDING",
+        "NAVIGATING",
+        "ARRIVED",
+        "ALIGNING",
+        "CAPTURING",
+        "PERCEIVING",
+        "EVALUATING",
+        "COMPLETED"
+      ]
+    },
+    {
+      "device_id": "T4",
+      "device_type": "gauge",
+      "lifecycle_state": "ANOMALY_DETECTED",
+      "observation_pose": [
+        15.2,
+        4.0,
+        2.6,
+        1.5707963267948966
+      ],
+      "inspection_id": "skysentinel_phase2_sitl_inspection_01_T4_try0",
+      "detection_status": "DETECTED",
+      "detected_device_type": "gauge",
+      "device_state": "ABNORMAL",
+      "anomaly_type": "GAUGE_OVERPRESSURE",
+      "diagnostic_status": "ANOMALY_SUSPECTED",
+      "confidence": 0.9,
+      "estimated_reading": 8.84,
+      "image_timestamp_sec": 104.673,
+      "image_path": "/workspace/SkySentinel/logs/phase2_sitl_inspection_03/artifacts/skysentinel_phase2_sitl_inspection_01_T4_try0_T4_raw.jpg",
+      "annotated_image_path": "/workspace/SkySentinel/logs/phase2_sitl_inspection_03/artifacts/skysentinel_phase2_sitl_inspection_01_T4_try0_T4_annotated.jpg",
+      "retry_count": 0,
+      "failure_reason": "",
+      "duration_sec": 28.51,
+      "state_history": [
+        "PENDING",
+        "NAVIGATING",
+        "ARRIVED",
+        "ALIGNING",
+        "CAPTURING",
+        "PERCEIVING",
+        "EVALUATING",
+        "ANOMALY_DETECTED"
+      ]
+    },
+    {
+      "device_id": "T2",
+      "device_type": "valve",
+      "lifecycle_state": "ANOMALY_DETECTED",
+      "observation_pose": [
+        15.5,
+        20.0,
+        2.6,
+        1.5707963267948966
+      ],
+      "inspection_id": "skysentinel_phase2_sitl_inspection_01_T2_try0",
+      "detection_status": "DETECTED",
+      "detected_device_type": "valve",
+      "device_state": "ABNORMAL",
+      "anomaly_type": "VALVE_LEAK",
+      "diagnostic_status": "ANOMALY_SUSPECTED",
+      "confidence": 0.97,
+      "estimated_reading": null,
+      "image_timestamp_sec": 162.08,
+      "image_path": "/workspace/SkySentinel/logs/phase2_sitl_inspection_03/artifacts/skysentinel_phase2_sitl_inspection_01_T2_try0_T2_raw.jpg",
+      "annotated_image_path": "/workspace/SkySentinel/logs/phase2_sitl_inspection_03/artifacts/skysentinel_phase2_sitl_inspection_01_T2_try0_T2_annotated.jpg",
+      "retry_count": 0,
+      "failure_reason": "",
+      "duration_sec": 112.75,
+      "state_history": [
+        "PENDING",
+        "NAVIGATING",
+        "ARRIVED",
+        "ALIGNING",
+        "CAPTURING",
+        "PERCEIVING",
+        "EVALUATING",
+        "ANOMALY_DETECTED"
+      ]
+    },
+    {
+      "device_id": "T1",
+      "device_type": "valve",
+      "lifecycle_state": "COMPLETED",
+      "observation_pose": [
+        14.9,
+        22.22,
+        2.1,
+        2.8788452629871832
+      ],
+      "inspection_id": "skysentinel_phase2_sitl_inspection_01_T1_try0",
+      "detection_status": "DETECTED",
+      "detected_device_type": "valve",
+      "device_state": "NORMAL",
+      "anomaly_type": "NONE",
+      "diagnostic_status": "NORMAL",
+      "confidence": 0.946,
+      "estimated_reading": null,
+      "image_timestamp_sec": 175.481,
+      "image_path": "/workspace/SkySentinel/logs/phase2_sitl_inspection_03/artifacts/skysentinel_phase2_sitl_inspection_01_T1_try0_T1_raw.jpg",
+      "annotated_image_path": "/workspace/SkySentinel/logs/phase2_sitl_inspection_03/artifacts/skysentinel_phase2_sitl_inspection_01_T1_try0_T1_annotated.jpg",
+      "retry_count": 0,
+      "failure_reason": "",
+      "duration_sec": 26.65,
+      "state_history": [
+        "PENDING",
+        "NAVIGATING",
+        "ARRIVED",
+        "ALIGNING",
+        "CAPTURING",
+        "PERCEIVING",
+        "EVALUATING",
+        "COMPLETED"
+      ]
+    },
+    {
+      "device_id": "T7_UNLISTED",
+      "device_type": "unknown",
+      "lifecycle_state": "PERCEPTION_FAILED",
+      "observation_pose": [
+        12.0,
+        13.0,
+        1.8,
+        1.5707963267948966
+      ],
+      "inspection_id": "skysentinel_phase2_sitl_inspection_01_T7_UNLISTED_try1",
+      "detection_status": "NOT_DETECTED",
+      "detected_device_type": "unknown",
+      "device_state": "UNKNOWN",
+      "anomaly_type": "UNKNOWN",
+      "diagnostic_status": "UNKNOWN",
+      "confidence": 0.0,
+      "estimated_reading": null,
+      "image_timestamp_sec": 218.352,
+      "image_path": "/workspace/SkySentinel/logs/phase2_sitl_inspection_03/artifacts/skysentinel_phase2_sitl_inspection_01_T7_UNLISTED_try1_T7_UNLISTED_raw.jpg",
+      "annotated_image_path": "/workspace/SkySentinel/logs/phase2_sitl_inspection_03/artifacts/skysentinel_phase2_sitl_inspection_01_T7_UNLISTED_try1_T7_UNLISTED_annotated.jpg",
+      "retry_count": 1,
+      "failure_reason": "No supported industrial equipment reliably detected in frame.",
+      "duration_sec": 84.57,
+      "state_history": [
+        "PENDING",
+        "NAVIGATING",
+        "ARRIVED",
+        "ALIGNING",
+        "CAPTURING",
+        "PERCEIVING",
+        "EVALUATING",
+        "RETRYING",
+        "ALIGNING",
+        "CAPTURING",
+        "PERCEIVING",
+        "EVALUATING",
+        "PERCEPTION_FAILED"
+      ]
+    }
+  ],
+  "events": [
+    {
+      "event": "device_finished",
+      "device_id": "T3",
+      "state": "COMPLETED",
+      "retries": 0,
+      "t": 1797474916.5085657
+    },
+    {
+      "event": "device_finished",
+      "device_id": "T4",
+      "state": "ANOMALY_DETECTED",
+      "retries": 0,
+      "t": 1797474945.0220244
+    },
+    {
+      "event": "device_finished",
+      "device_id": "T2",
+      "state": "ANOMALY_DETECTED",
+      "retries": 0,
+      "t": 1797475057.77031
+    },
+    {
+      "event": "device_finished",
+      "device_id": "T1",
+      "state": "COMPLETED",
+      "retries": 0,
+      "t": 1797475084.4202688
+    },
+    {
+      "event": "device_finished",
+      "device_id": "T7_UNLISTED",
+      "state": "PERCEPTION_FAILED",
+      "retries": 1,
+      "t": 1797475168.9935734
+    },
+    {
+      "event": "return_home",
+      "ok": true,
+      "msg": "returned_landed_disarmed",
+      "t": 1797475254.1876225
+    }
+  ]
+}

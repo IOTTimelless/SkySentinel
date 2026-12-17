@@ -1,0 +1,164 @@
+{
+  "metadata": {
+    "test_id": "phase2_sitl_1797474764",
+    "mode": "SITL_CONTROL",
+    "git_commit": "e7cf696c6d5d4b706e159014ff6e11422f41b318",
+    "config_version": "phase2-unified-sitl-v1",
+    "px4_binary_sha256": null,
+    "px4_git_commit": null,
+    "environment": {
+      "python": "3.10.12",
+      "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.35",
+      "hostname": "71285b7c256c"
+    },
+    "created_wall_utc": 1797474764.2443843,
+    "note": "PX4 fuses FAST-LIO external vision; FAST-LIO and PX4 are NOT independent localization systems."
+  },
+  "record_counts": {
+    "px4_local_position": 4555,
+    "lio_world": 2499,
+    "gt_pose": 5840,
+    "px4_status": 500,
+    "target_setpoint": 5106,
+    "event": 3
+  },
+  "metrics": {
+    "lio_vs_gt": {
+      "label": "lio_vs_gt",
+      "matched_count": 2388,
+      "mean_xyz_m": [
+        0.0008199229877421482,
+        -0.0038364311466745336,
+        0.04281466192950406
+      ],
+      "std_xyz_m": [
+        0.00583967616748927,
+        0.003924199916503386,
+        0.020086049602649893
+      ],
+      "rmse_xyz_m": [
+        0.005896956117097207,
+        0.005487945783975975,
+        0.04729212053585506
+      ],
+      "max_abs_xyz_m": [
+        0.017495273060133876,
+        0.01267461718039442,
+        0.06363012223830244
+      ],
+      "rmse_3d_m": 0.047973287412399326,
+      "max_3d_m": 0.06401630230281738,
+      "max_align_dt_ms": 45.390683,
+      "dropped": {
+        "invalid_stamp": 0,
+        "out_of_range": 10,
+        "gap_exceeded": 101,
+        "non_monotonic": 0
+      },
+      "note": "FAST-LIO (body) vs Gazebo GT (ros_imu_link) in world_enu"
+    },
+    "px4_vs_gt": {
+      "label": "px4_vs_gt",
+      "matched_count": 4367,
+      "mean_xyz_m": [
+        -0.0009891747249741827,
+        -0.0060322821208210545,
+        0.04576660176841774
+      ],
+      "std_xyz_m": [
+        0.018433604230801596,
+        0.02068545127768153,
+        0.041442155070408264
+      ],
+      "rmse_xyz_m": [
+        0.0184601254484999,
+        0.021547072240713217,
+        0.061741671942932404
+      ],
+      "max_abs_xyz_m": [
+        0.13370801622094097,
+        0.1220447719051414,
+        0.3312242680111619
+      ],
+      "rmse_3d_m": 0.06794914722076771,
+      "max_3d_m": 0.35237670514777486,
+      "max_align_dt_ms": 48.0,
+      "dropped": {
+        "invalid_stamp": 23,
+        "out_of_range": 9,
+        "gap_exceeded": 142,
+        "non_monotonic": 0
+      },
+      "note": "PX4 local position (mapped to world_enu via calibrated origin) vs Gazebo GT"
+    },
+    "actual_vs_target": {
+      "label": "actual_vs_target",
+      "matched_count": 4930,
+      "mean_xyz_m": [
+        0.01814646000947021,
+        -0.011873121322163737,
+        0.07729979444473442
+      ],
+      "std_xyz_m": [
+        0.19200020740738455,
+        0.22313102736038792,
+        0.07141840068858339
+      ],
+      "rmse_xyz_m": [
+        0.1928558364565457,
+        0.22344669695664104,
+        0.10524184613599856
+      ],
+      "max_abs_xyz_m": [
+        0.4054694983116143,
+        0.41814161554954676,
+        0.23286079211440347
+      ],
+      "rmse_3d_m": 0.3133650366813445,
+      "max_3d_m": 0.43966804031185863,
+      "max_align_dt_ms": 48.0,
+      "dropped": {
+        "invalid_stamp": 0,
+        "out_of_range": 0,
+        "gap_exceeded": 176,
+        "non_monotonic": 0
+      },
+      "note": "Target trajectory vs actual Ground Truth position in world_enu"
+    },
+    "lio_vs_px4_consistency": {
+      "label": "lio_vs_px4",
+      "matched_count": 2495,
+      "mean_xyz_m": [
+        0.002882736560888436,
+        0.003175886545875345,
+        -0.014056457719930157
+      ],
+      "std_xyz_m": [
+        0.020833187080834842,
+        0.02316935751513416,
+        0.031394343659823486
+      ],
+      "rmse_xyz_m": [
+        0.021031686903920616,
+        0.023386008274529795,
+        0.034397511791745675
+      ],
+      "max_abs_xyz_m": [
+        0.11660013126940605,
+        0.10833901200117069,
+        0.34204335368236694
+      ],
+      "rmse_3d_m": 0.046609291503993136,
+      "max_3d_m": 0.35761098510986816,
+      "max_align_dt_ms": 98.254611,
+      "dropped": {
+        "invalid_stamp": 0,
+        "out_of_range": 0,
+        "gap_exceeded": 4,
+        "non_monotonic": 0,
+        "duplicate_ref_stamp": 2120
+      },
+      "note": "Consistency only: PX4 fuses FAST-LIO external vision (NOT independent systems)"
+    }
+  }
+}

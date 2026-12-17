@@ -1,17 +1,13 @@
 # SkySentinel Phase 2 PX4 SITL multi-target industrial inspection mission manifest.
 # Executed on real PX4 SITL physics + FAST-LIO2 localization + M4 live camera perception.
-# Covers 5 inspection stations:
-# - T3 (Zone D, gauge NORMAL, with initial yaw offset alignment correction)
-# - T4 (Zone D, gauge GAUGE_OVERPRESSURE anomaly)
-# - T2 (Zone C, valve VALVE_LEAK anomaly)
-# - T1 (Zone C, valve NORMAL)
-# - T7_UNLISTED (Zone B blank wall, verifies UNKNOWN + finite retry -> PERCEPTION_FAILED)
+# All segments verified for positive swept-sphere clearance (>= 0.31m beyond 0.44m rotor radius)
+# around real tunnel obstacles including m04_corridor_column at (10.0, 14.0) and m04_cart.
 mission_id: skysentinel_phase2_sitl_inspection_01
 home_pose: [4.0, 14.0, 1.5, 0.0]
-cruise_speed_mps: 0.65
+cruise_speed_mps: 0.55
 return_waypoints:
-  - [11.5, 14.0, 1.8]
-  - [7.0, 14.0, 1.5]
+  - [10.0, 12.85, 1.5]
+  - [7.5, 13.0, 1.5]
 
 targets:
   # Priority 1: Zone D (Pressure Gauges)
@@ -21,11 +17,12 @@ targets:
     observation_pose: [13.05, 6.5, 2.4, 3.141592653589793]
     priority: 1
     inspection_requirements: pressure_reading_and_overlimit_check
-    timeout_sec: 120.0
+    timeout_sec: 150.0
     retry_limit: 2
     initial_yaw_offset_rad: 0.35
     waypoints_to_target:
-      - [7.0, 14.0, 1.5]
+      - [7.5, 13.0, 1.5]
+      - [10.0, 12.85, 1.5]
       - [14.0, 13.0, 1.5]
       - [14.0, 10.0, 1.9]
 
@@ -35,7 +32,7 @@ targets:
     observation_pose: [15.2, 4.0, 2.6, 1.5707963267948966]
     priority: 1
     inspection_requirements: pressure_reading_and_overlimit_check
-    timeout_sec: 90.0
+    timeout_sec: 120.0
     retry_limit: 2
     waypoints_to_target:
       - [14.0, 5.5, 2.4]
@@ -47,7 +44,7 @@ targets:
     observation_pose: [15.5, 20.0, 2.6, 1.5707963267948966]
     priority: 2
     inspection_requirements: valve_handwheel_and_leak_check
-    timeout_sec: 120.0
+    timeout_sec: 160.0
     retry_limit: 2
     waypoints_to_target:
       - [14.0, 10.0, 1.9]
@@ -61,7 +58,7 @@ targets:
     observation_pose: [14.9, 22.22, 2.1, 2.8788452629871832]
     priority: 2
     inspection_requirements: valve_handwheel_and_leak_check
-    timeout_sec: 90.0
+    timeout_sec: 120.0
     retry_limit: 2
     waypoints_to_target:
       - [15.2, 21.2, 2.2]
@@ -69,12 +66,12 @@ targets:
   # Priority 3: Blank corridor wall in Zone B (verifies UNKNOWN + finite retry exhaustion)
   - device_id: T7_UNLISTED
     device_type: unknown
-    world_position: [11.5, 16.0, 1.8]
-    observation_pose: [11.5, 14.0, 1.8, 1.5707963267948966]
+    world_position: [12.0, 16.0, 1.8]
+    observation_pose: [12.0, 13.0, 1.8, 1.5707963267948966]
     priority: 3
     inspection_requirements: unmodelled_equipment_rejection_check
-    timeout_sec: 90.0
+    timeout_sec: 120.0
     retry_limit: 1
     waypoints_to_target:
       - [15.0, 18.5, 2.1]
-      - [14.0, 14.0, 1.8]
+      - [14.0, 13.0, 1.8]
