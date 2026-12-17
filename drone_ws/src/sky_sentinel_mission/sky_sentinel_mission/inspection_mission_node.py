@@ -6,9 +6,11 @@ import time
 from typing import List, Optional, Tuple
 
 from geometry_msgs.msg import PoseStamped
-from nav_msgs.msg import Path as NavPath
+from nav_msgs.msg import Odometry, Path as NavPath
 from quadrotor_msgs.msg import PositionCommand
 import rclpy
+from rclpy.callback_groups import ReentrantCallbackGroup
+from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
 from sky_sentinel_msgs.msg import DeviceInspectionRecord, MissionSummary
 from sky_sentinel_msgs.srv import InspectDevice, TriggerMission
@@ -64,45 +66,59 @@ class InspectionMissionNode(Node):
         super().__init__('sky_sentinel_inspection_mission_node')
         self.declare_parameter('mission_config', '')
         self.declare_parameter('output_dir', '/workspace/SkySentinel/logs/m5_mission')
-        self.declare_parameter('pose_topic', '/sky_sentinel/gt/model_pose')
+        self.declare_parameter('odom_topic', '/Odometry')
         self.declare_parameter('pos_cmd_topic', '/planning/pos_cmd')
         self.declare_parameter('perception_service', '/sky_sentinel/perception/inspect_device')
         self.declare_parameter('auto_start', False)
         self.declare_parameter('cruise_speed_mps', 2.0)
+        self.declare_parameter('origin_x', 4.0)
+        self.declare_parameter('origin_y', 14.0)
+        self.declare_parameter('origin_z', 0.055)
+
+        self._origin = (
+            float(self.get_parameter('origin_x').value),
+            float(self.get_parameter('origin_y').value),
+            float(self.get_parameter('origin_z').value),
+        )
 
         self._lock = Lock()
+        self._cb_group = ReentrantCallbackGroup()
         self._current_pose: Optional[Tuple[float, float, float, float]] = None
         self._mission_state = 'IDLE'
         self._active_scheduler: Optional[InspectionScheduler] = None
 
-        pose_topic = str(self.get_parameter('pose_topic').value)
+        odom_topic = str(self.get_parameter('odom_topic').value)
         pos_cmd_topic = str(self.get_parameter('pos_cmd_topic').value)
         perc_srv = str(self.get_parameter('perception_service').value)
 
-        self._pose_sub = self.create_subscription(PoseStamped, pose_topic, self._on_pose, 10)
+        self._odom_sub = self.create_subscription(
+            Odometry, odom_topic, self._on_odom, 10, callback_group=self._cb_group
+        )
         self._cmd_pub = self.create_publisher(PositionCommand, pos_cmd_topic, 10)
         self._summary_pub = self.create_publisher(MissionSummary, '/sky_sentinel/mission/summary', 10)
         self._marker_pub = self.create_publisher(MarkerArray, '/sky_sentinel/mission/inspection_markers', 10)
         self._path_pub = self.create_publisher(NavPath, '/sky_sentinel/mission/planned_path', 10)
-        self._perc_client = self.create_client(InspectDevice, perc_srv)
+        self._perc_client = self.create_client(InspectDevice, perc_srv, callback_group=self._cb_group)
         self._trigger_srv = self.create_service(
             TriggerMission,
             '/sky_sentinel/mission/trigger',
             self._handle_trigger,
+            callback_group=self._cb_group,
         )
         self.get_logger().info(
             f'InspectionMissionNode ready: trigger=/sky_sentinel/mission/trigger, '
-            f'pos_cmd={pos_cmd_topic}, perception={perc_srv}'
+            f'odom={odom_topic}, pos_cmd={pos_cmd_topic}, perception={perc_srv}'
         )
 
-    def _on_pose(self, msg: PoseStamped) -> None:
-        q = msg.pose.orientation
+    def _on_odom(self, msg: Odometry) -> None:
+        p = msg.pose.pose.position
+        q = msg.pose.pose.orientation
         yaw = math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
         with self._lock:
             self._current_pose = (
-                float(msg.pose.position.x),
-                float(msg.pose.position.y),
-                float(msg.pose.position.z),
+                float(p.x) + self._origin[0],
+                float(p.y) + self._origin[1],
+                float(p.z) + self._origin[2],
                 float(yaw),
             )
 
@@ -111,12 +127,13 @@ class InspectionMissionNode(Node):
             return self._current_pose
 
     def _publish_pos_cmd(self, x: float, y: float, z: float, yaw: float) -> None:
+        """Convert world ENU setpoint to camera_init frame for unified motion backend."""
         cmd = PositionCommand()
         cmd.header.stamp = self.get_clock().now().to_msg()
-        cmd.header.frame_id = 'world'
-        cmd.position.x = float(x)
-        cmd.position.y = float(y)
-        cmd.position.z = float(z)
+        cmd.header.frame_id = 'camera_init'
+        cmd.position.x = float(x - self._origin[0])
+        cmd.position.y = float(y - self._origin[1])
+        cmd.position.z = float(z - self._origin[2])
         cmd.yaw = float(yaw)
         cmd.trajectory_flag = PositionCommand.TRAJECTORY_STATUS_READY
         self._cmd_pub.publish(cmd)
@@ -128,7 +145,10 @@ class InspectionMissionNode(Node):
         speed_mps: float = 2.0,
         timeout_sec: float = 35.0,
     ) -> Tuple[bool, str]:
-        """Fly smoothly via /planning/pos_cmd (kinematic_driver_node) and verify actual pose feedback."""
+        """Fly smoothly via /planning/pos_cmd (kinematic_driver_node) and verify actual /Odometry feedback."""
+        wait_odom = time.monotonic() + 5.0
+        while self.current_pose() is None and time.monotonic() < wait_odom:
+            time.sleep(0.05)
         start_pose = self.current_pose()
         if start_pose is None:
             return False, 'no_pose_feedback'
@@ -158,7 +178,7 @@ class InspectionMissionNode(Node):
         for gx, gy, gz, gyaw in pts:
             dist = math.sqrt((gx - cur[0]) ** 2 + (gy - cur[1]) ** 2 + (gz - cur[2]) ** 2)
             yaw_diff = abs(wrap_angle(gyaw - cur[3]))
-            steps = max(1, int(math.ceil(max(dist / max(0.2, speed_mps), yaw_diff / 1.5) / dt)))
+            steps = max(1, int(math.ceil(max(dist / max(0.2, speed_mps), yaw_diff / 1.1) / dt)))
             for s in range(1, steps + 1):
                 if time.monotonic() > deadline:
                     return False, 'navigation_timeout'
@@ -170,14 +190,14 @@ class InspectionMissionNode(Node):
                 iz = cur[2] + (gz - cur[2]) * alpha
                 iyaw = wrap_angle(cur[3] + wrap_angle(gyaw - cur[3]) * alpha)
                 self._publish_pos_cmd(ix, iy, iz, iyaw)
-                rclpy.spin_once(self, timeout_sec=dt)
+                time.sleep(dt)
             cur = (gx, gy, gz, gyaw)
 
         # Hold and verify feedback convergence
-        settle_deadline = min(deadline, time.monotonic() + 4.0)
+        settle_deadline = min(deadline, time.monotonic() + 6.0)
         while time.monotonic() < settle_deadline:
             self._publish_pos_cmd(*final_pose)
-            rclpy.spin_once(self, timeout_sec=0.05)
+            time.sleep(0.05)
             p = self.current_pose()
             if p is not None:
                 pos_err = math.sqrt((p[0] - final_pose[0]) ** 2 + (p[1] - final_pose[1]) ** 2 + (p[2] - final_pose[2]) ** 2)
@@ -195,11 +215,11 @@ class InspectionMissionNode(Node):
     ) -> PerceptionSnapshot:
         if not self._perc_client.wait_for_service(timeout_sec=5.0):
             return PerceptionSnapshot(success=False, inspection_id=inspection_id, diagnostic_message='perception_service_unavailable')
-        # Give Gazebo camera 0.35s to render fresh frame at aligned pose
-        t_wait = time.monotonic() + 0.35
+        # Give Gazebo camera 0.45s to render fresh frame at aligned pose
+        t_wait = time.monotonic() + 0.45
         while time.monotonic() < t_wait:
             self._publish_pos_cmd(*pose)
-            rclpy.spin_once(self, timeout_sec=0.05)
+            time.sleep(0.05)
 
         req = InspectDevice.Request()
         req.inspection_id = inspection_id
@@ -215,8 +235,10 @@ class InspectionMissionNode(Node):
         req.camera_pose_world.pose.orientation.w = math.cos(pose[3] * 0.5)
 
         fut = self._perc_client.call_async(req)
-        rclpy.spin_until_future_complete(self, fut, timeout_sec=10.0)
-        resp = fut.result()
+        wait_deadline = time.monotonic() + 10.0
+        while not fut.done() and time.monotonic() < wait_deadline:
+            time.sleep(0.02)
+        resp = fut.result() if fut.done() else None
         if resp is None:
             return PerceptionSnapshot(success=False, inspection_id=inspection_id, diagnostic_message='perception_service_timeout')
         r = resp.result
@@ -399,16 +421,14 @@ class InspectionMissionNode(Node):
 def main(args=None) -> None:
     rclpy.init(args=args)
     node = InspectionMissionNode()
+    executor = MultiThreadedExecutor(num_threads=4)
+    executor.add_node(node)
     try:
-        if bool(node.get_parameter('auto_start').value):
-            cfg = Path(str(node.get_parameter('mission_config').value))
-            out = Path(str(node.get_parameter('output_dir').value))
-            if cfg.is_file():
-                node.run_mission_from_config(cfg, out)
-        rclpy.spin(node)
+        executor.spin()
     except KeyboardInterrupt:
         pass
     finally:
+        executor.shutdown()
         node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()

@@ -1,0 +1,63 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+  - Class: rviz_common/Views
+    Name: Views
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Enabled: true
+      Name: IndustrialGrid
+      Cell Size: 2.0
+      Plane Cell Count: 25
+      Color: 45; 68; 82
+      Alpha: 0.45
+    - Class: rviz_default_plugins/TF
+      Enabled: true
+      Name: RobotTF
+      Frame Timeout: 15
+      Show Axes: true
+      Show Names: false
+    - Class: rviz_default_plugins/RobotModel
+      Enabled: true
+      Name: IrisMid360Model
+      Description Topic:
+        Value: /robot_description
+    - Class: rviz_default_plugins/Path
+      Enabled: true
+      Name: PlannedInspectionPath
+      Color: 5; 204; 230
+      Line Style: Billboards
+      Line Width: 0.08
+      Topic:
+        Value: /sky_sentinel/mission/planned_path
+    - Class: rviz_default_plugins/MarkerArray
+      Enabled: true
+      Name: InspectionTargets
+      Topic:
+        Value: /sky_sentinel/mission/inspection_markers
+    - Class: rviz_default_plugins/MarkerArray
+      Enabled: true
+      Name: PerceptionDiagnostics
+      Topic:
+        Value: /sky_sentinel/perception/markers
+    - Class: rviz_default_plugins/Image
+      Enabled: true
+      Name: PerceptionCameraHUD
+      Topic:
+        Value: /sky_sentinel/perception/annotated_image
+  Global Options:
+    Background Color: 15; 21; 27
+    Fixed Frame: world
+    Frame Rate: 20
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 36.0
+      Focal Point:
+        X: 20.0
+        Y: 14.0
+        Z: 1.5
+      Pitch: 0.75
+      Yaw: 4.5

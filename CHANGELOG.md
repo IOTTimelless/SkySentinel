@@ -1,5 +1,11 @@
 # 更新记录
 
+## M5 自主工业巡检业务闭环
+
+- 在 `sky_sentinel_mission` 中实现完整多设备巡检系统：`InspectionScheduler`（优先级+最近邻排序、去重、暂停/取消、检查点断点恢复）、`ObservationPlanner`（朝向/FOV/距离校验与有限微调）、`DeviceInspectionExecutor`（17 态单设备反馈驱动生命周期）、`InspectionMissionEngine`（多目标编排+自主返航）、`InspectionReportGenerator`（JSON/Markdown/HTML 结构化报告）与 `InspectionMissionNode`（`MultiThreadedExecutor` + `/Odometry` 反馈 + `/planning/pos_cmd` + `/sky_sentinel/mission/trigger` + RViz Marker）。
+- 新增统一系统启动 Launch `skysentinel_full_system.launch.py`、科幻工业风格 RViz2 配置 `skysentinel_full_mission.rviz` 与一键系统运行入口 `scripts/run_skysentinel_mission.py`。
+- 通过 `tests/m5/test_inspection_mission.py`（覆盖全部 8 类异常/恢复）与真实 Gazebo 7 目标连续自主巡检及返航演示（62.80 s，T1–T6 全部准确识别、T7 空墙如实标记 `PERCEPTION_FAILED`、自主返航成功），归档报告至 `docs/validation/m5/` 并输出 `docs/architecture/M5_inspection_mission_architecture.md` 与 `docs/validation/M5_acceptance_report.md`。
+
 ## M4 工业设备视觉感知与异常识别
 
 - 新增类型化 ROS 2 接口包 `sky_sentinel_msgs`（`ImageQuality.msg`、`DeviceDetection.msg`、`PerceptionResult.msg`、`InspectDevice.srv` 及 M5/M6 任务消息），避免使用 JSON 字符串 Topic 作为正式通信协议。
