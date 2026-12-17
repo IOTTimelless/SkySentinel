@@ -10,7 +10,7 @@ from nav_msgs.msg import Odometry, Path as RosPath
 from sensor_msgs_py.point_cloud2 import create_cloud_xyz32
 from std_msgs.msg import Header
 
-from sky_sentinel_navigation.global_planner import Output
+from sky_sentinel_navigation.adapters.global_planner import Output
 
 
 def _make_odom(point) -> Odometry:

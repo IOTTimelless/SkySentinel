@@ -22,7 +22,7 @@ setup(
     license='Apache-2.0',
     entry_points={
         'console_scripts': [
-            'planning_worker_node = sky_sentinel_navigation.planning_worker_node:main',
+            'planning_worker_node = sky_sentinel_navigation.ros_interface.planning_worker_node:main',
         ],
     },
 )

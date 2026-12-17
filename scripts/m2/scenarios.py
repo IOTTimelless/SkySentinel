@@ -11,9 +11,9 @@ from geometry_msgs.msg import PoseStamped
 from std_msgs.msg import Header, Bool
 from sensor_msgs_py.point_cloud2 import create_cloud_xyz32
 from my_mission.global_replan_manager import GlobalReplanManager
-from sky_sentinel_mapping.volume import Volume
-from sky_sentinel_navigation.global_planner import Mission, Output, Planner
-from sky_sentinel_navigation.local_apf import local_trial
+from sky_sentinel_mapping.core.volume import Volume
+from sky_sentinel_navigation.adapters.global_planner import Mission, Output, Planner
+from sky_sentinel_navigation.adapters.local_apf import local_trial
 
 
 def odometry(point):

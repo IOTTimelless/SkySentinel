@@ -4,7 +4,7 @@ import unittest
 
 import numpy as np
 
-from sky_sentinel_mapping.volume import RADIUS, Volume
+from sky_sentinel_mapping.core.volume import RADIUS, Volume
 from sky_sentinel_navigation import (
     RouteArbitrator,
     detect_corridor_obstruction,

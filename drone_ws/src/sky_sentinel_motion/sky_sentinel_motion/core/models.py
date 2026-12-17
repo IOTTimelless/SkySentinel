@@ -12,14 +12,14 @@ import os
 from pathlib import Path
 from typing import Optional
 
-from sky_sentinel_mapping.geometry import audit as audit_sdf_geometry
-from sky_sentinel_mapping.time_align import (
+from sky_sentinel_mapping.core.geometry import audit as audit_sdf_geometry
+from sky_sentinel_mapping.core.time_align import (
     AlignmentResult,
     SeriesAudit,
     align_by_sim_timestamp,
     audit_timestamps,
 )
-from sky_sentinel_mapping.transforms import (
+from sky_sentinel_mapping.core.transforms import (
     C_ENU_TO_NED,
     C_FLU_TO_FRD,
     C_FRD_TO_FLU,

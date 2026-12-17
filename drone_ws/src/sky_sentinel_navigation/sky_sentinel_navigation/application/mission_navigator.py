@@ -13,9 +13,9 @@ from typing import Iterable, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-from sky_sentinel_mapping.volume import Volume
-from sky_sentinel_navigation.global_planner import LayeredPlannerAdapter
-from sky_sentinel_navigation.route_arbitrator import RouteArbitrator
+from sky_sentinel_mapping.core.volume import Volume
+from sky_sentinel_navigation.adapters.global_planner import LayeredPlannerAdapter
+from sky_sentinel_navigation.core.route_arbitrator import RouteArbitrator
 
 
 @dataclass

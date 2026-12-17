@@ -21,11 +21,11 @@ from octomap_msgs.srv import GetOctomap
 from ament_index_python.packages import get_package_prefix
 from visualization_msgs.msg import Marker
 
-from sky_sentinel_mapping.snapshot import save_snapshot
-from sky_sentinel_mapping.volume import RADIUS
+from sky_sentinel_mapping.core.snapshot import save_snapshot
+from sky_sentinel_mapping.core.volume import RADIUS
 from sky_sentinel_mission.lifecycle import MissionLifecycle
 from sky_sentinel_mission.visualizer import publish_mission_overlay as show
-from sky_sentinel_navigation.corridor_monitor import detect_corridor_obstruction as obstruction
+from sky_sentinel_navigation.core.corridor_monitor import detect_corridor_obstruction as obstruction
 from m1_mode_a_start import find_conflicting_processes
 
 SIM = ['--ros-args','-p','use_sim_time:=true']

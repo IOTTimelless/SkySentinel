@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-from sky_sentinel_mapping.world_anchor_node import main
+from sky_sentinel_mapping.ros_interface.world_anchor_node import main
 
 if __name__ == "__main__":
     main()

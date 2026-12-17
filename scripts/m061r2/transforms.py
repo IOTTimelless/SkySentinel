@@ -1,5 +1,5 @@
-"""Compatibility shim: canonical implementation lives in sky_sentinel_mapping.transforms."""
-from sky_sentinel_mapping.transforms import (
+"""Compatibility shim: canonical implementation lives in sky_sentinel_mapping.core.transforms."""
+from sky_sentinel_mapping.core.transforms import (
     C_ENU_TO_NED,
     C_FLU_TO_FRD,
     C_FRD_TO_FLU,

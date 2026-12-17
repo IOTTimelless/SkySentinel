@@ -13,7 +13,7 @@ from geometry_msgs.msg import PoseStamped
 from my_mission.layered_global_planner import LayeredGlobalPlanner
 from nav_msgs.msg import Odometry
 
-from sky_sentinel_mapping.volume import HEIGHTS, STEP, Volume
+from sky_sentinel_mapping.core.volume import HEIGHTS, STEP, Volume
 
 
 class Output:

@@ -17,7 +17,7 @@ from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from tf2_ros.static_transform_broadcaster import StaticTransformBroadcaster
 
-from sky_sentinel_mapping.world_math import anchor_from_sample, stable_anchor
+from sky_sentinel_mapping.core.world_math import anchor_from_sample, stable_anchor
 
 
 def _stamp_ns(msg) -> int:

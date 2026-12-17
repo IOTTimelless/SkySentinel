@@ -25,9 +25,9 @@ from rosgraph_msgs.msg import Clock
 
 ROOT=Path(__file__).resolve().parents[2]
 sys.path[:0]=[str(ROOT/'scripts'),str(ROOT/'scripts/m2')]
-from sky_sentinel_mapping.volume import Volume
-from sky_sentinel_navigation.global_planner import Planner
-from sky_sentinel_navigation.planning_worker_node import PlanningWorkerNode
+from sky_sentinel_mapping.core.volume import Volume
+from sky_sentinel_navigation.adapters.global_planner import Planner
+from sky_sentinel_navigation.ros_interface.planning_worker_node import PlanningWorkerNode
 from m1_mode_a_start import render_kinematic_world,render_kinematic_iris_sdf,ProcessGroupSupervisor
 
 TOPICS=['/fmu/in/'+t for t in ('offboard_control_mode','trajectory_setpoint','vehicle_command')]
@@ -46,7 +46,7 @@ def voxels(cloud):
 
 
 def apply_snapshot(v, keys, shadow=False):
-    from sky_sentinel_mapping.volume import apply_occupied_keys_to_volume
+    from sky_sentinel_mapping.core.volume import apply_occupied_keys_to_volume
 
     apply_occupied_keys_to_volume(v, keys, invalidate_column_free=shadow)
 

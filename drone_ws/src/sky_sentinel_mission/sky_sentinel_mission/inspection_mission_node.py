@@ -95,7 +95,7 @@ class InspectionMissionNode(Node):
         map_bt = str(self.get_parameter('map_bt_path').value).strip()
         if map_bt and Path(map_bt).is_file():
             try:
-                from sky_sentinel_navigation.mission_navigator import MissionNavigator
+                from sky_sentinel_navigation.application.mission_navigator import MissionNavigator
 
                 self._navigator = MissionNavigator(Path(map_bt), origin_world=self._origin)
                 self.get_logger().info(f'Loaded Mode B MissionNavigator with OctoMap: {map_bt}')

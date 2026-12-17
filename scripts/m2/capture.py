@@ -1,4 +1,4 @@
-"""CLI wrapper to save an OctoMap snapshot; canonical implementation lives in sky_sentinel_mapping.snapshot."""
+"""CLI wrapper to save an OctoMap snapshot; canonical implementation lives in sky_sentinel_mapping.core.snapshot."""
 import argparse
 import time
 from pathlib import Path
@@ -6,7 +6,7 @@ from pathlib import Path
 import rclpy
 from octomap_msgs.srv import GetOctomap
 
-from sky_sentinel_mapping.snapshot import save_snapshot
+from sky_sentinel_mapping.core.snapshot import save_snapshot
 
 
 def main():

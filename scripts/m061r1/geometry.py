@@ -1,5 +1,5 @@
-"""Compatibility shim: canonical implementation lives in sky_sentinel_mapping.geometry."""
-from sky_sentinel_mapping.geometry import (
+"""Compatibility shim: canonical implementation lives in sky_sentinel_mapping.core.geometry."""
+from sky_sentinel_mapping.core.geometry import (
     aabb,
     audit,
     compose,

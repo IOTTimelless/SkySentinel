@@ -4,7 +4,7 @@ import unittest
 
 import rclpy
 
-from sky_sentinel_navigation.mission_navigator import MissionNavigator
+from sky_sentinel_navigation.application.mission_navigator import MissionNavigator
 
 
 TUNNEL_BT = Path('/workspace/SkySentinel/docs/validation/m2/tunnel.bt')

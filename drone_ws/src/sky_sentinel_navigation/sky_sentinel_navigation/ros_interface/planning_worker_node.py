@@ -18,8 +18,8 @@ import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String
 
-from sky_sentinel_mapping.volume import Volume
-from sky_sentinel_navigation.global_planner import LayeredPlannerAdapter
+from sky_sentinel_mapping.core.volume import Volume
+from sky_sentinel_navigation.adapters.global_planner import LayeredPlannerAdapter
 
 
 class PlanningWorkerNode(Node):
