@@ -1,5 +1,10 @@
 # 更新记录
 
+## M6 完整系统集成与最终验收
+
+- 完成 10 个 SkySentinel 正式 ROS 2 Package 的独立干净检出全量构建验证（13.0 s，`ros2 pkg list` 全部发现）及 M0–M6 全量 13 组自动化回归测试（124/124 PASS）。
+- 发布最终系统架构文档 `docs/architecture/M6_system_architecture.md` 与最终验收报告 `docs/validation/M6_final_acceptance_report.md`（严格区分 PASS / BLOCKED / NOT RUN / STATIC VERIFIED）。
+
 ## M5 自主工业巡检业务闭环
 
 - 在 `sky_sentinel_mission` 中实现完整多设备巡检系统：`InspectionScheduler`（优先级+最近邻排序、去重、暂停/取消、检查点断点恢复）、`ObservationPlanner`（朝向/FOV/距离校验与有限微调）、`DeviceInspectionExecutor`（17 态单设备反馈驱动生命周期）、`InspectionMissionEngine`（多目标编排+自主返航）、`InspectionReportGenerator`（JSON/Markdown/HTML 结构化报告）与 `InspectionMissionNode`（`MultiThreadedExecutor` + `/Odometry` 反馈 + `/planning/pos_cmd` + `/sky_sentinel/mission/trigger` + RViz Marker）。
