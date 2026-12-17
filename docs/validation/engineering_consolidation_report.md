@@ -16,12 +16,17 @@
 - 日志默认路径改为 checkout 相对路径，减少容器绝对路径耦合。
 - 新增当前架构唯一入口、文档索引、状态/技术债务和依赖复现边界说明。
 
-## 验证
+## 验证（2026-12-17 容器复验）
 
-- Python 语法检查：`inspection_mission_node.py` 通过。
-- 自动化测试：`NOT RUN`；当前执行环境没有 `pytest` 模块，亦未启动 ROS/Gazebo/PX4。
-- Overlay build、完整仿真、SITL 和物理飞行：`NOT RUN`。
+- GitHub Actions `repository-consistency#1` 失败原因已确认：Python 3.10 的 `compileall` 不接受 workflow 中的 `--exclude` 长选项；已改为兼容命令。
+- `skysentinel-dev` 中使用独立 `build-governance/install-governance/log-governance` 完成 10/10 包全量干净构建，约 12.4 s。`sky_sentinel_gt_plugin` 只有 Gazebo CMake 开发警告。
+- 32 个测试文件、151 个测试用例全部通过。由于历史日志目录和测试目录存在同名模块，测试按文件隔离运行，避免 `ImportMismatchError` 污染实际结果。
+- `scripts/bringup.sh` 的 `kinematic`、`observe_only`、`sitl_control` 均实际启动到对应 Motion 节点；Mission、Perception 服务和 `/sky_sentinel/motion/*` 接口就绪。发现并修复了 `set -u` 破坏 ROS `setup.bash` 环境加载的问题。
+- M4 Gazebo 在线感知复验通过：66 样本，检测 Macro F1 `1.0000`，异常 Macro F1 `1.0000`，UNKNOWN 准确率 `1.0000`，退化质量拒识率 `1.0000`，均值延迟 `24.25 ms`，P95 `34.01 ms`。
+- M5/M6 Gazebo 多目标巡检复验通过：任务 `COMPLETED`，耗时 `71.85 s`，7 个目标中 6 个完成/异常识别，T7 按预期标记 `PERCEPTION_FAILED`，`returned_home=true`。
+- 文档相对链接检查：82 个 Markdown 文件，缺失链接 0。
+- 正式包反向依赖 `scripts` 检查通过；仅历史 world 测试脚本保留 `sys.path` 兼容导入，不属于业务代码。
 
 ## 遗留风险
 
-历史脚本、Underlay 版本锁定、GCS 正式应用和完整 CI 仍需后续独立收敛。PX4 控制继续受现有安全门禁约束。本报告不把历史运行记录重新宣称为本次改造后的新验收。
+历史脚本、Underlay 版本锁定、GCS 正式应用和 GitHub Actions 远端重跑仍需后续确认。PX4 控制继续受现有安全门禁约束；本次 SITL_CONTROL 只验证启动模式和门禁路径，没有伪造飞行验收。M4/M5/M6 结果来自本次容器复验，不能外推到真实工业环境。

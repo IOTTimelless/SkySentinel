@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-set -euo pipefail
+# ROS setup.bash legitimately reads optional unset environment variables
+# (for example COLCON_TRACE), so nounset would break environment loading.
+set -eo pipefail
 
 # Canonical user-facing launcher. Historical M0/M1/M2 scripts remain available
 # for evidence replay, while new runs use one explicit runtime backend.

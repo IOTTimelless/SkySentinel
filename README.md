@@ -43,7 +43,7 @@ These commands are entrypoints, not a claim that a fresh machine can reproduce t
 
 ## Status and limitations
 
-The latest repository history records Phase 2 SITL inspection evidence and a 10-package clean build. The current checkout has not been re-built or run in this governance pass because the available environment lacks the ROS 2 runtime and `pytest`. GCS is not represented by a formal `apps/ground_station` package in this checkout. Open technical debt and exact validation boundaries are tracked in [`docs/validation/engineering_consolidation_report.md`](docs/validation/engineering_consolidation_report.md).
+Latest governance validation in `skysentinel-dev` completed a clean 10-package build and 151/151 automated tests. The existing M4 Gazebo perception evaluation passed 66 samples with detection/anomaly Macro F1 `1.0000`; the M5/M6 multi-target mission completed in `71.85 s`, returned home, and recorded the unlisted target as `PERCEPTION_FAILED`. These are controlled simulation results. GCS is not represented by a formal `apps/ground_station` package in this checkout. Open technical debt and exact validation boundaries are tracked in [`docs/validation/engineering_consolidation_report.md`](docs/validation/engineering_consolidation_report.md).
 
 ## Documentation and attribution
 
