@@ -4,7 +4,7 @@ import math
 import cv2
 import numpy as np
 
-from sky_sentinel_perception.models import Detection, PerceptionConfig, StateAssessment
+from sky_sentinel_perception.core.models import Detection, PerceptionConfig, StateAssessment
 
 
 class EquipmentStateRecognizer:

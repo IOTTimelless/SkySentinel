@@ -27,7 +27,7 @@ for path in sorted(SRC.rglob('*.py')):
         errors.append(f'{path.relative_to(ROOT)}: formal package imports scripts')
 
 # 2. Mission must not publish direct /planning/pos_cmd.
-mission = SRC / 'sky_sentinel_mission' / 'sky_sentinel_mission' / 'inspection_mission_node.py'
+mission = SRC / 'sky_sentinel_mission' / 'sky_sentinel_mission' / 'ros_interface' / 'inspection_mission_node.py'
 mission_text = mission.read_text(encoding='utf-8')
 if '/planning/pos_cmd' in mission_text and 'retired' not in mission_text:
     errors.append(f'{mission.relative_to(ROOT)}: Mission contains an active direct position-command path')

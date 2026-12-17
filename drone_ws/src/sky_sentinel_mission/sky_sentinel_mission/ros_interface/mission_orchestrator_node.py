@@ -19,7 +19,7 @@ from std_msgs.msg import String
 from std_srvs.srv import Trigger
 from visualization_msgs.msg import Marker
 
-from sky_sentinel_mission.lifecycle import MissionLifecycle, MissionPhase
+from sky_sentinel_mission.core.lifecycle import MissionLifecycle, MissionPhase
 
 
 class MissionOrchestratorNode(Node):

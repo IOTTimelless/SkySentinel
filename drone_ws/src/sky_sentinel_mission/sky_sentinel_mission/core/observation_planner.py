@@ -2,7 +2,7 @@
 import math
 from typing import List, Tuple
 
-from sky_sentinel_mission.inspection_models import InspectionTargetSpec
+from sky_sentinel_mission.core.inspection_models import InspectionTargetSpec
 
 
 def wrap_angle(angle_rad: float) -> float:

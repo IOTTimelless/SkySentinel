@@ -16,18 +16,18 @@ from sky_sentinel_msgs.srv import ExecutePath, InspectDevice, MotionCommand, Tri
 from visualization_msgs.msg import Marker, MarkerArray
 import yaml
 
-from sky_sentinel_mission.inspection_executor import (
+from sky_sentinel_mission.application.inspection_executor import (
     DeviceInspectionExecutor,
     InspectionMissionEngine,
 )
-from sky_sentinel_mission.inspection_models import (
+from sky_sentinel_mission.core.inspection_models import (
     DeviceLifecycleState,
     InspectionMissionReport,
     InspectionTargetSpec,
     PerceptionSnapshot,
 )
-from sky_sentinel_mission.inspection_scheduler import InspectionScheduler
-from sky_sentinel_mission.observation_planner import ObservationPlanner, wrap_angle
+from sky_sentinel_mission.core.inspection_scheduler import InspectionScheduler
+from sky_sentinel_mission.core.observation_planner import ObservationPlanner, wrap_angle
 
 
 def load_mission_config(config_path: Path) -> dict:

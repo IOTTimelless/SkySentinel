@@ -2,17 +2,17 @@
 import json
 from pathlib import Path
 
-from sky_sentinel_mission.inspection_executor import (
+from sky_sentinel_mission.application.inspection_executor import (
     DeviceInspectionExecutor,
     InspectionMissionEngine,
 )
-from sky_sentinel_mission.inspection_models import (
+from sky_sentinel_mission.core.inspection_models import (
     DeviceLifecycleState,
     InspectionTargetSpec,
     PerceptionSnapshot,
 )
-from sky_sentinel_mission.inspection_scheduler import InspectionScheduler
-from sky_sentinel_mission.observation_planner import ObservationPlanner
+from sky_sentinel_mission.core.inspection_scheduler import InspectionScheduler
+from sky_sentinel_mission.core.observation_planner import ObservationPlanner
 
 
 def _make_targets():

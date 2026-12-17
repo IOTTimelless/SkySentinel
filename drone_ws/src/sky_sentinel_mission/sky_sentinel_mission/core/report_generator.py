@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 from typing import Tuple
 
-from sky_sentinel_mission.inspection_models import InspectionMissionReport
+from sky_sentinel_mission.core.inspection_models import InspectionMissionReport
 
 
 class InspectionReportGenerator:

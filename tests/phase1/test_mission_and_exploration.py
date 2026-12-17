@@ -1,7 +1,7 @@
 """Unit tests for sky_sentinel_mission lifecycle and sky_sentinel_exploration config loading."""
 import unittest
 
-from sky_sentinel_mission.lifecycle import MissionLifecycle, MissionPhase
+from sky_sentinel_mission.core.lifecycle import MissionLifecycle, MissionPhase
 
 
 class MissionAndExplorationTest(unittest.TestCase):

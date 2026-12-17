@@ -12,18 +12,18 @@ PKG_SRC = PROJECT / "drone_ws/src/sky_sentinel_exploration"
 if str(PKG_SRC) not in sys.path:
     sys.path.insert(0, str(PKG_SRC))
 
-from sky_sentinel_exploration.control_isolation import (  # noqa: E402
+from sky_sentinel_exploration.core.control_isolation import (  # noqa: E402
     FORBIDDEN_PX4_CONTROL_TOPICS,
     audit_control_isolation,
 )
-from sky_sentinel_exploration.termination_policy import (  # noqa: E402
+from sky_sentinel_exploration.core.termination_policy import (  # noqa: E402
     ExplorationHistory,
     TerminationConfig,
     TerminationEvaluator,
     TerminationReason,
     TrajectoryRecord,
 )
-from sky_sentinel_exploration.tunnel_zones import (  # noqa: E402
+from sky_sentinel_exploration.core.tunnel_zones import (  # noqa: E402
     ExplorationCoverageTracker,
     WorldAnchor,
     classify_tunnel_zones,

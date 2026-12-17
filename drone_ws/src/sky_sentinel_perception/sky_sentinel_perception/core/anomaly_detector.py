@@ -1,7 +1,7 @@
 """Business-layer anomaly diagnosis separated from raw visual detection."""
 from typing import Tuple
 
-from sky_sentinel_perception.models import Detection, QualityReport, StateAssessment
+from sky_sentinel_perception.core.models import Detection, QualityReport, StateAssessment
 
 
 class AnomalyDiagnoser:

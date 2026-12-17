@@ -2,7 +2,7 @@
 import cv2
 import numpy as np
 
-from sky_sentinel_perception.models import PerceptionConfig, QualityReport
+from sky_sentinel_perception.core.models import PerceptionConfig, QualityReport
 
 
 class ImageQualityAssessor:

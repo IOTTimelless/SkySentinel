@@ -6,11 +6,11 @@ import uuid
 import cv2
 import numpy as np
 
-from sky_sentinel_perception.anomaly_detector import AnomalyDiagnoser
-from sky_sentinel_perception.equipment_detector import EquipmentDetector
-from sky_sentinel_perception.image_quality import ImageQualityAssessor
-from sky_sentinel_perception.models import PerceptionConfig, PerceptionOutput
-from sky_sentinel_perception.state_recognizer import EquipmentStateRecognizer
+from sky_sentinel_perception.core.anomaly_detector import AnomalyDiagnoser
+from sky_sentinel_perception.core.equipment_detector import EquipmentDetector
+from sky_sentinel_perception.core.image_quality import ImageQualityAssessor
+from sky_sentinel_perception.core.models import PerceptionConfig, PerceptionOutput
+from sky_sentinel_perception.core.state_recognizer import EquipmentStateRecognizer
 
 
 class PerceptionPipeline:

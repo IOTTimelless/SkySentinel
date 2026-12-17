@@ -7,10 +7,10 @@ from sky_sentinel_msgs.msg import PerceptionResult
 from sky_sentinel_msgs.srv import InspectDevice
 from visualization_msgs.msg import MarkerArray
 
-from sky_sentinel_perception.camera_adapter import CameraAdapter
-from sky_sentinel_perception.models import PerceptionConfig
-from sky_sentinel_perception.pipeline import PerceptionPipeline
-from sky_sentinel_perception.result_manager import PerceptionResultManager
+from sky_sentinel_perception.ros_interface.camera_adapter import CameraAdapter
+from sky_sentinel_perception.core.models import PerceptionConfig
+from sky_sentinel_perception.application.pipeline import PerceptionPipeline
+from sky_sentinel_perception.ros_interface.result_manager import PerceptionResultManager
 
 
 class SkySentinelPerceptionNode(Node):

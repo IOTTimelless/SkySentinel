@@ -22,7 +22,7 @@ setup(
     license='BSD-3-Clause',
     entry_points={
         'console_scripts': [
-            'perception_node = sky_sentinel_perception.perception_node:main',
+            'perception_node = sky_sentinel_perception.ros_interface.perception_node:main',
         ],
     },
 )

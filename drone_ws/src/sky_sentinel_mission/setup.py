@@ -23,8 +23,8 @@ setup(
     license='Apache-2.0',
     entry_points={
         'console_scripts': [
-            'mission_orchestrator_node = sky_sentinel_mission.mission_orchestrator_node:main',
-            'inspection_mission_node = sky_sentinel_mission.inspection_mission_node:main',
+            'mission_orchestrator_node = sky_sentinel_mission.ros_interface.mission_orchestrator_node:main',
+            'inspection_mission_node = sky_sentinel_mission.ros_interface.inspection_mission_node:main',
         ],
     },
 )

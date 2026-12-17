@@ -22,7 +22,7 @@ setup(
     license="Apache-2.0",
     entry_points={
         "console_scripts": [
-            "exploration_supervisor = sky_sentinel_exploration.exploration_supervisor:main",
+            "exploration_supervisor = sky_sentinel_exploration.ros_interface.exploration_supervisor:main",
         ],
     },
 )

@@ -19,18 +19,18 @@ from sensor_msgs_py import point_cloud2
 from std_msgs.msg import String
 from visualization_msgs.msg import Marker
 
-from sky_sentinel_exploration.control_isolation import (
+from sky_sentinel_exploration.core.control_isolation import (
     FORBIDDEN_PX4_CONTROL_TOPICS,
     audit_control_isolation,
 )
-from sky_sentinel_exploration.termination_policy import (
+from sky_sentinel_exploration.core.termination_policy import (
     ExplorationHistory,
     TerminationConfig,
     TerminationEvaluator,
     TerminationReason,
     TrajectoryRecord,
 )
-from sky_sentinel_exploration.tunnel_zones import (
+from sky_sentinel_exploration.core.tunnel_zones import (
     ExplorationCoverageTracker,
     WorldAnchor,
     primary_tunnel_zone,

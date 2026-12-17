@@ -1,16 +1,26 @@
-"""SkySentinel industrial visual perception package."""
-from sky_sentinel_perception.models import (
+"""SkySentinel industrial visual perception and anomaly detection package."""
+from .application import PerceptionPipeline
+from .core import (
+    AnomalyDiagnoser,
     Detection,
+    EquipmentDetector,
+    EquipmentStateRecognizer,
+    ImageQualityAssessor,
     PerceptionConfig,
     PerceptionOutput,
     QualityReport,
+    StateAssessment,
 )
-from sky_sentinel_perception.pipeline import PerceptionPipeline
 
 __all__ = [
+    'AnomalyDiagnoser',
     'Detection',
+    'EquipmentDetector',
+    'EquipmentStateRecognizer',
+    'ImageQualityAssessor',
     'PerceptionConfig',
     'PerceptionOutput',
-    'QualityReport',
     'PerceptionPipeline',
+    'QualityReport',
+    'StateAssessment',
 ]

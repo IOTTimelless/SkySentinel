@@ -4,16 +4,16 @@ from pathlib import Path
 import time
 from typing import Callable, Optional, Tuple
 
-from sky_sentinel_mission.inspection_models import (
+from sky_sentinel_mission.core.inspection_models import (
     DeviceInspectionOutcome,
     DeviceLifecycleState,
     InspectionMissionReport,
     InspectionTargetSpec,
     PerceptionSnapshot,
 )
-from sky_sentinel_mission.inspection_scheduler import InspectionScheduler
-from sky_sentinel_mission.observation_planner import ObservationPlanner
-from sky_sentinel_mission.report_generator import InspectionReportGenerator
+from sky_sentinel_mission.core.inspection_scheduler import InspectionScheduler
+from sky_sentinel_mission.core.observation_planner import ObservationPlanner
+from sky_sentinel_mission.core.report_generator import InspectionReportGenerator
 
 
 # Backend callback signatures (implemented by ROS 2 adapters or deterministic mocks):

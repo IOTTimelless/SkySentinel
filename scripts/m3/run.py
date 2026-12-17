@@ -23,8 +23,8 @@ from visualization_msgs.msg import Marker
 
 from sky_sentinel_mapping.core.snapshot import save_snapshot
 from sky_sentinel_mapping.core.volume import RADIUS
-from sky_sentinel_mission.lifecycle import MissionLifecycle
-from sky_sentinel_mission.visualizer import publish_mission_overlay as show
+from sky_sentinel_mission.core.lifecycle import MissionLifecycle
+from sky_sentinel_mission.ros_interface.visualizer import publish_mission_overlay as show
 from sky_sentinel_navigation.core.corridor_monitor import detect_corridor_obstruction as obstruction
 from m1_mode_a_start import find_conflicting_processes
 

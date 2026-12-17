@@ -4,7 +4,7 @@ import math
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-from sky_sentinel_mission.inspection_models import (
+from sky_sentinel_mission.core.inspection_models import (
     DeviceInspectionOutcome,
     DeviceLifecycleState,
     InspectionTargetSpec,
