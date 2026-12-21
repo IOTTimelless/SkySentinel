@@ -7,7 +7,8 @@ class GatewayContractTest(unittest.TestCase):
   schema=json.loads((ROOT/'contracts/gcs_state.schema.json').read_text())
   self.assertEqual(schema['properties']['schema_version']['const'],'gcs.state.v1')
   source=(ROOT/'gateway/gateway.py').read_text()
-  self.assertIn("mode':'OBSERVE_ONLY",source)
+  self.assertIn("GCS_MODE",source)
+  self.assertIn("OBSERVE_ONLY",source)
   self.assertNotIn('create_publisher',source)
   self.assertNotIn("'/fmu/in/",source)
  def test_frontend_has_three_workspaces_and_no_control_topic(self):

@@ -1,20 +1,27 @@
 #!/usr/bin/env python3
-import json, os, threading, time
+import json, math, os, threading, time
+import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 try:
  import rclpy
  from rclpy.node import Node
+ from geometry_msgs.msg import Pose
  from nav_msgs.msg import Odometry
  from sensor_msgs.msg import PointCloud2, Image, CameraInfo
  from rosgraph_msgs.msg import Clock
  from sky_sentinel_msgs.msg import MotionStatus, MissionSummary
+ from sky_sentinel_msgs.srv import ExecutePath, MotionCommand, TriggerMission
+ sys.path.insert(0, str(Path(__file__).resolve().parent))
+ from control_policy import ControlPolicy, ControlRejection
  ROS=True
 except Exception:
  ROS=False
 BaseNode = Node if ROS else object
+MODE = os.environ.get('GCS_MODE', 'OBSERVE_ONLY').upper()
 ROOT=Path(__file__).resolve().parents[1]; FRONTEND=ROOT/'frontend'; lock=threading.RLock(); clients=[]
-state={'schema_version':'gcs.state.v1','gateway':{'mode':'OBSERVE_ONLY','source':'sky_sentinel_gcs_gateway','started_at':time.time()},'motion':None,'odom':None,'pointcloud':None,'camera':{'available':False},'mission':None,'health':{},'sources':{}}
+state={'schema_version':'gcs.state.v1','gateway':{'mode':MODE,'source':'sky_sentinel_gcs_gateway','started_at':time.time()},'motion':None,'odom':None,'pointcloud':None,'camera':{'available':False},'mission':None,'health':{},'sources':{}}
+bridge = None
 def stamp(msg):
  h=getattr(msg,'header',None); s=getattr(h,'stamp',None)
  return float(s.sec)+float(s.nanosec)*1e-9 if s else None
@@ -30,12 +37,16 @@ class GatewayNode(BaseNode):
   if not ROS:
    raise RuntimeError('rclpy and SkySentinel ROS message packages are unavailable; run inside the verified ROS 2 environment')
   super().__init__('sky_sentinel_gcs_gateway')
+  self.policy = ControlPolicy(MODE)
+  self.command_client = self.create_client(MotionCommand, '/sky_sentinel/motion/command')
+  self.path_client = self.create_client(ExecutePath, '/sky_sentinel/motion/execute_path')
+  self.mission_client = self.create_client(TriggerMission, '/sky_sentinel/mission/trigger')
   self.create_subscription(MotionStatus,'/sky_sentinel/motion/status',self.motion,10)
   self.create_subscription(Odometry,'/Odometry',self.odom,10)
   self.create_subscription(PointCloud2,'/cloud_registered',self.cloud,5)
   self.create_subscription(Image,'/drone/camera/image_raw',self.image,5)
   self.create_subscription(CameraInfo,'/drone/camera/camera_info',self.info,5)
-  self.create_subscription(MissionSummary,'/sky_sentinel/mission/summary',self.mission,10)
+  self.create_subscription(MissionSummary,'/sky_sentinel/mission/summary',self.mission_msg,10)
   self.create_subscription(Clock,'/clock',self.clock,10)
   self.create_timer(1.0,self.health_tick)
  def motion(self,m):
@@ -46,13 +57,43 @@ class GatewayNode(BaseNode):
  def image(self,m): record('camera','/drone/camera/image_raw',m,{'available':True,'width':int(m.width),'height':int(m.height),'encoding':m.encoding},'sensor_msgs/msg/Image')
  def info(self,m):
   with lock: state['camera'].update({'available':True,'width':int(m.width),'height':int(m.height),'fx':float(m.k[0]),'fy':float(m.k[4])})
- def mission(self,m): record('mission','/sky_sentinel/mission/summary',m,{'mission_id':m.mission_id,'mission_state':m.mission_state,'total_devices':m.total_devices,'completed_devices':m.completed_devices,'abnormal_devices':m.abnormal_devices,'failed_devices':m.failed_devices,'skipped_devices':m.skipped_devices,'report_markdown_path':m.report_markdown_path},'sky_sentinel_msgs/msg/MissionSummary')
+ def mission_msg(self,m): record('mission','/sky_sentinel/mission/summary',m,{'mission_id':m.mission_id,'mission_state':m.mission_state,'total_devices':m.total_devices,'completed_devices':m.completed_devices,'abnormal_devices':m.abnormal_devices,'failed_devices':m.failed_devices,'skipped_devices':m.skipped_devices,'report_markdown_path':m.report_markdown_path},'sky_sentinel_msgs/msg/MissionSummary')
  def clock(self,m):
   with lock: state['sources']['clock']={'topic':'/clock','type':'rosgraph_msgs/msg/Clock','ros_time':m.clock.sec+m.clock.nanosec*1e-9,'received_at':time.time(),'age_s':0.0,'online':True}
  def health_tick(self):
   now=time.time()
   with lock:
    for k,v in state['sources'].items(): v['age_s']=now-v.get('received_at',now); v['online']=v['age_s']<2.0; state['health'][k]=v['online']
+ def _wait(self, client, request, timeout=8.0):
+  if not client.wait_for_service(timeout_sec=1.0):
+   return {'accepted': False, 'message': 'service_unavailable'}
+  future = client.call_async(request)
+  deadline = time.monotonic() + timeout
+  while not future.done() and time.monotonic() < deadline:
+   time.sleep(0.02)
+  if not future.done():
+   return {'accepted': False, 'message': 'service_timeout'}
+  response = future.result()
+  return {k: getattr(response, k) for k in ('accepted','message','motion_state','current_state','active_revision') if hasattr(response,k)}
+ def command(self, payload):
+  status = snapshot()['sources'].get('motion')
+  decision = self.policy.validate_command(payload.get('command'), status)
+  req = MotionCommand.Request(); req.command = decision.command; req.target_z_world = float(payload.get('target_z_world', 1.5)); req.reason = str(payload.get('reason','GCS-2'))
+  return self._wait(self.command_client, req)
+ def path(self, payload):
+  revision = self.policy.validate_path(payload)
+  req = ExecutePath.Request(); req.goal_id = str(payload.get('goal_id', f'gcs_path_{revision}')); req.path_revision = revision; req.frame_id = str(payload.get('frame_id','world'))
+  for point in payload['waypoints']:
+   pose = Pose(); pose.position.x=float(point['x']); pose.position.y=float(point['y']); pose.position.z=float(point['z']); yaw=float(point.get('yaw',0.0)); pose.orientation.z=math.sin(yaw/2.0); pose.orientation.w=math.cos(yaw/2.0); req.waypoints.append(pose)
+  req.max_speed_mps=float(payload.get('max_speed_mps',0.6)); req.yaw_rate_radps=float(payload.get('yaw_rate_radps',0.8)); req.position_tolerance_m=float(payload.get('position_tolerance_m',0.18)); req.yaw_tolerance_rad=float(payload.get('yaw_tolerance_rad',0.12)); req.settle_time_s=float(payload.get('settle_time_s',0.5)); req.timeout_s=float(payload.get('timeout_s',120.0))
+  result = self._wait(self.path_client, req)
+  if result.get('accepted'): self.policy.accept_revision(revision)
+  return result
+ def mission_control(self, payload):
+  if MODE != 'KINEMATIC': raise ControlRejection('mission control requires KINEMATIC mode')
+  if not snapshot()['sources'].get('motion',{}).get('online'): raise ControlRejection('motion status is missing or stale')
+  req = TriggerMission.Request(); req.command=str(payload.get('command','')).upper(); req.mission_id=str(payload.get('mission_id','gcs2')); req.mission_config_path=str(payload.get('mission_config_path',''))
+  return self._wait(self.mission_client, req)
 def snapshot():
  with lock:return json.loads(json.dumps(state))
 class Handler(BaseHTTPRequestHandler):
@@ -61,7 +102,7 @@ class Handler(BaseHTTPRequestHandler):
   b=json.dumps(obj,ensure_ascii=False).encode(); self.send_response(code); self.send_header('Content-Type','application/json'); self.send_header('Cache-Control','no-store'); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b)
  def do_GET(self):
   if self.path=='/api/state': return self.send_json(snapshot())
-  if self.path=='/api/health': return self.send_json({'ok':True,'mode':'OBSERVE_ONLY','ros':ROS,'sources':snapshot()['sources']})
+  if self.path=='/api/health': return self.send_json({'ok':True,'mode':MODE,'ros':ROS,'sources':snapshot()['sources']})
   if self.path=='/events':
    self.send_response(200); self.send_header('Content-Type','text/event-stream'); self.send_header('Cache-Control','no-cache'); self.send_header('Connection','keep-alive'); self.end_headers(); q=[]
    with lock: clients.append(q)
@@ -80,11 +121,25 @@ class Handler(BaseHTTPRequestHandler):
   if self.path in ('/app.js','/style.css'):
    p=FRONTEND/self.path.lstrip('/'); b=p.read_bytes(); self.send_response(200); self.send_header('Content-Type','text/javascript' if p.suffix=='.js' else 'text/css'); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b); return
   self.send_error(404)
- def do_POST(self): self.send_json({'accepted':False,'error':'GCS-1 is read-only; control endpoints are not enabled'},403)
+ def do_POST(self):
+  if self.path not in ('/api/control/command','/api/control/path','/api/control/mission'):
+   return self.send_json({'accepted':False,'error':'unknown control endpoint'},404)
+  try:
+   size=int(self.headers.get('Content-Length','0')); payload=json.loads(self.rfile.read(size) or b'{}')
+   if bridge is None: raise ControlRejection('gateway is not ready')
+   result = bridge.command(payload) if self.path.endswith('/command') else bridge.path(payload) if self.path.endswith('/path') else bridge.mission_control(payload)
+   return self.send_json(result, 200 if result.get('accepted') else 503)
+  except ControlRejection as exc:
+   return self.send_json({'accepted':False,'error':str(exc)}, 409)
+  except (ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
+   return self.send_json({'accepted':False,'error':f'invalid request: {exc}'}, 400)
+  except Exception as exc:
+   return self.send_json({'accepted':False,'error':f'control failure: {exc}'}, 503)
 def main():
  if not ROS:
   raise SystemExit('GCS gateway requires the verified ROS 2 environment (rclpy and sky_sentinel_msgs)')
- port=int(os.environ.get('GCS_PORT','8765')); rclpy.init(); node=GatewayNode(); server=ThreadingHTTPServer(('127.0.0.1',port),Handler); threading.Thread(target=server.serve_forever,daemon=True).start(); print('GCS gateway listening http://127.0.0.1:'+str(port)+' mode=OBSERVE_ONLY ros='+str(ROS),flush=True)
+ global bridge
+ port=int(os.environ.get('GCS_PORT','8765')); rclpy.init(); node=GatewayNode(); bridge=node; server=ThreadingHTTPServer(('127.0.0.1',port),Handler); threading.Thread(target=server.serve_forever,daemon=True).start(); print('GCS gateway listening http://127.0.0.1:'+str(port)+' mode='+MODE+' ros='+str(ROS),flush=True)
  try:rclpy.spin(node)
  except KeyboardInterrupt:pass
  finally:server.shutdown(); node.destroy_node(); rclpy.shutdown()
