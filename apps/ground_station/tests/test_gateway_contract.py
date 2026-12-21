@@ -11,9 +11,13 @@ class GatewayContractTest(unittest.TestCase):
   self.assertIn("OBSERVE_ONLY",source)
   self.assertNotIn('create_publisher',source)
   self.assertNotIn("'/fmu/in/",source)
+  self.assertIn("/sky_sentinel/mode_a/status",source)
+  self.assertIn("/sky_sentinel/mission/state",source)
  def test_frontend_has_three_workspaces_and_no_control_topic(self):
   source=(ROOT/'frontend/app.js').read_text()
   for name in ('飞行台','任务规划','巡检档案'):
    self.assertIn(name,source)
   self.assertNotIn('/fmu/in/',source)
+  self.assertIn('waypoint-map',source)
+  self.assertIn('data-axis=',source)
 if __name__=='__main__': unittest.main()

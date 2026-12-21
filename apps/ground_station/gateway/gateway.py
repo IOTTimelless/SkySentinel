@@ -10,6 +10,7 @@ try:
  from nav_msgs.msg import Odometry
  from sensor_msgs.msg import PointCloud2, Image, CameraInfo
  from rosgraph_msgs.msg import Clock
+ from std_msgs.msg import String
  from sky_sentinel_msgs.msg import MotionStatus, MissionSummary
  from sky_sentinel_msgs.srv import ExecutePath, MotionCommand, TriggerMission
  sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -20,7 +21,7 @@ except Exception:
 BaseNode = Node if ROS else object
 MODE = os.environ.get('GCS_MODE', 'OBSERVE_ONLY').upper()
 ROOT=Path(__file__).resolve().parents[1]; FRONTEND=ROOT/'frontend'; lock=threading.RLock(); clients=[]
-state={'schema_version':'gcs.state.v1','gateway':{'mode':MODE,'source':'sky_sentinel_gcs_gateway','started_at':time.time()},'motion':None,'odom':None,'trajectory':[],'pointcloud':None,'camera':{'available':False},'mission':None,'health':{},'sources':{}}
+state={'schema_version':'gcs.state.v1','gateway':{'mode':MODE,'source':'sky_sentinel_gcs_gateway','started_at':time.time()},'motion':None,'odom':None,'trajectory':[],'pointcloud':None,'camera':{'available':False},'mission':None,'mission_state':None,'exploration':None,'health':{},'sources':{}}
 bridge = None
 def stamp(msg):
  h=getattr(msg,'header',None); s=getattr(h,'stamp',None)
@@ -47,6 +48,8 @@ class GatewayNode(BaseNode):
   self.create_subscription(Image,'/drone/camera/image_raw',self.image,5)
   self.create_subscription(CameraInfo,'/drone/camera/camera_info',self.info,5)
   self.create_subscription(MissionSummary,'/sky_sentinel/mission/summary',self.mission_msg,10)
+  self.create_subscription(String,'/sky_sentinel/mission/state',self.mission_state,10)
+  self.create_subscription(String,'/sky_sentinel/mode_a/status',self.exploration,10)
   self.create_subscription(Clock,'/clock',self.clock,10)
   self.create_timer(1.0,self.health_tick)
  def motion(self,m):
@@ -64,6 +67,14 @@ class GatewayNode(BaseNode):
  def info(self,m):
   with lock: state['camera'].update({'available':True,'width':int(m.width),'height':int(m.height),'fx':float(m.k[0]),'fy':float(m.k[4])})
  def mission_msg(self,m): record('mission','/sky_sentinel/mission/summary',m,{'mission_id':m.mission_id,'mission_state':m.mission_state,'total_devices':m.total_devices,'completed_devices':m.completed_devices,'abnormal_devices':m.abnormal_devices,'failed_devices':m.failed_devices,'skipped_devices':m.skipped_devices,'report_markdown_path':m.report_markdown_path},'sky_sentinel_msgs/msg/MissionSummary')
+ def mission_state(self,m):
+  try: payload=json.loads(m.data)
+  except (TypeError,json.JSONDecodeError): payload={'raw':m.data}
+  record('mission_state','/sky_sentinel/mission/state',m,payload,'std_msgs/msg/String')
+ def exploration(self,m):
+  try: payload=json.loads(m.data)
+  except (TypeError,json.JSONDecodeError): payload={'raw':m.data}
+  record('exploration','/sky_sentinel/mode_a/status',m,payload,'std_msgs/msg/String')
  def clock(self,m):
   with lock: state['sources']['clock']={'topic':'/clock','type':'rosgraph_msgs/msg/Clock','ros_time':m.clock.sec+m.clock.nanosec*1e-9,'received_at':time.time(),'age_s':0.0,'online':True}
  def health_tick(self):
