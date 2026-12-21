@@ -1,5 +1,12 @@
 # 更新记录
 
+## GCS-2 KINEMATIC 闭环增量（2026-12-21）
+
+- 新增隔离的 GCS-2 KINEMATIC 启动入口，真实检查到 Gazebo、相机、点云、Odometry 和 MotionStatus 在线，且 planning/pos_cmd publisher count 为 0。
+- 正式前端增加地图选点和航点 X/Y/Z/yaw 编辑，Gateway 增加 Mode A/Mission 状态只读订阅和任务控制适配。
+- 真实 HTTP HOVER 与两点路径执行通过，重复路径版本和 OBSERVE_ONLY 控制被拒绝。
+- 场景 A/B/C、浏览器截图、录像、设备任务和 Mode A 地图交接仍待完成，不将本增量标记为最终验收。
+
 ## Phase 3 架构审计、统一 Ports 修复与精简权威文档体系（2026-12-17）
 
 - **依赖倒置与三后端状态统一**：将 `MotionBackendProtocol`、`MotionBackendMode`、`MotionFeedback`、`MotionCommandResult` 迁入 `sky_sentinel_motion/core/ports.py`（`backends/base.py` 保留兼容重导出）；在 `ros_interface/conversions.py` 新增 `feedback_to_motion_status_msg()`，消除重复消息组装；让 `KINEMATIC`、`OBSERVE_ONLY`、`SITL_CONTROL` 三个后端统一实现 `backend_mode` 与 `get_feedback()`，并补齐 `OBSERVE_ONLY`（`motion_node`）的 `/sky_sentinel/motion/status` 只读发布器（仍保持零 `/fmu/in/*` 发布器）。
