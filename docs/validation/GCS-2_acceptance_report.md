@@ -83,3 +83,11 @@ The existing GCS-2 report remains the authoritative record for prior evidence. T
 - A request whose endpoints were outside the certified map returned `feasible=false` and `message=endpoint outside safe volume`. The planner therefore fails closed instead of passing an unverified route to Motion.
 
 This is **REAL KINEMATIC RUN** evidence only. PX4 SITL flight, browser pixel comparison, sensor disconnect/reconnect injection, Mode A handover, and full multi-device mission execution remain `NOT RUN` or `BLOCKED` in the earlier report.
+
+## 2026-12-21 browser integration and exploration service
+
+- Gateway now exposes the seven targets from the formal mission manifest at `/api/mission/targets`; no target coordinates are fabricated in the frontend.
+- Added typed `/sky_sentinel/mode_a/command` (`ExplorationCommand`) with `START` and `CANCEL` handling in the existing Mode A supervisor. The Gateway exposes this through `/api/control/exploration`.
+- Mission START is queued by the Gateway and its terminal state continues to come from `MissionSummary`; the HTTP request is not treated as mission success.
+- Python, JavaScript, GCS unit tests, and container builds passed.
+- A Mode A runtime attempt was fail-closed by the existing isolation guard because a stale/external `layered_global_planner` DDS participant was visible. No exploration motion was executed; this is recorded as `BLOCKED`, not PASS.

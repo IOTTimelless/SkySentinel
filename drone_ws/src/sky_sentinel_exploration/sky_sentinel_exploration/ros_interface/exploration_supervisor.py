@@ -17,6 +17,7 @@ from rosgraph_msgs.msg import Clock
 from sensor_msgs.msg import PointCloud2
 from sensor_msgs_py import point_cloud2
 from std_msgs.msg import String
+from sky_sentinel_msgs.srv import ExplorationCommand
 from visualization_msgs.msg import Marker
 
 from sky_sentinel_exploration.core.control_isolation import (
@@ -129,6 +130,7 @@ class ModeAExplorationSupervisor(Node):
         # NEVER publishes to /fmu/in/*.
         self.trigger_pub = self.create_publisher(PoseStamped, "/move_base_simple/goal", 10)
         self.status_pub = self.create_publisher(String, "/sky_sentinel/mode_a/status", 10)
+        self.command_srv = self.create_service(ExplorationCommand, "/sky_sentinel/mode_a/command", self._command_cb)
 
         # Subscriptions to existing Mode A / FAST-LIO2 topics.
         self.create_subscription(Clock, "/clock", self._clock_cb, 10)
@@ -292,6 +294,22 @@ class ModeAExplorationSupervisor(Node):
                 f"Published /move_base_simple/goal at camera_init={self._latest_odom_cam}",
             )
             self.get_logger().info("Published Mode A exploration trigger on /move_base_simple/goal")
+
+    def _command_cb(self, request, response):
+        command = str(request.command).strip().upper()
+        if command == 'START':
+            if self._terminated:
+                response.accepted = False; response.state = 'TERMINATED'; response.message = 'exploration_already_terminated'; return response
+            if self._latest_odom_cam is None:
+                response.accepted = False; response.state = 'WAITING_FOR_ODOMETRY'; response.message = 'no_odometry_feedback'; return response
+            self.auto_trigger = False
+            self._send_trigger()
+            response.accepted = True; response.state = 'EXPLORING'; response.message = 'exploration_triggered'; return response
+        if command in ('CANCEL', 'STOP'):
+            self._terminated = True
+            self.history.record_event(self._elapsed_wall_s(), 'CANCELLED_BY_GCS', 'exploration command')
+            response.accepted = True; response.state = 'CANCELLED'; response.message = 'exploration_cancel_requested'; return response
+        response.accepted = False; response.state = 'IDLE' if not self._triggered else 'EXPLORING'; response.message = f'unsupported_command:{command}'; return response
 
     def build_report(self) -> Dict[str, object]:
         elapsed = self._elapsed_wall_s()

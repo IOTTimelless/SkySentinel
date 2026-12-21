@@ -26,6 +26,7 @@ def main() -> int:
     ap.add_argument('--log-dir', default='')
     ap.add_argument('--no-gateway', action='store_true')
     ap.add_argument('--mission', action='store_true', help='start formal perception and inspection mission nodes')
+    ap.add_argument('--exploration', action='store_true', help='start formal Mode A exploration stack')
     ap.add_argument('--map', default='', help='optional OctoMap snapshot for Navigation route planning')
     args = ap.parse_args()
     stamp = time.strftime('%Y%m%d_%H%M%S')
@@ -50,6 +51,10 @@ def main() -> int:
         sup.spawn('kinematic_driver', ['ros2', 'run', 'sky_sentinel_motion', 'kinematic_driver_node', '--ros-args', '-p', 'use_sim_time:=true'])
         if args.map:
             sup.spawn('route_planner', ['ros2', 'run', 'sky_sentinel_navigation', 'route_planner_node', '--ros-args', '-p', f'map_bt_path:={args.map}'])
+        if args.exploration and args.mission:
+            raise SystemExit('--mission and --exploration are mutually exclusive control modes')
+        if args.exploration:
+            sup.spawn('mode_a_exploration', ['ros2', 'launch', 'sky_sentinel_exploration', 'mode_a_exploration.launch.py', 'use_sim_time:=true', 'auto_trigger:=false', 'max_duration_s:=60.0', 'shutdown_on_terminate:=false'])
         if args.mission:
             sup.spawn('perception', ['ros2', 'launch', 'sky_sentinel_perception', 'perception.launch.py', 'use_sim_time:=true'])
             sup.spawn('inspection_mission', ['ros2', 'launch', 'sky_sentinel_mission', 'inspection_mission.launch.py', 'use_sim_time:=true', 'auto_start:=false', 'auto_takeoff:=false', 'auto_land:=true'])

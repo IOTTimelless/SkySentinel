@@ -1,0 +1,5 @@
+string command
+---
+bool accepted
+string state
+string message

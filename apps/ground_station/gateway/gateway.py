@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 import base64, json, math, os, threading, time
 import sys
+try:
+ import yaml
+except Exception:
+ yaml = None
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 try:
@@ -12,7 +16,7 @@ try:
  from rosgraph_msgs.msg import Clock
  from std_msgs.msg import String
  from sky_sentinel_msgs.msg import MotionStatus, MissionSummary
- from sky_sentinel_msgs.srv import ExecutePath, MotionCommand, TriggerMission, PlanRoute
+ from sky_sentinel_msgs.srv import ExecutePath, MotionCommand, TriggerMission, PlanRoute, ExplorationCommand
  sys.path.insert(0, str(Path(__file__).resolve().parent))
  from control_policy import ControlPolicy, ControlRejection
  ROS=True
@@ -21,7 +25,7 @@ except Exception:
 BaseNode = Node if ROS else object
 MODE = os.environ.get('GCS_MODE', 'OBSERVE_ONLY').upper()
 ROOT=Path(__file__).resolve().parents[1]; FRONTEND=ROOT/'frontend'; lock=threading.RLock(); clients=[]
-state={'schema_version':'gcs.state.v1','gateway':{'mode':MODE,'source':'sky_sentinel_gcs_gateway','started_at':time.time()},'motion':None,'odom':None,'trajectory':[],'pointcloud':None,'camera':{'available':False},'mission':None,'mission_state':None,'exploration':None,'health':{},'sources':{}}
+state={'schema_version':'gcs.state.v1','gateway':{'mode':MODE,'source':'sky_sentinel_gcs_gateway','started_at':time.time()},'motion':None,'odom':None,'trajectory':[],'pointcloud':None,'camera':{'available':False},'mission':None,'mission_state':None,'exploration':None,'mission_targets':[],'health':{},'sources':{}}
 bridge = None
 def stamp(msg):
  h=getattr(msg,'header',None); s=getattr(h,'stamp',None)
@@ -38,11 +42,19 @@ class GatewayNode(BaseNode):
   if not ROS:
    raise RuntimeError('rclpy and SkySentinel ROS message packages are unavailable; run inside the verified ROS 2 environment')
   super().__init__('sky_sentinel_gcs_gateway')
+  cfg=ROOT.parent/'..'/'drone_ws'/'src'/'sky_sentinel_mission'/'config'/'inspection_mission_default.yaml'
+  cfg=cfg.resolve()
+  if yaml and cfg.is_file():
+   try:
+    data=yaml.safe_load(cfg.read_text()) or {}
+    state['mission_targets']=[{k:item.get(k) for k in ('device_id','device_type','world_position','observation_pose','priority')} for item in data.get('targets',[])]
+   except Exception as exc: self.get_logger().warning(f'failed to load mission targets: {exc}')
   self.policy = ControlPolicy(MODE)
   self.command_client = self.create_client(MotionCommand, '/sky_sentinel/motion/command')
   self.path_client = self.create_client(ExecutePath, '/sky_sentinel/motion/execute_path')
   self.mission_client = self.create_client(TriggerMission, '/sky_sentinel/mission/trigger')
   self.plan_client = self.create_client(PlanRoute, '/sky_sentinel/navigation/plan_route')
+  self.explore_client = self.create_client(ExplorationCommand, '/sky_sentinel/mode_a/command')
   self.create_subscription(MotionStatus,'/sky_sentinel/motion/status',self.motion,10)
   self.create_subscription(Odometry,'/Odometry',self.odom,10)
   self.create_subscription(PointCloud2,'/cloud_registered',self.cloud,5)
@@ -92,7 +104,7 @@ class GatewayNode(BaseNode):
   if not future.done():
    return {'accepted': False, 'message': 'service_timeout'}
   response = future.result()
-  return {k: getattr(response, k) for k in ('accepted','message','motion_state','current_state','active_revision') if hasattr(response,k)}
+  return {k: getattr(response, k) for k in ('accepted','message','motion_state','current_state','state','active_revision') if hasattr(response,k)}
  def command(self, payload):
   status = snapshot()['sources'].get('motion')
   decision = self.policy.validate_command(payload.get('command'), status)
@@ -111,6 +123,12 @@ class GatewayNode(BaseNode):
   if MODE != 'KINEMATIC': raise ControlRejection('mission control requires KINEMATIC mode')
   if not snapshot()['sources'].get('motion',{}).get('online'): raise ControlRejection('motion status is missing or stale')
   req = TriggerMission.Request(); req.command=str(payload.get('command','')).upper(); req.mission_id=str(payload.get('mission_id','gcs2')); req.mission_config_path=str(payload.get('mission_config_path',''))
+  if req.command == 'START':
+   if not self.mission_client.wait_for_service(timeout_sec=2.0): return {'accepted':False,'message':'mission_service_unavailable'}
+   def invoke():
+    self._wait(self.mission_client, req, timeout=360.0)
+   threading.Thread(target=invoke, daemon=True).start()
+   return {'accepted':True,'message':'mission_start_requested','current_state':'STARTING'}
   return self._wait(self.mission_client, req)
  def plan_path(self, payload):
   if MODE != 'KINEMATIC': raise ControlRejection('planning control requires KINEMATIC mode')
@@ -127,6 +145,11 @@ class GatewayNode(BaseNode):
   for p in out.waypoints:
    yaw=math.atan2(2.0*(p.orientation.w*p.orientation.z),1.0-2.0*p.orientation.z*p.orientation.z); result['waypoints'].append({'x':p.position.x,'y':p.position.y,'z':p.position.z,'yaw':yaw})
   return result
+ def exploration_control(self, payload):
+  if MODE != 'KINEMATIC': raise ControlRejection('exploration control requires KINEMATIC mode')
+  if snapshot()['sources'].get('motion',{}).get('online') is not True: raise ControlRejection('motion status is missing or stale')
+  req=ExplorationCommand.Request(); req.command=str(payload.get('command','')).upper()
+  return self._wait(self.explore_client, req, timeout=10.0)
 def snapshot():
  with lock:return json.loads(json.dumps(state))
 class Handler(BaseHTTPRequestHandler):
@@ -135,6 +158,7 @@ class Handler(BaseHTTPRequestHandler):
   b=json.dumps(obj,ensure_ascii=False).encode(); self.send_response(code); self.send_header('Content-Type','application/json'); self.send_header('Cache-Control','no-store'); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b)
  def do_GET(self):
   if self.path=='/api/state': return self.send_json(snapshot())
+  if self.path=='/api/mission/targets': return self.send_json({'targets':snapshot().get('mission_targets',[]),'source':'sky_sentinel_mission/config/inspection_mission_default.yaml'})
   if self.path=='/api/health': return self.send_json({'ok':True,'mode':MODE,'ros':ROS,'sources':snapshot()['sources']})
   if self.path=='/api/camera/frame':
    d=snapshot().get('camera') or {}; return self.send_json({'available':bool(d.get('data_b64')),'width':d.get('width'),'height':d.get('height'),'encoding':d.get('encoding'),'data_b64':d.get('data_b64')})
@@ -157,12 +181,12 @@ class Handler(BaseHTTPRequestHandler):
    p=FRONTEND/self.path.lstrip('/'); b=p.read_bytes(); self.send_response(200); self.send_header('Content-Type','text/javascript' if p.suffix=='.js' else 'text/css'); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b); return
   self.send_error(404)
  def do_POST(self):
-  if self.path not in ('/api/control/command','/api/control/path','/api/control/mission','/api/plan/path'):
+  if self.path not in ('/api/control/command','/api/control/path','/api/control/mission','/api/plan/path','/api/control/exploration'):
    return self.send_json({'accepted':False,'error':'unknown control endpoint'},404)
   try:
    size=int(self.headers.get('Content-Length','0')); payload=json.loads(self.rfile.read(size) or b'{}')
    if bridge is None: raise ControlRejection('gateway is not ready')
-   result = bridge.command(payload) if self.path.endswith('/command') else bridge.path(payload) if self.path == '/api/control/path' else bridge.mission_control(payload) if self.path.endswith('/mission') else bridge.plan_path(payload)
+   result = bridge.command(payload) if self.path == '/api/control/command' else bridge.path(payload) if self.path == '/api/control/path' else bridge.mission_control(payload) if self.path == '/api/control/mission' else bridge.plan_path(payload) if self.path == '/api/plan/path' else bridge.exploration_control(payload)
    return self.send_json(result, 200 if result.get('accepted') else 503)
   except ControlRejection as exc:
    return self.send_json({'accepted':False,'error':str(exc)}, 409)
