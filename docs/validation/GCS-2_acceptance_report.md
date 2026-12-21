@@ -48,3 +48,12 @@ node --check、Python 编译检查和 GCS 测试全部通过，共 5 个测试�
 ## 剩余风险
 
 GCS-2 当前已经具备受门控的 KINEMATIC 控制适配，但完整验收还需要独立于 M1 探索发布者的连续多航点任务、地图选点到 Navigation 的真实请求、浏览器截图/不剪辑录像、取消与连接恢复演示，以及控制源唯一性的专门检查。不能把本报告标记为 PX4 动力学飞行通过。
+
+## 继续开发记录（304ca5a）
+
+- 正式前端任务规划页新增 world 坐标地图选点区域、航点列表编辑器（X/Y/Z/yaw、删除和顺序保持）以及 JSON 调试区。
+- Gateway 新增 ROS 2 Mode A 状态和 Mission 状态只读订阅，保留消息来源、ROS 时间和 freshness。
+- 新增 /api/control/mission 浏览器调用适配，仍由 Mission ROS 服务决定接受或拒绝。
+- 这些改动已通过 5 项 GCS 契约/策略测试、Python 编译和 JavaScript 语法检查。
+
+上述功能目前是代码级接入和接口验证；由于 skysentinel-dev 当前为 Exited (137)，本轮没有重新启动容器或执行新的 Gazebo 长时间场景。因此场景 A/B/C、浏览器真实截图、未剪辑录像、断线恢复和控制源唯一性仍为 NOT RUN，不能据此宣称最终验收通过。
