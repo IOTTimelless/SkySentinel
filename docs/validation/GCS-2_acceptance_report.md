@@ -57,3 +57,18 @@ GCS-2 当前已经具备受门控的 KINEMATIC 控制适配，但完整验收还
 - 这些改动已通过 5 项 GCS 契约/策略测试、Python 编译和 JavaScript 语法检查。
 
 上述功能目前是代码级接入和接口验证；由于 skysentinel-dev 当前为 Exited (137)，本轮没有重新启动容器或执行新的 Gazebo 长时间场景。因此场景 A/B/C、浏览器真实截图、未剪辑录像、断线恢复和控制源唯一性仍为 NOT RUN，不能据此宣称最终验收通过。
+
+## 2026-12-21 真实运行补充证据
+
+本轮复用了原有 skysentinel-dev 容器并启动隔离入口 gcs2_kinematic_start.py --no-gateway，随后在同一容器内启动 GCS_MODE=KINEMATIC Gateway。没有启动 PX4、Mode A 或真实硬件。
+
+- ROS 节点包含 Gazebo、相机、Livox 点云、两条 TF、sky_sentinel_kinematic_driver；未启动探索节点。
+- /Odometry、/cloud_registered、/drone/camera/image_raw 和 /sky_sentinel/motion/status 均有实时样本。
+- Gateway 状态样本确认：相机 1280x720 rgb8，点云 9712 点，Odometry frame=camera_init，MotionStatus frame=world。
+- /planning/pos_cmd 真实 Publisher count: 0，只有 KINEMATIC driver 订阅者；这解决了旧 M1 入口的控制源冲突证据缺口。
+- 通过 Gateway HTTP 接口发送 HOVER，真实回执为 accepted=true, motion_state=READY_HOVER。
+- 发送两点路径 gcs2-live-A、path_revision=10，真实回执 accepted=true, active_revision=10；随后 MotionStatus 为 READY_HOVER、active_waypoint_index=1、goal_status=SUCCEEDED。
+- 重复 path_revision=10 被真实 Gateway 拒绝，HTTP 409，错误为 path revision is stale or duplicated。
+- OBSERVE_ONLY 策略真实导入检查拒绝 HOVER，错误为 control is disabled unless gateway mode is KINEMATIC。
+
+上述证据证明隔离 KINEMATIC 控制链和传感器反馈链可运行，但仍不足以完成最终验收：Gateway 监听在容器回环地址且容器没有发布 8765 端口，本轮未形成宿主浏览器截图；设备任务、Mode A 探索交接、断线恢复、暂停/取消和不剪辑录像仍为 NOT RUN。
