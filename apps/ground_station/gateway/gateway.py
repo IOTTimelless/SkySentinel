@@ -12,7 +12,7 @@ try:
  from rosgraph_msgs.msg import Clock
  from std_msgs.msg import String
  from sky_sentinel_msgs.msg import MotionStatus, MissionSummary
- from sky_sentinel_msgs.srv import ExecutePath, MotionCommand, TriggerMission
+ from sky_sentinel_msgs.srv import ExecutePath, MotionCommand, TriggerMission, PlanRoute
  sys.path.insert(0, str(Path(__file__).resolve().parent))
  from control_policy import ControlPolicy, ControlRejection
  ROS=True
@@ -42,6 +42,7 @@ class GatewayNode(BaseNode):
   self.command_client = self.create_client(MotionCommand, '/sky_sentinel/motion/command')
   self.path_client = self.create_client(ExecutePath, '/sky_sentinel/motion/execute_path')
   self.mission_client = self.create_client(TriggerMission, '/sky_sentinel/mission/trigger')
+  self.plan_client = self.create_client(PlanRoute, '/sky_sentinel/navigation/plan_route')
   self.create_subscription(MotionStatus,'/sky_sentinel/motion/status',self.motion,10)
   self.create_subscription(Odometry,'/Odometry',self.odom,10)
   self.create_subscription(PointCloud2,'/cloud_registered',self.cloud,5)
@@ -111,6 +112,21 @@ class GatewayNode(BaseNode):
   if not snapshot()['sources'].get('motion',{}).get('online'): raise ControlRejection('motion status is missing or stale')
   req = TriggerMission.Request(); req.command=str(payload.get('command','')).upper(); req.mission_id=str(payload.get('mission_id','gcs2')); req.mission_config_path=str(payload.get('mission_config_path',''))
   return self._wait(self.mission_client, req)
+ def plan_path(self, payload):
+  if MODE != 'KINEMATIC': raise ControlRejection('planning control requires KINEMATIC mode')
+  points=payload.get('waypoints') or []
+  if len(points)<2: raise ValueError('at least two waypoints are required')
+  def pose(point):
+   p=Pose(); p.position.x=float(point['x']); p.position.y=float(point['y']); p.position.z=float(point['z']); yaw=float(point.get('yaw',0.0)); p.orientation.z=math.sin(yaw/2.0); p.orientation.w=math.cos(yaw/2.0); return p
+  req=PlanRoute.Request(); req.goal_id=str(payload.get('goal_id','gcs_plan')); req.frame_id='world'; req.start=pose(points[0]); req.goal=pose(points[-1])
+  if not self.plan_client.wait_for_service(timeout_sec=2.0): return {'feasible':False,'message':'planner_service_unavailable','planner':'sky_sentinel_navigation'}
+  fut=self.plan_client.call_async(req); deadline=time.monotonic()+20.0
+  while not fut.done() and time.monotonic()<deadline: time.sleep(0.02)
+  if not fut.done(): return {'feasible':False,'message':'planner_service_timeout','planner':'sky_sentinel_navigation'}
+  out=fut.result(); result={'feasible':bool(out.feasible),'path_revision':int(out.path_revision),'message':out.message,'map_version':out.map_version,'min_clearance_m':float(out.min_clearance_m),'length_m':float(out.length_m),'planner':'sky_sentinel_navigation','waypoints':[]}
+  for p in out.waypoints:
+   yaw=math.atan2(2.0*(p.orientation.w*p.orientation.z),1.0-2.0*p.orientation.z*p.orientation.z); result['waypoints'].append({'x':p.position.x,'y':p.position.y,'z':p.position.z,'yaw':yaw})
+  return result
 def snapshot():
  with lock:return json.loads(json.dumps(state))
 class Handler(BaseHTTPRequestHandler):
@@ -141,12 +157,12 @@ class Handler(BaseHTTPRequestHandler):
    p=FRONTEND/self.path.lstrip('/'); b=p.read_bytes(); self.send_response(200); self.send_header('Content-Type','text/javascript' if p.suffix=='.js' else 'text/css'); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b); return
   self.send_error(404)
  def do_POST(self):
-  if self.path not in ('/api/control/command','/api/control/path','/api/control/mission'):
+  if self.path not in ('/api/control/command','/api/control/path','/api/control/mission','/api/plan/path'):
    return self.send_json({'accepted':False,'error':'unknown control endpoint'},404)
   try:
    size=int(self.headers.get('Content-Length','0')); payload=json.loads(self.rfile.read(size) or b'{}')
    if bridge is None: raise ControlRejection('gateway is not ready')
-   result = bridge.command(payload) if self.path.endswith('/command') else bridge.path(payload) if self.path.endswith('/path') else bridge.mission_control(payload)
+   result = bridge.command(payload) if self.path.endswith('/command') else bridge.path(payload) if self.path == '/api/control/path' else bridge.mission_control(payload) if self.path.endswith('/mission') else bridge.plan_path(payload)
    return self.send_json(result, 200 if result.get('accepted') else 503)
   except ControlRejection as exc:
    return self.send_json({'accepted':False,'error':str(exc)}, 409)
@@ -158,7 +174,7 @@ def main():
  if not ROS:
   raise SystemExit('GCS gateway requires the verified ROS 2 environment (rclpy and sky_sentinel_msgs)')
  global bridge
- port=int(os.environ.get('GCS_PORT','8765')); rclpy.init(); node=GatewayNode(); bridge=node; server=ThreadingHTTPServer(('127.0.0.1',port),Handler); threading.Thread(target=server.serve_forever,daemon=True).start(); print('GCS gateway listening http://127.0.0.1:'+str(port)+' mode='+MODE+' ros='+str(ROS),flush=True)
+ host=os.environ.get('GCS_BIND_HOST','127.0.0.1'); port=int(os.environ.get('GCS_PORT','8765')); rclpy.init(); node=GatewayNode(); bridge=node; server=ThreadingHTTPServer((host,port),Handler); threading.Thread(target=server.serve_forever,daemon=True).start(); print('GCS gateway listening http://'+host+':'+str(port)+' mode='+MODE+' ros='+str(ROS),flush=True)
  try:rclpy.spin(node)
  except KeyboardInterrupt:pass
  finally:server.shutdown(); node.destroy_node(); rclpy.shutdown()

@@ -1,0 +1,30 @@
+from pathlib import Path
+import math
+import rclpy
+from rclpy.node import Node
+from geometry_msgs.msg import Pose
+from sky_sentinel_msgs.srv import PlanRoute
+from sky_sentinel_navigation.application.mission_navigator import MissionNavigator
+class RoutePlannerNode(Node):
+    def __init__(self):
+        super().__init__('sky_sentinel_route_planner')
+        self.declare_parameter('map_bt_path', '')
+        p=str(self.get_parameter('map_bt_path').value).strip()
+        if not p or not Path(p).is_file(): raise ValueError('map_bt_path must point to a readable OctoMap .bt snapshot')
+        self.navigator=MissionNavigator(Path(p)); self.service=self.create_service(PlanRoute,'/sky_sentinel/navigation/plan_route',self.plan)
+    @staticmethod
+    def yaw(q): return math.atan2(2.0*(q.w*q.z+q.x*q.y),1.0-2.0*(q.y*q.y+q.z*q.z))
+    def plan(self,req,res):
+        s=req.start.position; g=req.goal.position; out=self.navigator.plan_world_route(req.goal_id,(s.x,s.y,s.z),(g.x,g.y,g.z),self.yaw(req.goal.orientation))
+        res.feasible=out.feasible; res.path_revision=out.path_revision; res.message=out.reason; res.map_version=out.map_version; res.min_clearance_m=out.min_clearance_m; res.length_m=out.length_m
+        for x,y,z,yaw in out.waypoints_world:
+            p=Pose(); p.position.x=x; p.position.y=y; p.position.z=z; p.orientation.z=math.sin(yaw/2.0); p.orientation.w=math.cos(yaw/2.0); res.waypoints.append(p)
+        return res
+    def destroy_node(self): self.navigator.planner.close(); return super().destroy_node()
+def main(args=None):
+    rclpy.init(args=args); n=RoutePlannerNode()
+    try: rclpy.spin(n)
+    except KeyboardInterrupt: pass
+    finally:
+        n.destroy_node()
+        if rclpy.ok(): rclpy.shutdown()

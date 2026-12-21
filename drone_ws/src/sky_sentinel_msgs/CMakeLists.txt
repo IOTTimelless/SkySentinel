@@ -19,6 +19,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "srv/TriggerMission.srv"
   "srv/MotionCommand.srv"
   "srv/ExecutePath.srv"
+  "srv/PlanRoute.srv"
   DEPENDENCIES builtin_interfaces geometry_msgs std_msgs
 )
 

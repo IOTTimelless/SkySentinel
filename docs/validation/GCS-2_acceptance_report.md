@@ -72,3 +72,14 @@ GCS-2 当前已经具备受门控的 KINEMATIC 控制适配，但完整验收还
 - OBSERVE_ONLY 策略真实导入检查拒绝 HOVER，错误为 control is disabled unless gateway mode is KINEMATIC。
 
 上述证据证明隔离 KINEMATIC 控制链和传感器反馈链可运行，但仍不足以完成最终验收：Gateway 监听在容器回环地址且容器没有发布 8765 端口，本轮未形成宿主浏览器截图；设备任务、Mode A 探索交接、断线恢复、暂停/取消和不剪辑录像仍为 NOT RUN。
+
+## 2026-12-21 incremental closure evidence
+
+The existing GCS-2 report remains the authoritative record for prior evidence. This entry records the additional implementation and runtime check completed in the current checkout.
+
+- Added `sky_sentinel_msgs/srv/PlanRoute.srv` and `sky_sentinel_navigation/route_planner_node`; the Gateway now calls `/sky_sentinel/navigation/plan_route` before forwarding a certified route to `/sky_sentinel/motion/execute_path`.
+- Built `sky_sentinel_msgs` and `sky_sentinel_navigation` in the existing `skysentinel-dev` container successfully.
+- Real KINEMATIC run used `docs/validation/m3/r18/snapshot.bt`. A safe browser-equivalent request returned `feasible=true`, `path_revision=1`, `min_clearance_m=0.0439`, and four certified waypoints. The subsequent Motion request returned `accepted=true`, `active_revision=1`; after convergence, `/api/state` reported `motion_state=READY_HOVER`, `goal_status=SUCCEEDED`, and `arrived_verified dist=0.000m yaw_err=0.000rad`.
+- A request whose endpoints were outside the certified map returned `feasible=false` and `message=endpoint outside safe volume`. The planner therefore fails closed instead of passing an unverified route to Motion.
+
+This is **REAL KINEMATIC RUN** evidence only. PX4 SITL flight, browser pixel comparison, sensor disconnect/reconnect injection, Mode A handover, and full multi-device mission execution remain `NOT RUN` or `BLOCKED` in the earlier report.

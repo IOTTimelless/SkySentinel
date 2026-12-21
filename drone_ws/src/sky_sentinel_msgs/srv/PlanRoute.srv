@@ -1,0 +1,13 @@
+string goal_id
+geometry_msgs/Pose start
+geometry_msgs/Pose goal
+string frame_id
+string map_version
+---
+bool feasible
+uint32 path_revision
+string message
+string map_version
+float64 min_clearance_m
+float64 length_m
+geometry_msgs/Pose[] waypoints

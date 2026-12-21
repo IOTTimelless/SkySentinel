@@ -25,6 +25,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument('--log-dir', default='')
     ap.add_argument('--no-gateway', action='store_true')
+    ap.add_argument('--mission', action='store_true', help='start formal perception and inspection mission nodes')
+    ap.add_argument('--map', default='', help='optional OctoMap snapshot for Navigation route planning')
     args = ap.parse_args()
     stamp = time.strftime('%Y%m%d_%H%M%S')
     log_dir = Path(args.log_dir) if args.log_dir else ROOT / 'logs' / f'gcs2_kinematic_{stamp}'
@@ -46,6 +48,11 @@ def main() -> int:
         sup.spawn('static_tf_lidar', ['ros2', 'run', 'tf2_ros', 'static_transform_publisher', '0', '0', '0.16', '0', '0', '0', 'body', 'mid360_s1_sensor'])
         sup.spawn('static_tf_world', ['ros2', 'run', 'tf2_ros', 'static_transform_publisher', '4.0', '14.0', '0.055', '0', '0', '0', 'world', 'camera_init'])
         sup.spawn('kinematic_driver', ['ros2', 'run', 'sky_sentinel_motion', 'kinematic_driver_node', '--ros-args', '-p', 'use_sim_time:=true'])
+        if args.map:
+            sup.spawn('route_planner', ['ros2', 'run', 'sky_sentinel_navigation', 'route_planner_node', '--ros-args', '-p', f'map_bt_path:={args.map}'])
+        if args.mission:
+            sup.spawn('perception', ['ros2', 'launch', 'sky_sentinel_perception', 'perception.launch.py', 'use_sim_time:=true'])
+            sup.spawn('inspection_mission', ['ros2', 'launch', 'sky_sentinel_mission', 'inspection_mission.launch.py', 'use_sim_time:=true', 'auto_start:=false', 'auto_takeoff:=false', 'auto_land:=true'])
         if not args.no_gateway:
             env = os.environ.copy(); env.setdefault('GCS_MODE', 'KINEMATIC')
             sup.spawn('gateway', [str(ROOT / 'apps/ground_station/run_gateway.sh')], env=env)

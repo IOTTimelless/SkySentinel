@@ -23,6 +23,7 @@ setup(
     entry_points={
         'console_scripts': [
             'planning_worker_node = sky_sentinel_navigation.ros_interface.planning_worker_node:main',
+            'route_planner_node = sky_sentinel_navigation.ros_interface.route_planner_node:main',
         ],
     },
 )
