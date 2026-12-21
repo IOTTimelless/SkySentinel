@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import json, math, os, threading, time
+import base64, json, math, os, threading, time
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -20,7 +20,7 @@ except Exception:
 BaseNode = Node if ROS else object
 MODE = os.environ.get('GCS_MODE', 'OBSERVE_ONLY').upper()
 ROOT=Path(__file__).resolve().parents[1]; FRONTEND=ROOT/'frontend'; lock=threading.RLock(); clients=[]
-state={'schema_version':'gcs.state.v1','gateway':{'mode':MODE,'source':'sky_sentinel_gcs_gateway','started_at':time.time()},'motion':None,'odom':None,'pointcloud':None,'camera':{'available':False},'mission':None,'health':{},'sources':{}}
+state={'schema_version':'gcs.state.v1','gateway':{'mode':MODE,'source':'sky_sentinel_gcs_gateway','started_at':time.time()},'motion':None,'odom':None,'trajectory':[],'pointcloud':None,'camera':{'available':False},'mission':None,'health':{},'sources':{}}
 bridge = None
 def stamp(msg):
  h=getattr(msg,'header',None); s=getattr(h,'stamp',None)
@@ -52,9 +52,15 @@ class GatewayNode(BaseNode):
  def motion(self,m):
   p={k:getattr(m,k) for k in ('backend_mode','motion_state','abort_phase','armed','offboard_active','landed','failsafe','ekf_ev_active','health_ok','active_goal_id','active_path_revision','active_waypoint_index','total_waypoints','goal_status','distance_to_goal_m','yaw_error_rad','detail')}; q=m.world_pose.position; p['world_pose']={'x':q.x,'y':q.y,'z':q.z}; v=m.velocity_world; p['velocity']={'x':v.x,'y':v.y,'z':v.z}; record('motion','/sky_sentinel/motion/status',m,p,'sky_sentinel_msgs/msg/MotionStatus')
  def odom(self,m):
-  q=m.pose.pose.position; v=m.twist.twist.linear; record('odom','/Odometry',m,{'position':{'x':q.x,'y':q.y,'z':q.z},'speed':(v.x*v.x+v.y*v.y+v.z*v.z)**0.5,'frame_id':m.header.frame_id,'child_frame_id':m.child_frame_id},'nav_msgs/msg/Odometry')
+  q=m.pose.pose.position; v=m.twist.twist.linear; payload={'position':{'x':q.x,'y':q.y,'z':q.z},'speed':(v.x*v.x+v.y*v.y+v.z*v.z)**0.5,'frame_id':m.header.frame_id,'child_frame_id':m.child_frame_id}; record('odom','/Odometry',m,payload,'nav_msgs/msg/Odometry')
+  with lock:
+   state['trajectory'].append({'x':q.x,'y':q.y,'z':q.z,'ros_time':stamp(m) or time.time()}); state['trajectory']=state['trajectory'][-500:]
  def cloud(self,m): record('pointcloud','/cloud_registered',m,{'count':int(m.width*m.height),'width':int(m.width),'height':int(m.height),'point_step':int(m.point_step),'frame_id':m.header.frame_id},'sensor_msgs/msg/PointCloud2')
- def image(self,m): record('camera','/drone/camera/image_raw',m,{'available':True,'width':int(m.width),'height':int(m.height),'encoding':m.encoding},'sensor_msgs/msg/Image')
+ def image(self,m):
+  payload={'available':True,'width':int(m.width),'height':int(m.height),'encoding':m.encoding}
+  if m.encoding.lower() in ('rgb8','bgr8') and m.step == m.width * 3:
+   payload['data_b64']=base64.b64encode(bytes(m.data)).decode('ascii')
+  record('camera','/drone/camera/image_raw',m,payload,'sensor_msgs/msg/Image')
  def info(self,m):
   with lock: state['camera'].update({'available':True,'width':int(m.width),'height':int(m.height),'fx':float(m.k[0]),'fy':float(m.k[4])})
  def mission_msg(self,m): record('mission','/sky_sentinel/mission/summary',m,{'mission_id':m.mission_id,'mission_state':m.mission_state,'total_devices':m.total_devices,'completed_devices':m.completed_devices,'abnormal_devices':m.abnormal_devices,'failed_devices':m.failed_devices,'skipped_devices':m.skipped_devices,'report_markdown_path':m.report_markdown_path},'sky_sentinel_msgs/msg/MissionSummary')
@@ -103,6 +109,8 @@ class Handler(BaseHTTPRequestHandler):
  def do_GET(self):
   if self.path=='/api/state': return self.send_json(snapshot())
   if self.path=='/api/health': return self.send_json({'ok':True,'mode':MODE,'ros':ROS,'sources':snapshot()['sources']})
+  if self.path=='/api/camera/frame':
+   d=snapshot().get('camera') or {}; return self.send_json({'available':bool(d.get('data_b64')),'width':d.get('width'),'height':d.get('height'),'encoding':d.get('encoding'),'data_b64':d.get('data_b64')})
   if self.path=='/events':
    self.send_response(200); self.send_header('Content-Type','text/event-stream'); self.send_header('Cache-Control','no-cache'); self.send_header('Connection','keep-alive'); self.end_headers(); q=[]
    with lock: clients.append(q)
