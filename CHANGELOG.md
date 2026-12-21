@@ -172,3 +172,7 @@
 - 收敛正式 Mission 的运动职责：移除 `/planning/pos_cmd` 业务直控和本地插值后备链路，统一使用 `ExecutePath`、`MotionCommand` 和 `MotionStatus`。
 - 新增 `scripts/bringup.sh` 作为 KINEMATIC、OBSERVE_ONLY、SITL_CONTROL 的统一入口；环境和构建脚本支持 `SKY_SENTINEL_UNDERLAY_ROOT`。
 - 建立 `docs/architecture/overview.md`、文档索引、当前状态、依赖复现边界和工程治理验收报告。
+
+## Unreleased
+
+- Add GCS-1 local Web ground station with an `OBSERVE_ONLY` ROS 2 Gateway, versioned state contract, three workspace views, freshness/offline handling, and read-only acceptance evidence.

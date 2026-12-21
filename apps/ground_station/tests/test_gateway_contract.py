@@ -1,0 +1,18 @@
+import json
+from pathlib import Path
+import unittest
+ROOT=Path(__file__).resolve().parents[1]
+class GatewayContractTest(unittest.TestCase):
+ def test_schema_is_versioned_and_read_only_surface_exists(self):
+  schema=json.loads((ROOT/'contracts/gcs_state.schema.json').read_text())
+  self.assertEqual(schema['properties']['schema_version']['const'],'gcs.state.v1')
+  source=(ROOT/'gateway/gateway.py').read_text()
+  self.assertIn("mode':'OBSERVE_ONLY",source)
+  self.assertNotIn('create_publisher',source)
+  self.assertNotIn("'/fmu/in/",source)
+ def test_frontend_has_three_workspaces_and_no_control_topic(self):
+  source=(ROOT/'frontend/app.js').read_text()
+  for name in ('飞行台','任务规划','巡检档案'):
+   self.assertIn(name,source)
+  self.assertNotIn('/fmu/in/',source)
+if __name__=='__main__': unittest.main()

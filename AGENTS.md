@@ -58,3 +58,11 @@ SkySentinel 是基于 ROS 2 Humble、Gazebo Classic 11 与 PX4 SITL 的工业管
 
 - 功能、接口或架构变更需同步更新 [`docs/architecture/overview.md`](docs/architecture/overview.md)、[`docs/interfaces/ros2_interfaces.md`](docs/interfaces/ros2_interfaces.md)、[`docs/roadmap/current_status.md`](docs/roadmap/current_status.md) 与 [`CHANGELOG.md`](CHANGELOG.md)。
 - `README.md` 只陈述已证实能力、明确验证边界与已知限制，不夸大完成度，不保留过时占位符或重复章节。
+
+## Ground Control Station (GCS)
+
+GCS 源码维护在 apps/ground_station/，不得创建第二个 ROS 2 工作空间或复制 Underlay。冻结原型位于 apps/ground_station/prototype/，正式运行链路为 frontend -> gateway -> ROS 2。
+
+GCS-1 默认 OBSERVE_ONLY：Gateway 只订阅已核实的 ROS 2 反馈，不能创建 /fmu/in/* 发布者、调用 Gazebo 状态修改服务或直接控制 PX4。UI 不伪造状态；缺失或过期数据必须显示 N/A / offline。GT 只用于评估与可视化。任务写接口需经过 Motion 安全门禁和单独授权。
+
+GCS 开发不依赖 ChatGPT Sites、Figma、AI 账号或云服务。正式页面、Gateway、contracts、测试和 GCS 文档都由本仓库管理；原型仅作视觉基线并明确标记 MOCK。
