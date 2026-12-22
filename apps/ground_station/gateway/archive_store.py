@@ -11,6 +11,7 @@ import json
 import mimetypes
 import sqlite3
 import threading
+import os
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -160,7 +161,21 @@ class ArchiveStore:
             if path.exists() and path.read_bytes() != data:
                 raise IOError("content-addressed media collision")
             if not path.exists():
-                path.write_bytes(data)
+                partial = path.with_name(f".{path.name}.{os.getpid()}-{threading.get_ident()}.partial")
+                try:
+                    partial.write_bytes(data)
+                    # Make the completed temporary file visible before the
+                    # atomic rename. A failed write never creates a final
+                    # media path that the database could later reference.
+                    with partial.open("rb") as stream:
+                        os.fsync(stream.fileno())
+                    partial.replace(path)
+                except OSError:
+                    try:
+                        partial.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+                    raise
             asset_id = asset_id or f"asset_{digest[:20]}"
             mime_type = mime_type or mimetypes.guess_type(str(path))[0] or "application/octet-stream"
             with self._db:

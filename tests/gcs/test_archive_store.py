@@ -92,6 +92,18 @@ class ArchiveStoreTests(unittest.TestCase):
             self.assertEqual(store.mission("m1")["inspections"], [])
             store.close()
 
+    def test_media_replace_failure_cleans_partial_and_keeps_final_path_absent(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "archive"
+            store = ArchiveStore(root)
+            store.upsert_mission("m1")
+            with patch("pathlib.Path.replace", side_effect=OSError("media volume disappeared")):
+                with self.assertRaises(OSError):
+                    store.add_media(b"frame", kind="raw_image", mission_id="m1", extension="jpg")
+            self.assertEqual(list((root / "media").iterdir()), [])
+            self.assertEqual(store.mission("m1")["inspections"], [])
+            store.close()
+
     def test_closed_database_is_reported_as_storage_failure(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ArchiveStore(Path(directory) / "archive")
