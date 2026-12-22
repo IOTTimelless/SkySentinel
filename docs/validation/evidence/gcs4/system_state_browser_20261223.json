@@ -1,6 +1,6 @@
 {
   "captured_utc": "2026-12-23T00:00:00Z",
-  "git_commit": "pending-local-commit",
+  "git_commit": "d824893",
   "runtime": {
     "mode": "KINEMATIC",
     "ros_domain_id": 205,
