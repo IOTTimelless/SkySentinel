@@ -126,9 +126,10 @@
       "id": "module_health_diagnostics",
       "status": "PASS",
       "evidence": [
-        "module_health_zone_c_20261223.json"
+        "module_health_zone_c_20261223.json",
+        "imu_health_20261223/summary.json"
       ],
-      "note": "Isolated Zone C mission profile verified source-backed module diagnostics and profile-aware required service readiness. IMU is explicitly unavailable because no independent IMU topic is subscribed."
+      "note": "Source-backed module diagnostics cover Gazebo, Mid-360, FAST-LIO, IMU, Navigation, Mission, Perception, SSE, and ArchiveStore. A standalone KINEMATIC Gateway probe observed /drone/imu/data online in ros_imu_link with sub-0.01 s age."
     },
     {
       "id": "underlay_shutdown_evidence",

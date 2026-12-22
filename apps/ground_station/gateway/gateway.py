@@ -21,7 +21,7 @@ try:
  from tf2_ros import Buffer, TransformListener, TransformException
  from geometry_msgs.msg import Pose
  from nav_msgs.msg import Odometry
- from sensor_msgs.msg import PointCloud2, Image, CameraInfo
+ from sensor_msgs.msg import PointCloud2, Image, CameraInfo, Imu
  from rosgraph_msgs.msg import Clock
  from std_msgs.msg import String
  from sky_sentinel_msgs.msg import MotionStatus, MissionSummary, NavigationMapSlice, PerceptionResult
@@ -93,6 +93,7 @@ class GatewayNode(BaseNode):
   self.create_subscription(PointCloud2, '/cloud_registered', self.cloud, qos_profile_sensor_data)
   self.create_subscription(Image,'/drone/camera/image_raw',self.image,qos_profile_sensor_data)
   self.create_subscription(CameraInfo,'/drone/camera/camera_info',self.info,qos_profile_sensor_data)
+  self.create_subscription(Imu,'/drone/imu/data',self.imu,qos_profile_sensor_data)
   self.create_subscription(MissionSummary,'/sky_sentinel/mission/summary',self.mission_msg,10)
   self.create_subscription(String,'/sky_sentinel/mission/state',self.mission_state,10)
   self.create_subscription(String,'/sky_sentinel/mode_a/status',self.exploration,10)
@@ -185,6 +186,14 @@ class GatewayNode(BaseNode):
  def info(self,m):
   record('camera_info', '/drone/camera/camera_info', m, {'fx': float(m.k[0]), 'fy': float(m.k[4])},
          'sensor_msgs/msg/CameraInfo')
+ def imu(self,m):
+  linear = m.linear_acceleration
+  angular = m.angular_velocity
+  record('imu', '/drone/imu/data', m, {
+   'linear_acceleration': {'x': linear.x, 'y': linear.y, 'z': linear.z},
+   'angular_velocity': {'x': angular.x, 'y': angular.y, 'z': angular.z},
+   'orientation': {'x': m.orientation.x, 'y': m.orientation.y, 'z': m.orientation.z, 'w': m.orientation.w},
+  }, 'sensor_msgs/msg/Imu')
  def mission_msg(self,m):
   payload = {'mission_id':m.mission_id,'mission_state':m.mission_state,'total_devices':m.total_devices,'completed_devices':m.completed_devices,'abnormal_devices':m.abnormal_devices,'failed_devices':m.failed_devices,'skipped_devices':m.skipped_devices,'report_markdown_path':m.report_markdown_path}
   record('mission','/sky_sentinel/mission/summary',m,payload,'sky_sentinel_msgs/msg/MissionSummary')
@@ -681,7 +690,9 @@ def module_health(data, services, ros_available=ROS):
   'navigation': combined(('map_slice',), 'plan_route'),
   'mission': combined_any(('mission', 'mission_state'), 'mission_trigger'),
   'perception': combined(('camera', 'camera_info'), 'inspect_device'),
-  'imu': {'status': 'unavailable', 'reason': 'no independent IMU topic observed by gateway'},
+  'imu': source('imu') if sources.get('imu') else {
+   'status': 'unavailable', 'reason': 'no independent IMU topic observed by gateway'
+  },
   'sse': {'status': 'online' if sse_clients else 'idle', 'clients': sse_clients},
   'archive_store': {'status': 'offline', 'reason': archive_error or 'archive unavailable'},
  }

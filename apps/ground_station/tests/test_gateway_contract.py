@@ -26,6 +26,13 @@ class GatewayContractTest(unittest.TestCase):
   self.assertEqual(modules['perception']['status'], 'online')
   self.assertEqual(modules['imu']['status'], 'unavailable')
   self.assertEqual(modules['sse']['status'], 'idle')
+  def test_module_health_reports_observed_imu_source(self):
+   from apps.ground_station.gateway.gateway import module_health
+   modules = module_health({'sources': {
+    'imu': {'online': True, 'topic': '/drone/imu/data', 'age_s': 0.1},
+   }}, {}, ros_available=True)
+   self.assertEqual(modules['imu']['status'], 'online')
+   self.assertEqual(modules['imu']['source'], '/drone/imu/data')
  def test_mission_health_accepts_state_source_before_first_summary(self):
   from apps.ground_station.gateway.gateway import module_health
   data = {'sources': {
