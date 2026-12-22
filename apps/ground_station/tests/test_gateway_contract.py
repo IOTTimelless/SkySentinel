@@ -57,6 +57,7 @@ class GatewayContractTest(unittest.TestCase):
   source=(ROOT/'frontend/app.js').read_text()
   for name in ('飞行台','任务规划','巡检档案'):
    self.assertIn(name,source)
+  self.assertIn('health-modules',source)
   self.assertNotIn('/fmu/in/',source)
   self.assertIn('waypoint-map',source)
   self.assertIn('data-axis=',source)
