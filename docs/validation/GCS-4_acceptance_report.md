@@ -2,7 +2,7 @@
 
 ## Status
 
-**PARTIAL / IN PROGRESS.** Source audit, KINEMATIC profiles, owned lifecycle, browser-submitted T2-to-T1 missions, Zone A exploration and map handover, isolated RGB/odometry/TF recovery, archive recovery, and three independent continuous Zone C demonstration recordings are verified. GCS-4 is still not PASS because the long-duration moving-recording workload remains partial and PX4 SITL or physical flight is outside this acceptance boundary.
+**PARTIAL / IN PROGRESS.** Source audit, KINEMATIC profiles, owned lifecycle, browser-submitted T2-to-T1 missions, Zone A exploration and map handover, isolated RGB/odometry/TF recovery, archive recovery, and Zone C inspection recording evidence is verified. GCS-4 remains `PARTIAL` because the required 60-minute integrated workload and the complete Zone A and recovery/review demonstration recordings are not complete. PX4 SITL and physical flight remain outside this acceptance boundary.
 
 ## Completed
 
@@ -55,4 +55,17 @@
 
 ## Risks and unresolved acceptance items
 
-The earlier Zone A map handover failure is superseded by the latest browser-triggered run, which reached `READY` and passed a post-handover KINEMATIC navigation leg. ArchiveStore recovery is covered by both a focused persistence test and a live Gateway restart. Repeated completed missions, a pause/resume/record/report run, two-mission continuous recording, and three independent continuous Zone C demonstration recordings are now evidenced. The Gateway response-status and late-message crash paths are fixed. Isolated RGB, odometry, and TF health failure behavior is verified. The requested long-duration moving-recording workload remains partial. PX4 SITL, ARM, Offboard, and real flight remain blocked.
+The earlier Zone A map handover failure is superseded by the latest browser-triggered run, which reached `READY` and passed a post-handover KINEMATIC navigation leg. ArchiveStore recovery is covered by both a focused persistence test and a live Gateway restart. Repeated completed missions, a pause/resume/record/report run, two-mission continuous recording and three independent Zone C inspection recordings are now evidenced. These are three B-type recordings and do not satisfy the separate A/B/C demonstration requirement. The Gateway response-status and late-message crash paths are fixed. Isolated RGB, odometry, and TF health failure behavior is verified. The requested long-duration integrated moving-recording workload remains incomplete. Independent module-health coverage, full abnormal-storage injection evidence, a fresh-checkout profile run, and complete A/B/C continuous recordings also remain outstanding. PX4 SITL, ARM, Offboard, and real flight remain blocked.
+
+
+- A git archive checkout was built in skysentinel-dev against the read-only Underlay. All 10 Overlay packages finished. Formal profile preflight then reported the existing instance occupied port 8769, so no second runtime was started. Evidence is docs/validation/evidence/gcs4/fresh_checkout_build_20261223.json.
+
+## Outstanding acceptance items
+
+- A 60-minute integrated run combining idle monitoring, navigation, inspection, RGB recording, pause/resume, report generation, browser reconnect, and performance sampling is not evidenced.
+- The Zone A exploration recording and the Zone C anomaly/review/recovery recording are not available as complete continuous videos.
+- The current health contract does not expose independent Gazebo, Mid-360, IMU, FAST-LIO, Navigation, Mission, Perception, SSE, and ArchiveStore health fields with unified UI explanations.
+- Underlay exit-code and dependency-chain evidence for `traj_server`, `waypoint_generator`, and `fuel_input_bridge` is missing.
+- Media-loss, archive-write failure, SQLite failure, partial-task recovery, and injected path-timeout evidence are incomplete.
+- A fresh checkout build passed, but a profile run from that checkout remains unverified because the formal port was occupied.
+- Deployment and architecture documents still need the complete verified reproduction and runtime-flow details.

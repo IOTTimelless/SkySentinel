@@ -1,0 +1,20 @@
+{
+  "generated_utc": "2026-12-23T10:20:00Z",
+  "source": "git archive HEAD into a fresh temporary checkout, then container build",
+  "checkout": "/tmp/SkySentinel-fresh-20261223",
+  "underlay": "/workspace/mid360-uav-sim",
+  "git_head": "9e8b58b",
+  "build": {
+    "status": "PASS",
+    "command": "colcon --log-base ... build --base-paths drone_ws/src --merge-install",
+    "packages": 10,
+    "warning": "sky_sentinel_gt_plugin CMake developer warning from Gazebo/PkgConfig package naming"
+  },
+  "profile_preflight": {
+    "status": "BLOCKED",
+    "profile": "zone_c_inspection",
+    "reason": "GCS port 8769 occupied by an existing runtime instance; no existing process was stopped"
+  },
+  "runtime_start": "NOT_RUN",
+  "safety_note": "No new runtime was started and no PX4, ARM, Offboard, or /fmu/in/* action was attempted."
+}
