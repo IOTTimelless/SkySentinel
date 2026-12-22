@@ -4,7 +4,24 @@
 
 ## 启动与停止
 
-在宿主机 SkySentinel 仓库根目录执行以下命令。使用现有 `skysentinel-dev` 和只读 Underlay。构建使用容器内 ROS 2 Humble，地面站前端由 Gateway 提供，无需单独构建。
+在宿主机 SkySentinel 仓库根目录执行以下命令。使用现有 `skysentinel-dev` 和只读 Underlay。完整 KINEMATIC 场景优先使用统一 profile 入口，Gateway 会由运行实例管理。
+
+```bash
+docker exec -it -w /workspace/SkySentinel \
+  -e SKY_SENTINEL_UNDERLAY_ROOT=/workspace/mid360-uav-sim \
+  skysentinel-dev bash -lc '
+    ./scripts/skysentinel.sh preflight --profile zone_c_inspection && \
+    ./scripts/skysentinel.sh start --profile zone_c_inspection'
+```
+
+`zone_a_exploration` 和 `zone_c_inspection` 分别绑定自己的 ROS Domain、Gazebo URI、地图/任务资源和 Gateway 端口，不能混用 A 区地图与 C 区 Mission。查看或停止由统一入口创建的实例：
+
+```bash
+docker exec -it -w /workspace/SkySentinel skysentinel-dev ./scripts/skysentinel.sh status
+docker exec -it -w /workspace/SkySentinel skysentinel-dev ./scripts/skysentinel.sh stop
+```
+
+当前 `skysentinel-dev` 没有宿主端口映射。浏览器访问需要项目已有的本地 loopback 代理，或在受控本地环境显式提供端口转发。历史实例不会被新入口接管或停止。
 
 ```bash
 docker exec -w /workspace/SkySentinel skysentinel-dev ./scripts/build.sh

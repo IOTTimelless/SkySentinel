@@ -66,6 +66,14 @@ SkySentinel 是基于 ROS 2 Humble、Gazebo Classic 11 与 PX4 SITL 的工业管
 
 - 功能、接口或架构变更需同步更新 [`docs/architecture/overview.md`](docs/architecture/overview.md)、[`docs/interfaces/ros2_interfaces.md`](docs/interfaces/ros2_interfaces.md)、[`docs/roadmap/current_status.md`](docs/roadmap/current_status.md) 与 [`CHANGELOG.md`](CHANGELOG.md)。
 - `README.md` 只陈述已证实能力、明确验证边界与已知限制，不夸大完成度，不保留过时占位符或重复章节。
+
+## 7. 仓库资产治理
+
+- 普通 `build/`、`install/`、`log/`、`logs/`、`__pycache__/`、测试缓存、GCS 运行数据库和媒体目录不得提交。
+- 新工具必须有明确职责和复用价值。临时验证脚本放入实验目录或验证证据目录，不扩张正式运行入口。
+- 新功能优先更新现有权威文档。废弃实现应删除或在归档索引中说明替代关系。
+- 阶段验收保留正式报告、失败记录和必要证据，清理可重新生成的中间产物。
+- 每次提交前检查暂存文件列表，禁止无差别 `git add .`。
 - 功能、接口、架构、启动方式或验收状态发生变化时，在同一交付批次检查相关 README、架构、接口、部署、验收文档和 CHANGELOG。历史验收报告保留原始 PASS、FAIL、BLOCKED 和 NOT RUN 结论。
 
 ## Ground Control Station (GCS)

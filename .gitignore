@@ -20,3 +20,12 @@ __pycache__/
 # Keep raw simulation runs local; archive selected evidence in docs/validation/.
 /logs/
 apps/logs/
+
+# Runtime state created by the unified local launcher
+logs/runtime/
+*.pid
+*.lock
+
+# Local GCS runtime folders
+apps/ground_station/.runtime/
+apps/ground_station/frontend/.vite/

@@ -108,7 +108,9 @@ flowchart TB
 | **M5** | `sky_sentinel_mission` 多设备调度、8 类异常单测、7 目标连续巡检 + 自主返航（`62.80 s`） | Gazebo Kinematic + Live Camera | **PASS** | [`M5_acceptance_report.md`](docs/validation/M5_acceptance_report.md) |
 | **M6** | 10 包架构归位、独立模型库、统一 Launch 与系统集成回归 | Gazebo Kinematic + Clean Build | **PASS**（预建管廊航路模式；RViz 录屏 `NOT RUN`） | [`M6_final_acceptance_report.md`](docs/validation/M6_final_acceptance_report.md) |
 | **Phase 2** | 统一运动契约、5 目标真实 PX4 SITL 巡检与返航上锁（`487.70 s`，FAST-LIO2 3D RMSE `0.0480 m`）+ 3 项移动故障保护（取消/EV 断流/重复控制源） | **PX4 SITL** | **核心闭环 PASS**；Mode A+SITL 同轮在线探索 `NOT RUN`；RViz 录屏 `NOT RUN` | [`Phase2_sitl_acceptance_report.md`](docs/validation/Phase2_sitl_acceptance_report.md) |
-| **工程治理与回归** | 10 包干净隔离构建（`13.0 s`）、32/32 测试文件（`152/152` PASS）、`bringup.sh` 三模式验证、CI 扩展 | `skysentinel-dev` + CI | **PASS** | [`engineering_consolidation_report.md`](docs/validation/engineering_consolidation_report.md) |
+| **工程治理与回归** | 10 包干净隔离构建（`13.0 s`）、32/32 测试文件（`152/152` PASS）、业务组合 Launch 三模式验证、CI 扩展 | `skysentinel-dev` + CI | **PASS** | [`engineering_consolidation_report.md`](docs/validation/engineering_consolidation_report.md) |
+| **GCS-3** | 浏览器实时监控、T2→T1 KINEMATIC 巡检、异常识别、人工复核、媒体与报告归档 | Gazebo KINEMATIC | **PASS（KINEMATIC）** | [`GCS-3_R3_final_validation.md`](docs/validation/GCS-3_R3_final_validation.md) |
+| **GCS-4** | 统一 profile 生命周期、系统稳定性、恢复矩阵与三套演示 | Gazebo KINEMATIC | **BLOCKED / NOT RUN** | [`GCS-4_acceptance_report.md`](docs/validation/GCS-4_acceptance_report.md) |
 
 ---
 
@@ -141,10 +143,21 @@ source ./scripts/env.sh
 ros2 pkg list | grep '^sky_sentinel_'
 ```
 
-### 统一运行入口（`scripts/bringup.sh`）
+### 构建与完整 KINEMATIC 运行入口
 
 ```bash
-# 1. Gazebo Kinematic 回归模式（默认快速验证）
+# 完整 Zone C 运行需在已核验的 skysentinel-dev 容器中执行
+docker exec -it -w /workspace/SkySentinel \
+  -e SKY_SENTINEL_UNDERLAY_ROOT=/workspace/mid360-uav-sim \
+  skysentinel-dev bash -lc '
+    ./scripts/skysentinel.sh preflight --profile zone_c_inspection && \
+    ./scripts/skysentinel.sh start --profile zone_c_inspection'
+
+# 查看状态并停止由该入口创建的实例
+docker exec -it -w /workspace/SkySentinel skysentinel-dev ./scripts/skysentinel.sh status
+docker exec -it -w /workspace/SkySentinel skysentinel-dev ./scripts/skysentinel.sh stop
+
+# 仅启动已有业务组合 Launch。它不负责 Gazebo、Mapping、Navigation 或 Gateway 的完整编排
 SKY_SENTINEL_MOTION_BACKEND=kinematic ./scripts/bringup.sh
 
 # 2. PX4 只读观察模式（零 /fmu/in/* 控制发布者）
@@ -156,7 +169,7 @@ SKY_SENTINEL_MOTION_BACKEND=sitl_control ./scripts/bringup.sh px4_workdir:=/path
 
 ### Web 地面站
 
-[本地启动和操作](apps/ground_station/README.md) · [GCS-2 验收结果](docs/validation/GCS-2_acceptance_report.md)
+[本地启动和操作](apps/ground_station/README.md) · [地面站 REST/SSE 接口](docs/interfaces/ground_station_api.md) · [GCS-3 验收结果](docs/validation/GCS-3_R3_final_validation.md)
 
 ### 静态检查与自动化测试
 
@@ -178,7 +191,7 @@ pytest -q tests/
 1. **Mode A（FUEL）+ PX4 SITL 同轮在线探索联飞（`NOT RUN`）**：`UnifiedSITLMotionNode` 已实现受控 `ENABLE_EXTERNAL_TRAJ` 门控接口，但 Phase 2 5 目标真实 PX4 SITL 巡检采用经 SDF 净空验证的预建管廊航路，尚未在同一次 PX4 SITL 飞行中联跑全廊 Mode A 在线探索。
 2. **连续不剪辑 RViz2 GUI 演示录像（`NOT RUN`）**：当前开发容器 `skysentinel-dev` 无 X11 桌面显示，需在带显示器的桌面环境录制。
 3. **无预构建 Underlay 的全新宿主机复现（`NOT RUN`）**：Underlay 仍为外部只读前提，版本与补丁锁文件有待进一步机器可读化（见 [`dependencies/`](dependencies/)）。
-4. **独立地面站（GCS）尚未建设（`NOT RUN`）**：当前仓库不含正式 `apps/ground_station` 应用。
+4. **GCS-4 系统集成仍未关闭**：统一 profile 入口已经落地，但 60 分钟运行、三轮独立启动停止、三轮 T2→T1、Zone A 探索演示和完整恢复矩阵仍为 `NOT RUN`，详见 [`GCS-4_acceptance_report.md`](docs/validation/GCS-4_acceptance_report.md)。
 5. **内部技术债务**：`UnifiedSITLMotionNode` 仍通过短超时 `px4-listener` 子进程轮询 `vehicle_command_ack` / `vehicle_land_detected`，后续可进一步迁至纯 ROS 2 uORB 订阅；详细追踪见 [`docs/roadmap/current_status.md`](docs/roadmap/current_status.md)。
 
 ---

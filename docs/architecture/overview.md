@@ -76,9 +76,13 @@ flowchart TB
 3. **Motion 唯一控制源**：`Mission` 不发布 `/planning/pos_cmd` 或 `/fmu/in/*`；`Navigation` 不直接向飞控发控。
 4. **Ground Truth 严格隔离**：`sky_sentinel_gt_plugin` 与 `anomaly_ground_truth.yaml` 仅用于离线评分与 RViz2 可视化，严禁进入实时定位、控制或视觉感知推理。
 
-## 4. Web 地面站
+## 4. Web 地面站与统一运行入口
 
-地面站使用浏览器、回环 Gateway 和既有 ROS 2 业务节点。Navigation 从已加载 OctoMap 生成版本化占据切片，并为航点提供净空校验。Motion 按已确认版本执行路径并发布反馈。Mission 按选择的设备 ID 调用业务接口。Mode A 探索与导航使用独立启动配置，Mapping 已能从同一仿真实例的 Mid-360 原始射线生成带摘要的三态快照，浏览器任务结束后的自动接管仍待完成。运行方式与验证边界见 [GCS 文档](../gcs/README.md)。
+地面站由 `apps/ground_station/frontend`、Python `gateway`、`contracts` 和 SQLite `ArchiveStore` 组成。浏览器通过本地 REST 和 SSE 读取 Gateway 输出的真实 ROS 2 反馈。Gateway 不发布 `/fmu/in/*`，也不绕过 Motion。拍照、录像、Perception 请求、人工复核和报告导出均通过 Gateway 的受限业务接口完成。具体 URL 和数据结构见 [地面站接口](../interfaces/ground_station_api.md)。
+
+`scripts/skysentinel.sh` 是当前完整 KINEMATIC profile 的统一生命周期入口。它加载 `config/runtime/zone_a_exploration.json` 或 `zone_c_inspection.json`，调用已验证的 `gcs2_kinematic_start.py`，并维护实例清单、preflight、Gateway/source readiness、状态和精确停止。`scripts/bringup.sh` 仍然是 ROS 业务组合 Launch，只启动 description、Motion、Perception 和 Mission，不代表 Gazebo、Mapping、Navigation、Gateway 的完整编排。
+
+GCS-3 已在 KINEMATIC 范围内完成浏览器监控、T2→T1 自动巡检、视觉异常、人工复核、媒体归档和报告证据。GCS-4 的长期稳定性、三轮独立启动停止、三轮正式巡检、Zone A 探索演示和完整恢复矩阵仍以 `BLOCKED/NOT RUN` 记录，不能由静态架构文档代替。运行方式与验证边界见 [GCS 文档](../gcs/README.md) 和 [GCS-4 验收报告](../validation/GCS-4_acceptance_report.md)。
 
 ## 5. 架构文档导航
 
