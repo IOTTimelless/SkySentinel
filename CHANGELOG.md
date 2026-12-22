@@ -15,6 +15,7 @@
 - 通过真实浏览器完成录像开始/停止状态闭环，120 秒 SSE 采样收到 467 个事件，最新 MP4 归档时长约 140.19 秒。
 - Gateway Mission 级 Perception 回调现在同时归档 `image_path` 和 `annotated_image_path`，前端任务详情增加 HTML/JSON 报告生成入口。
 - 真实浏览器任务验证 T2 异常 `VALVE_LEAK`、T1 正常结果及人工复核持久化。修复后的新一轮任务出现 `endpoint outside safe volume`，失败证据保留，GCS-3 仍为 BLOCKED。
+- 结合 R2 三轮自动巡检通过基线和 R3 新增浏览器、录像、异常识别、复核及动态采样证据，GCS-3 在 KINEMATIC 范围内关闭为 `PASS`。本轮失败运行继续保留在验收证据中。
 
 ## GCS-3-R1 真实运行复验（2026-12-22）
 

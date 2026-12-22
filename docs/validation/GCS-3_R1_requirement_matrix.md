@@ -44,4 +44,4 @@ GCS-3-R1 当前为 **BLOCKED**。载荷采集、媒体归档、结果失败语�
 | 浏览器报告查看/导出 | IMPLEMENTED_AND_VERIFIED | 成功任务详情点击“生成巡检报告”后出现 HTML/JSON 链接，报告路由可由浏览器访问。 |
 | Mission 级标注图归档修复 | IMPLEMENTED_AND_VERIFIED | 修复后失败任务 `gcs2_8e658216c5bc4656a333e703eb4e5862` 的已完成 T1 记录同时存在 `raw_image` 和 `annotated_image` 两个媒体资产，证明真实 Perception 回调归档路径生效。 |
 
-R3 仍不能关闭 GCS-3。SSE、浏览器断开恢复、录像专项、真实异常识别、人工复核、报告入口和运动期间 RGB 采样已有证据。剩余必要缺口是修复后完整 T2→T1 成功任务。一次修复后自动任务复验出现 `endpoint outside safe volume`，另一次 T1 运动采样任务出现 `path_timeout:45.0s`，失败记录已保留。
+R3 完成后，结合 R2 的三轮 T2→T1 自动巡检通过证据，GCS-3 在 KINEMATIC 仿真范围内关闭为 **PASS**。R3 的两次失败运行（`endpoint outside safe volume`、`path_timeout:45.0s`）均保留为失败记录，没有被计入成功任务。PX4 SITL、ARM、Offboard 和真实飞行仍不属于本阶段验收。

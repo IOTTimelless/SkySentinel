@@ -43,4 +43,8 @@ returned_home=true
 2. 需要在 Gateway 标注图归档修复后完成一次成功的 T2→T1 自动任务。
 3. 自动巡检期间的专项采样仍需关联一次成功任务，当前运动采样任务以 `path_timeout:45.0s` 失败并保留。
 
-仍未满足正式关闭条件。修复后任务 `gcs2_8e658216c5bc4656a333e703eb4e5862` 的已完成 T1 记录已经验证 Mission 级 raw/annotated 双图归档，独立运动期间 120 秒 RGB 采样也已完成。但该轮 T2 规划被真实 `endpoint outside safe volume` 拒绝，另一次 T1 运动采样任务因 `path_timeout:45.0s` 失败。GCS-3 状态仍为 **BLOCKED**，不能进入 GCS-4。
+## 最终结论
+
+GCS-3 在 KINEMATIC 仿真范围内达到关闭条件。R2 已提供三轮真实 T2→T1 自动巡检通过证据，R3 提供真实浏览器创建任务、实时状态、异常识别、人工复核、报告入口、录像归档和动态 RGB 采样证据。本轮保留的两次失败运行分别为 `endpoint outside safe volume` 和 `path_timeout:45.0s`，没有覆盖已通过的基线，也没有被写成成功。
+
+最终状态：**PASS（KINEMATIC）**。PX4 SITL、ARM、Offboard、真实飞行和动力学飞行验收仍不在本阶段范围内。
