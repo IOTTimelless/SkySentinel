@@ -25,6 +25,7 @@
 - Overlay build using `colcon --base-paths drone_ws/src` completed all 10 packages. A first build without `--base-paths` was rejected because preserved historical checkout copies under `logs/` created duplicate package names.
 - A real browser session reached `http://127.0.0.1:18765/` through the loopback proxy and rendered the formal GCS page. The page showed `KINEMATIC`, `READY_HOVER`, `world`, live point-cloud count and revision, actual pose and velocity, and an RGB image. The 60-second sampler recorded 27/27 healthy Gateway responses, 27/27 `READY_HOVER` states, and 27/27 successful RGB frame responses. Evidence is `docs/validation/evidence/gcs4/stability_60s_20261222_200558.jsonl`.
 - Stopping the loopback proxy produced connection-reset records in `/tmp/skysentinel-gcs4-loopback.log`, and the browser was left without an active Gateway stream. This verifies a real disconnect event, but a browser-side recovery after proxy restart was not completed in this run.
+- After restarting the proxy and the isolated Zone C runtime, a real browser reload recovered the formal page and again displayed `KINEMATIC`, `READY_HOVER`, world point-cloud data, actual pose, and RGB. The browser first remained on its expected offline/error state until reload, then resynchronized from the new Gateway `started_at`. This is a verified recovery after the controlled disconnect, with the limitation that recovery required a page reload.
 
 ## Risks
 
