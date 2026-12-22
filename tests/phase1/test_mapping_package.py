@@ -15,7 +15,7 @@ from sky_sentinel_mapping import (
 
 
 REPO = Path(__file__).resolve().parents[2]
-TUNNEL_BT = REPO / "docs/validation/m2/tunnel.bt"
+TUNNEL_BT = REPO / "config/maps/zone_c/tunnel.bt"
 
 
 class MappingPackageTest(unittest.TestCase):

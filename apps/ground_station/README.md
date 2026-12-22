@@ -47,7 +47,7 @@ docker exec -it -w /workspace/SkySentinel \
     exec python3 scripts/gcs2_kinematic_start.py \
       --mission \
       --mission-config drone_ws/src/sky_sentinel_mission/config/gcs2_zone_c_mission.yaml \
-      --map docs/validation/m2/tunnel.bt \
+      --map config/maps/zone_c/tunnel.bt \
       --spawn-world 15 18.5 2.055'
 ```
 

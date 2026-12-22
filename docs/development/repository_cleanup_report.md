@@ -2,56 +2,66 @@
 
 ## 当前结论
 
-本轮完成了资产审计和低风险工程治理。没有根据文件名批量删除历史脚本、地图、模型或验收报告。Git 跟踪区未发现 build、install、log、Python 缓存或 SQLite WAL/SHM 等生成物。当前工作树约 1.4G，Git 跟踪文件约 118M，Git 对象库约 116.69MiB。工作树大体积来自本地构建、安装、日志和已忽略运行数据，这些文件未进入提交范围。
+本轮完成了对当前 main 工作树的实际精简。删除了 9 个已被正式 ROS 包或当前测试替代的阶段脚本，删除了 4 份被当前验收和架构文档覆盖的过程文档，并将 Zone C 正式地图迁移到语义明确的配置资产目录。未修改 Git 历史、Underlay 或用户运行数据。
 
-## 审计统计
+## 同口径前后统计
 
-| 项目 | 基线 |
-| --- | ---: |
-| Git 跟踪文件 | 804 |
-| Markdown/PDF 文档 | 111 |
-| scripts 跟踪文件 | 77 |
-| 图片、录像、点云等媒体 | 69 |
-| Git 跟踪文件体积 | 约 118M |
-| 工作树体积 | 约 1.4G |
-| Git 对象库 | 116.69MiB |
+| 项目 | 清理前 HEAD | 清理后工作树目标 | 变化 |
+| --- | ---: | ---: | ---: |
+| Git 跟踪文件 | 819 | 806 | -13 |
+| Markdown/PDF | 122 | 118 | -4 |
+| scripts/ 跟踪文件 | 79 | 70 | -9 |
+| 图片、录像、点云等媒体 | 76 | 76 | 0 |
+| Git 跟踪资产体积 | 约 118 MB | 待本地提交后复核 | 主要减少 9 个旧脚本和 4 份文档 |
 
-## 已完成治理
+清理后统计按 git ls-files 计算。地图迁移保持文件数量不变。当前工作区还存在用户已有修改和一个未跟踪的稳定性证据文件，这些内容未被清理流程删除。
 
-- 增加 config/runtime/zone_a_exploration.json 和 config/runtime/zone_c_inspection.json，明确场景、地图、任务清单、ROS Domain、Gazebo URI 与 Gateway 端口的绑定。
-- 增加 scripts/skysentinel.sh 与 scripts/skysentinel_runtime.py，提供 profile preflight/start/status/stop、实例清单、Gateway 数据源 readiness 和只停止自身进程组的入口。
-- 保留 scripts/gcs2_kinematic_start.py 作为底层已验证编排器，未删除历史 GCS2/GCS3 代理和实验脚本。现有文档及引用表明它们仍有复现价值。
-- 完善 .gitignore，覆盖统一入口运行状态、PID/锁文件及本地 GCS 运行目录。
-- 更新 AGENTS.md，加入构建缓存、运行产物、临时脚本、文档和提交暂存治理规则。
-- 新增统一架构、部署和 Ground Station REST/SSE 接口文档，修复文档导航中的失效链接。
+## 实际删除与迁移
 
-## 删除、合并与归档
+删除的脚本如下，均已检查当前源码、测试和启动入口，没有被现行链路调用：
 
-本轮没有删除正式 Git 文件，没有移动历史验收报告，没有合并会丢失独有证据的过程文档。原因是阶段脚本、docs/validation/m2/tunnel.bt、GCS 代理和历史失败记录仍被当前启动说明或验收材料引用。可重新生成的 Python 缓存和 pytest 缓存已从工作树移除，未影响 Git 历史。
+- scripts/m061r1/analyze_static.py
+- scripts/m061r1/collect_gt.py
+- scripts/m061r1/plot_geometry.py
+- scripts/m061r2/analyze_static_r2.py
+- scripts/m061r2/collect_static_r2.py
+- scripts/m2r1/forces.py
+- scripts/m2r1/recovery.py
+- scripts/m3/view.py
+- scripts/phase2/verify_sitl_motion.py
 
-## 暂缓处理
+保留仍被测试直接导入或作为现行入口依赖的兼容工具，例如 m05_world_math.py、m2/navigation.py、m3/monitor.py 和 gcs2_kinematic_start.py。gcs2_loopback.py 仍由 gcs3_local_proxy.py 调用，因此没有删除。
 
-- scripts/m05 至 scripts/phase2 阶段脚本：需要逐个验证复现命令和历史证据依赖。
-- docs/validation/ 多份阶段报告：内容存在交叉，但仍保存唯一失败参数和验收边界，暂不合并删除。
-- apps/ground_station/prototype/：作为冻结视觉参考保留，正式 frontend 不依赖其运行状态。
-- apps/logs/gcs3_archive/ 与 logs/：当前由 .gitignore 隔离，未进行不可逆删除。
+Zone C 地图从 docs/validation/m2/tunnel.bt 迁移到 config/maps/zone_c/tunnel.bt。迁移前后 SHA-256 均为 6790d24c80cce1a71b704377071e6138f8f9b7e6c4f709150ff8298f3f53435c。运行配置、地面站说明、M2 回归测试和 M2-R1 工具已改用新路径。历史证据日志中的旧绝对路径按原始记录保留。
+
+删除的文档如下：
+
+- docs/validation/GCS-3_R1_requirement_matrix.md
+- docs/validation/GCS-3_R1_final_validation.md
+- docs/validation/GCS-3_capability_audit.md
+- docs/validation/engineering_consolidation_report.md
+
+R1 的需求和运行边界已在 GCS-3_acceptance_report.md、GCS-3_R2_root_cause_analysis.md、GCS-3_R2_final_validation.md 及当前架构文档中保留。README 和文档索引已改指向本报告。
 
 ## 验证状态
 
-- Python 编译检查：PASS。
-- Shell 语法检查：PASS。
-- 工程一致性检查：PASS，补齐 Ground Station 接口文档后相对链接有效。
-- Git diff 检查：PASS。
-- Overlay 构建：本轮未重新执行，标记 NOT RUN。
-- 统一入口容器内真实启动：NOT RUN。宿主路径存在 Underlay，但默认容器路径 /workspace/mid360-uav-sim 只能在容器内确认。
+- git diff --check：PASS。
+- 当前路径引用扫描：PASS，正式源码、配置和测试不再引用旧地图路径。历史 evidence JSONL 中保留旧路径作为当时运行记录。
+- Python 语法检查、ROS 2 Overlay 构建、正式 KINEMATIC 启动和任务回归：本轮尚未重新执行，标记 NOT RUN。
 - PX4、ARM、Offboard 和真实飞行：BLOCKED/OUT OF SCOPE。
 
-## 限制
+## 工作区保护
 
-普通工作树体积不会因本轮提交自动下降，因为本地 drone_ws/build/install、历史 logs 和运行媒体仍由用户环境保留。Git 提交只减少未来工作树污染，不能自动压缩历史 Git 对象库。本轮没有使用 Git filter-repo、强制推送或删除用户运行数据。
+本轮没有执行 git reset --hard、git clean -fd、强制 Push 或历史重写。Underlay 未修改。用户已有的 GCS-4_acceptance_report.md、运行配置、文档审计、scripts/skysentinel_runtime.py 修改和未跟踪稳定性证据文件继续保留。
 
-## V1.0 清理执行记录
+## Git 差异
 
-根据本报告执行了低风险清理。已删除可重新生成的 `*.pyc`、`__pycache__/`、`.pytest_cache/`、根目录 `log/` 和 `drone_ws/log/`。保留 `drone_ws/build/` 与 `drone_ws/install/`，因为当前容器运行和后续构建可能复用它们。保留 `logs/` 与 `apps/logs/`，其中包含历史运行、巡检媒体、数据库和验收证据。
+本轮应使用以下命令复核真实变更：
 
-清理后工作区约 `1.2G`，其中 `logs/` 约 `1.2G`，`apps/logs/` 约 `12M`，`drone_ws/build/` 约 `21M`，`drone_ws/install/` 约 `4.7M`。Git 状态未改变现有正式文件，未删除正式 Git 跟踪文件。
+    git diff --stat
+    git diff --name-status
+    git ls-files | wc -l
+    git ls-files '*.md' '*.pdf' | wc -l
+    git ls-files 'scripts/**' | wc -l
+
+本地提交前仍需执行受影响测试、工程一致性检查、文档链接检查和 Overlay 构建。只有这些检查完成后，才能将本轮清理提交标记为已验证。

@@ -30,9 +30,9 @@ source scripts/env.sh
 export ROS_DOMAIN_ID=73 ROS_LOCALHOST_ONLY=1
 g++ -O2 scripts/m2/read_tree.cpp -loctomap -loctomath -o /tmp/m2_read_tree
 python3 -m unittest discover -s tests/m2
-python3 scripts/m2/plan.py docs/validation/m2/tunnel.bt --start 0 0 1.5 --goal 1 0 1.5 0.5 --goal 1 1 1.75 -1.2
-python3 scripts/m2/scenarios.py docs/validation/m2/tunnel.bt /tmp/results.json
-python3 scripts/m2/check_world.py /tmp/results.json docs/validation/m2/tunnel.bt /tmp/m2_read_tree /tmp/geometry.json
+python3 scripts/m2/plan.py config/maps/zone_c/tunnel.bt --start 0 0 1.5 --goal 1 0 1.5 0.5 --goal 1 1 1.75 -1.2
+python3 scripts/m2/scenarios.py config/maps/zone_c/tunnel.bt /tmp/results.json
+python3 scripts/m2/check_world.py /tmp/results.json config/maps/zone_c/tunnel.bt /tmp/m2_read_tree /tmp/geometry.json
 rviz2 -d scripts/m2/m2_planning.rviz &
 python3 scripts/m2/replay.py docs/validation/m2
 ```

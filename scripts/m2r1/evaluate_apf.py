@@ -10,7 +10,7 @@ import xml.etree.ElementTree as ET
 
 
 def main():
-    v=Volume(ROOT/'docs/validation/m2/tunnel.bt',None)
+    v=Volume(ROOT/'config/maps/zone_c/tunnel.bt',None)
     planner=Planner(v)
     original=v.cells.copy()
     z,y,x=np.indices(v.cells.shape)

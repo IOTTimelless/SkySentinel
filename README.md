@@ -108,7 +108,7 @@ flowchart TB
 | **M5** | `sky_sentinel_mission` 多设备调度、8 类异常单测、7 目标连续巡检 + 自主返航（`62.80 s`） | Gazebo Kinematic + Live Camera | **PASS** | [`M5_acceptance_report.md`](docs/validation/M5_acceptance_report.md) |
 | **M6** | 10 包架构归位、独立模型库、统一 Launch 与系统集成回归 | Gazebo Kinematic + Clean Build | **PASS**（预建管廊航路模式；RViz 录屏 `NOT RUN`） | [`M6_final_acceptance_report.md`](docs/validation/M6_final_acceptance_report.md) |
 | **Phase 2** | 统一运动契约、5 目标真实 PX4 SITL 巡检与返航上锁（`487.70 s`，FAST-LIO2 3D RMSE `0.0480 m`）+ 3 项移动故障保护（取消/EV 断流/重复控制源） | **PX4 SITL** | **核心闭环 PASS**；Mode A+SITL 同轮在线探索 `NOT RUN`；RViz 录屏 `NOT RUN` | [`Phase2_sitl_acceptance_report.md`](docs/validation/Phase2_sitl_acceptance_report.md) |
-| **工程治理与回归** | 10 包干净隔离构建（`13.0 s`）、32/32 测试文件（`152/152` PASS）、业务组合 Launch 三模式验证、CI 扩展 | `skysentinel-dev` + CI | **PASS** | [`engineering_consolidation_report.md`](docs/validation/engineering_consolidation_report.md) |
+| **工程治理与回归** | 10 包干净隔离构建（`13.0 s`）、32/32 测试文件（`152/152` PASS）、业务组合 Launch 三模式验证、CI 扩展 | `skysentinel-dev` + CI | **PASS** | [`repository_cleanup_report.md`](docs/development/repository_cleanup_report.md) |
 | **GCS-3** | 浏览器实时监控、T2→T1 KINEMATIC 巡检、异常识别、人工复核、媒体与报告归档 | Gazebo KINEMATIC | **PASS（KINEMATIC）** | [`GCS-3_R3_final_validation.md`](docs/validation/GCS-3_R3_final_validation.md) |
 | **GCS-4** | 统一 profile 生命周期、系统稳定性、恢复矩阵与三套演示 | Gazebo KINEMATIC | **BLOCKED / NOT RUN** | [`GCS-4_acceptance_report.md`](docs/validation/GCS-4_acceptance_report.md) |
 

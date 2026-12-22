@@ -28,13 +28,13 @@
 - 在隔离 Gazebo KINEMATIC 实例中验证真实 RGB、拍照、连续帧录像、T1/T2 识别请求、raw/annotated 媒体归档、人工复核、HTML/JSON 报告和 Gateway 重启恢复。
 - 修复首次拍照的 SQLite 外键顺序、事件记录列数、任务档案生命周期和重复 Perception 反馈幂等；`NOT_DETECTED` 不再返回识别成功。
 - 前端巡检档案增加按设备拍照识别、历史任务详情、媒体预览和人工复核入口。
-- 真实多目标运动被地图扫掠球体净空拒绝；GCS-3-R1 标记 BLOCKED，详见 `docs/validation/GCS-3_R1_requirement_matrix.md` 和 `docs/validation/GCS-3_R1_final_validation.md`。
+- 真实多目标运动被地图扫掠球体净空拒绝；GCS-3-R1 标记 BLOCKED，详见 `docs/validation/GCS-3_acceptance_report.md` 和 `docs/validation/GCS-3_R2_final_validation.md`。
 
 ## GCS-3 载荷与档案基础（2026-12-22）
 
 - 新增 `apps/ground_station/gateway/archive_store.py`：SQLite 任务/巡检/媒体/检测/复核/事件记录，SHA-256 内容寻址、幂等归档、完整性扫描和 HTML/JSON 报告。
 - Gateway 增加真实 RGB 拍照、连续帧 MP4 录像、已有 Perception 服务调用、档案查询及人工复核接口；接口只读真实相机，不绕过 Motion 控制权。
-- 新增 `docs/validation/GCS-3_capability_audit.md`，明确 T1/T2 模型、感知链路、时间域和尚未实测的实时验收边界。
+- 新增 `docs/validation/docs/gcs/project_design.md`，明确 T1/T2 模型、感知链路、时间域和尚未实测的实时验收边界。
 
 - GCS-2 接入实测 Mode A 探索、Mid-360 地图交接及认证航线执行。Navigation 只在 Motion 独占悬停并验证地图净空后开放规划。
 
@@ -231,7 +231,7 @@
 - GCS-2 browser KINEMATIC integration now displays the ROS camera, world-frame LiDAR and a versioned occupancy slice, certifies waypoint and return paths with Navigation, and clears stale telemetry on disconnect. Published the A-zone acceptance evidence and the outstanding device coverage and exploration handover limits.
 ## GCS-3-R2 空间几何与真实巡检复验（2026-12-22）
 
-- 确认 R1 使用 M3 A 区快照导致 Zone C T1/T2 端点越界，改用 GCS-2 已验证的 docs/validation/m2/tunnel.bt 和 Zone C manifest。
+- 确认 R1 使用 M3 A 区快照导致 Zone C T1/T2 端点越界，改用 GCS-2 已验证的 config/maps/zone_c/tunnel.bt 和 Zone C manifest。
 - 新增 gcs2_kinematic_start.py --mission-config，使 Mission、Gateway 和任务清单使用同一配置，未关闭安全包络或绕过 Navigation。
 - 完成三轮 T2→T1 KINEMATIC 自动巡检，T1/T2 实际识别、媒体归档、SQLite 任务关联和 Gateway 重启恢复通过。
 - 记录 120 秒 RGB 静止采样和真实浏览器截图。回环链路的 /events 长连接、RGB 运动/录像专项采样及异常复核仍为 BLOCKED/NOT RUN，详见 docs/validation/GCS-3_R2_final_validation.md。

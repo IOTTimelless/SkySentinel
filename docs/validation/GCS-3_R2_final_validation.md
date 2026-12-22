@@ -21,7 +21,7 @@
 
 ## 三轮任务摘要
 
-每轮均使用 home [15.0,18.5,2.055,0.0]、地图 docs/validation/m2/tunnel.bt 和清单 gcs2_zone_c_mission.yaml。T2 观测位姿为 [15.5,20.0,2.305,1.5707963267948966]，T1 为 [14.9,22.22,2.1,2.8788452629871832]。每轮 T2、T1 都经历 NAVIGATING → ARRIVED → ALIGNING → CAPTURING → PERCEIVING → EVALUATING → COMPLETED，返回 home 为 arrived_verified。
+每轮均使用 home [15.0,18.5,2.055,0.0]、地图 config/maps/zone_c/tunnel.bt 和清单 gcs2_zone_c_mission.yaml。T2 观测位姿为 [15.5,20.0,2.305,1.5707963267948966]，T1 为 [14.9,22.22,2.1,2.8788452629871832]。每轮 T2、T1 都经历 NAVIGATING → ARRIVED → ALIGNING → CAPTURING → PERCEIVING → EVALUATING → COMPLETED，返回 home 为 arrived_verified。
 
 ## 构建与测试
 

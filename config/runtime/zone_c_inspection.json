@@ -7,7 +7,7 @@
   "ros_domain_id": 204,
   "gazebo_master_uri": "http://127.0.0.1:11604",
   "gcs_port": 8769,
-  "map": "docs/validation/m2/tunnel.bt",
+  "map": "config/maps/zone_c/tunnel.bt",
   "mission_config": "drone_ws/src/sky_sentinel_mission/config/gcs2_zone_c_mission.yaml",
   "map_frame": "world",
   "navigation_config": "drone_ws/src/sky_sentinel_navigation/config/navigation_default.yaml",

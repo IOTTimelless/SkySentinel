@@ -31,7 +31,7 @@ from sky_sentinel_navigation.ros_interface.planning_worker_node import PlanningW
 from m1_mode_a_start import render_kinematic_world,render_kinematic_iris_sdf,ProcessGroupSupervisor
 
 TOPICS=['/fmu/in/'+t for t in ('offboard_control_mode','trajectory_setpoint','vehicle_command')]
-BT=ROOT/'docs/validation/m2/tunnel.bt'
+BT=ROOT/'config/maps/zone_c/tunnel.bt'
 START=[0.,0.,1.5]
 GOAL=[2.,0.,1.5]
 

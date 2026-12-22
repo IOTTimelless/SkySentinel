@@ -25,7 +25,7 @@
 > 以下报告记录各阶段仿真、PX4 SITL 联调与失败修复证据，均保留原始数据不删除。
 
 - **Phase 2（PX4 SITL 集成）**：[Phase 2 SITL 验收报告](validation/Phase2_sitl_acceptance_report.md)
-- **M6（系统集成）**：[M6 最终验收报告](validation/M6_final_acceptance_report.md) · [工程治理巩固报告](validation/engineering_consolidation_report.md)
+- **M6（系统集成）**：[M6 最终验收报告](validation/M6_final_acceptance_report.md) · [仓库清理报告](development/repository_cleanup_report.md)
 - **M5（自主巡检闭环）**：[M5 巡检验收报告](validation/M5_acceptance_report.md)
 - **M4（视觉感知）**：[M4 感知验收报告](validation/M4_acceptance_report.md)
 - **M3（探索到导航闭环）**：[M3 验收报告](validation/M3_acceptance_report.md)

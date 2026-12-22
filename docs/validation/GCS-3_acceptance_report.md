@@ -8,7 +8,7 @@
 
 本轮完成了真实 Gazebo RGB、拍照、连续录像、Perception 服务调用、原始/标注媒体归档、SQLite 持久化、哈希完整性、人工复核、报告生成和 Gateway 重启恢复。真实 T1/T2 设备识别与自动多目标巡检未通过：设备不在启动视野，且所用地图快照对启动位姿的扫掠球体净空为负，Navigation 明确拒绝路径。因此本里程碑状态为 **BLOCKED**，没有将服务接受或单元测试结果写成巡检成功。
 
-逐项矩阵见 [GCS-3_R1_requirement_matrix.md](GCS-3_R1_requirement_matrix.md)，运行证据见 [GCS-3_R1_final_validation.md](GCS-3_R1_final_validation.md)。
+R1 的需求矩阵和运行记录已合并到本报告及 R2 最终验证中，运行证据见 [GCS-3_R2_final_validation.md](GCS-3_R2_final_validation.md)。
 
 ## 已交付实现
 

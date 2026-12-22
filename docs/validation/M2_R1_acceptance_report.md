@@ -46,7 +46,7 @@ for suite in m1 m062 m2 m2r1
 do
   python3 -m unittest discover -s tests/"$suite"
 done
-python3 scripts/m2/scenarios.py docs/validation/m2/tunnel.bt /tmp/baseline.json --reader /tmp/r1reader
+python3 scripts/m2/scenarios.py config/maps/zone_c/tunnel.bt /tmp/baseline.json --reader /tmp/r1reader
 python3 scripts/m2r1/evaluate_apf.py /tmp/apf.json
 python3 scripts/m2r1/check_voxels.py
 ```

@@ -30,7 +30,7 @@
 g++ -std=c++17 scripts/m2/read_tree.cpp -loctomap -loctomath -o /tmp/r1reader
 python3 scripts/m2/scenarios.py docs/validation/m2r1/aligned.bt /tmp/routes.json --reader /tmp/r1reader
 python3 scripts/m2r1/geometry.py drone_ws/src/sky_sentinel_world/worlds/sky_sentinel_utility_tunnel_world.world /workspace/mid360-uav-sim/PX4-Autopilot/Tools/simulation/gazebo-classic/sitl_gazebo-classic/models/iris_mid360/iris_mid360.sdf docs/validation/m2r1/aligned.bt /tmp/routes.json /tmp/segments.json
-python3 scripts/m2r1/residuals.py docs/validation/m2/tunnel.bt docs/validation/m2r1/corrected.bt docs/validation/m2r1/aligned.bt
+python3 scripts/m2r1/residuals.py config/maps/zone_c/tunnel.bt docs/validation/m2r1/corrected.bt docs/validation/m2r1/aligned.bt
 ```
 
 范围限当前平铺的 box/cylinder 世界。动态模型真值与命令 TF 未逐帧配对，运动中位姿误差和剩余墙面离群点还需同轨迹、同时间的光线命中记录。保留 [失败轮探索](m2r1/corrected_exploration.json) 和 [最终轮探索](m2r1/aligned_exploration.json)。后者覆盖报告为 37.59%，不支持全世界通行结论。

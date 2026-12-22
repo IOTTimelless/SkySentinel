@@ -4,7 +4,7 @@
 
 ## 结论
 
-R1 的 endpoint outside safe volume 由地图快照与任务场景不一致引起。R1 使用 docs/validation/m3/r18/snapshot.bt，该快照属于 M3 A 区探索，不能覆盖 Zone C 的 T1/T2 观测区域。GCS-2 已成功使用 docs/validation/m2/tunnel.bt。在同一 Zone C 清单和启动位姿下切换到 tunnel.bt 后，Navigation 通过安全包络检查并返回有效路径，没有证据表明规划器或碰撞半径需要放宽。
+R1 的 endpoint outside safe volume 由地图快照与任务场景不一致引起。R1 使用 docs/validation/m3/r18/snapshot.bt，该快照属于 M3 A 区探索，不能覆盖 Zone C 的 T1/T2 观测区域。GCS-2 已成功使用 config/maps/zone_c/tunnel.bt。在同一 Zone C 清单和启动位姿下切换到 tunnel.bt 后，Navigation 通过安全包络检查并返回有效路径，没有证据表明规划器或碰撞半径需要放宽。
 
 ## 对比基线
 
@@ -26,7 +26,7 @@ scripts/gcs2_kinematic_start.py 新增 --mission-config，让启动器将同一�
 
 - R2 三轮任务日志：logs/gcs3_r2_auto1/、logs/gcs3_r2_auto2/
 - 三轮报告：logs/gcs3_r2_auto1/mission/、logs/gcs3_r2_auto2/mission/
-- 正式地图：docs/validation/m2/tunnel.bt
+- 正式地图：config/maps/zone_c/tunnel.bt
 - 正式清单：drone_ws/src/sky_sentinel_mission/config/gcs2_zone_c_mission.yaml
 
 ## 剩余问题
