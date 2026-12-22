@@ -1,0 +1,52 @@
+{
+  "frame": "camera_init",
+  "world_from_map_xyz": [
+    4,
+    14,
+    0.055
+  ],
+  "world_from_map_yaw_rad": 0,
+  "resolution": 0.15,
+  "stamp": [
+    74,
+    200000000
+  ],
+  "source": "M1 gazebo_kinematic Mid-360 native sensor rays, TF at cloud stamp",
+  "source_checkout": "1e75d739ad74640ebcec09d88e5dab5ffc4b3f3c",
+  "source_files_sha256": {
+    "drone_ws/src/sky_sentinel_exploration/config/mode_a_tunnel.yaml": "41111407082e64bfaecfe54fd389552a62e77ae4d6798d03e3e256bc5ecd263e",
+    "drone_ws/src/sky_sentinel_exploration/launch/mode_a_exploration.launch.py": "a9e595176ad7716c6eb1400b89d5367225290699aa215b29ada9779f47f3cc15",
+    "drone_ws/src/sky_sentinel_exploration/package.xml": "b79bf6f36e0abd7a0173a7561814ceac68a620e57cf3b18d31f1ea77a0466d42",
+    "drone_ws/src/sky_sentinel_exploration/resource/sky_sentinel_exploration": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "drone_ws/src/sky_sentinel_exploration/setup.cfg": "7317d0a79f5cb32cbb25fe86fbf8d8bedd6b8e60607acb7d2fe9e917ce94e90b",
+    "drone_ws/src/sky_sentinel_exploration/setup.py": "5026b7c221a38e2235d5d410d6715d5ff32a50db44fbff3892b1726632cf6713",
+    "drone_ws/src/sky_sentinel_exploration/sky_sentinel_exploration/__init__.py": "1b2a827b5e086e14b84fcbe014c218c9349ebd11612f666619848a353725a897",
+    "drone_ws/src/sky_sentinel_exploration/sky_sentinel_exploration/control_isolation.py": "802b8632d34ce5425446ef2cca777823ef1f1434c4567ede67938dc619c68763",
+    "drone_ws/src/sky_sentinel_exploration/sky_sentinel_exploration/exploration_supervisor.py": "5ea574afa3135f09f926e047c0be8e63bf29eb3805d94b80cc4277a58adf217a",
+    "drone_ws/src/sky_sentinel_exploration/sky_sentinel_exploration/gazebo_kinematic_driver.py": "9325e6d7cdadf616e92d3f816948777761e07983fffbf783592cbe03c2e34797",
+    "drone_ws/src/sky_sentinel_exploration/sky_sentinel_exploration/termination_policy.py": "481a61a71e94d170df263177f1f783a1912aaef1f61ed8a560be6342d7d15704",
+    "drone_ws/src/sky_sentinel_exploration/sky_sentinel_exploration/tunnel_zones.py": "65b7b88c4cc0eeedb4838587236d28054f56e95b78634b69dbffa162feaf640d"
+  },
+  "unknown": "absent OcTree node; blocked",
+  "version": "6790d24c80cce1a71b704377071e6138f8f9b7e6c4f709150ff8298f3f53435c",
+  "converter_sha256": "0a56e93ce35fd2a150efaae18a0a83cf2b20a1073c6a5608c9f87b24992947a3",
+  "grid_origin_xyz": [
+    -3.4499999999999997,
+    -5.25,
+    0.0
+  ],
+  "grid_shape_xyz": [
+    130,
+    118,
+    31
+  ],
+  "source_revision_note": "M1 files were uncommitted at capture; checkout plus per-file hashes identifies local package",
+  "layer_heights_in_map_m": [
+    1,
+    1.25,
+    1.5,
+    1.75,
+    2,
+    2.25
+  ]
+}

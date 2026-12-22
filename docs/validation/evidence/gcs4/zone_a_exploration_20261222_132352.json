@@ -1,0 +1,32 @@
+{
+  "profile": "zone_a_exploration",
+  "runtime_log_dir": "logs/runtime/zone_a_exploration_20261222_132352",
+  "report_path": "logs/runtime/zone_a_exploration_20261222_132352/exploration.json",
+  "triggered": true,
+  "terminated": true,
+  "termination_reason": "COVERAGE_TARGET_REACHED",
+  "coverage_ratio": 0.9222,
+  "counts": {
+    "odom": 1006,
+    "cloud_registered": 500,
+    "sdf_map_local": 1003,
+    "bspline": 15,
+    "pos_cmd": 1848
+  },
+  "isolation_audit": {
+    "ok": true,
+    "enable_real_control": false,
+    "px4_control_publishers": {
+      "/fmu/in/offboard_control_mode": 0,
+      "/fmu/in/trajectory_setpoint": 0,
+      "/fmu/in/vehicle_command": 0
+    },
+    "conflicting_nodes": [],
+    "reasons": []
+  },
+  "map_handover": {
+    "state": "FAILED",
+    "reason": "handover timed out during PROBING",
+    "gateway_state_path": "http://127.0.0.1:8770/api/state"
+  }
+}

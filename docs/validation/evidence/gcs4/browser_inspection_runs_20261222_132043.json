@@ -1,0 +1,89 @@
+{
+  "profile": "zone_c_inspection",
+  "runtime_log_dir": "logs/runtime/zone_c_inspection_20261222_132043",
+  "browser_url": "http://127.0.0.1:18765/",
+  "source": "real browser submission through loopback proxy",
+  "missions": [
+    {
+      "mission_id": "gcs2_dc1a429768d2487bb1f7dd8cace0a44f",
+      "report_path": "logs/runtime/zone_c_inspection_20261222_132043/mission/gcs2_dc1a429768d2487bb1f7dd8cace0a44f_inspection_report.json",
+      "state": "COMPLETED",
+      "returned_home": true,
+      "duration_sec": 25.08,
+      "devices": [
+        {
+          "device_id": "T2",
+          "lifecycle_state": "COMPLETED",
+          "detection_status": "DETECTED",
+          "diagnostic_status": "NORMAL",
+          "confidence": 0.946,
+          "image_path": "/workspace/SkySentinel/logs/runtime/zone_c_inspection_20261222_132043/mission/artifacts/gcs2_dc1a429768d2487bb1f7dd8cace0a44f_T2_try0_T2_raw.jpg",
+          "annotated_image_path": "/workspace/SkySentinel/logs/runtime/zone_c_inspection_20261222_132043/mission/artifacts/gcs2_dc1a429768d2487bb1f7dd8cace0a44f_T2_try0_T2_annotated.jpg"
+        },
+        {
+          "device_id": "T1",
+          "lifecycle_state": "COMPLETED",
+          "detection_status": "DETECTED",
+          "diagnostic_status": "NORMAL",
+          "confidence": 0.946,
+          "image_path": "/workspace/SkySentinel/logs/runtime/zone_c_inspection_20261222_132043/mission/artifacts/gcs2_dc1a429768d2487bb1f7dd8cace0a44f_T1_try0_T1_raw.jpg",
+          "annotated_image_path": "/workspace/SkySentinel/logs/runtime/zone_c_inspection_20261222_132043/mission/artifacts/gcs2_dc1a429768d2487bb1f7dd8cace0a44f_T1_try0_T1_annotated.jpg"
+        }
+      ]
+    },
+    {
+      "mission_id": "gcs2_2161343f41144e5187487d96a47266ea",
+      "report_path": "logs/runtime/zone_c_inspection_20261222_132043/mission/gcs2_2161343f41144e5187487d96a47266ea_inspection_report.json",
+      "state": "COMPLETED",
+      "returned_home": true,
+      "duration_sec": 25.15,
+      "devices": [
+        {
+          "device_id": "T2",
+          "lifecycle_state": "COMPLETED",
+          "detection_status": "DETECTED",
+          "diagnostic_status": "NORMAL",
+          "confidence": 0.946,
+          "image_path": "/workspace/SkySentinel/logs/runtime/zone_c_inspection_20261222_132043/mission/artifacts/gcs2_2161343f41144e5187487d96a47266ea_T2_try0_T2_raw.jpg",
+          "annotated_image_path": "/workspace/SkySentinel/logs/runtime/zone_c_inspection_20261222_132043/mission/artifacts/gcs2_2161343f41144e5187487d96a47266ea_T2_try0_T2_annotated.jpg"
+        },
+        {
+          "device_id": "T1",
+          "lifecycle_state": "COMPLETED",
+          "detection_status": "DETECTED",
+          "diagnostic_status": "NORMAL",
+          "confidence": 0.946,
+          "image_path": "/workspace/SkySentinel/logs/runtime/zone_c_inspection_20261222_132043/mission/artifacts/gcs2_2161343f41144e5187487d96a47266ea_T1_try0_T1_raw.jpg",
+          "annotated_image_path": "/workspace/SkySentinel/logs/runtime/zone_c_inspection_20261222_132043/mission/artifacts/gcs2_2161343f41144e5187487d96a47266ea_T1_try0_T1_annotated.jpg"
+        }
+      ]
+    },
+    {
+      "mission_id": "gcs2_69c5f2b989d241d1a3f47079a8310487",
+      "report_path": "logs/runtime/zone_c_inspection_20261222_132043/mission/gcs2_69c5f2b989d241d1a3f47079a8310487_inspection_report.json",
+      "state": "COMPLETED",
+      "returned_home": true,
+      "duration_sec": 25.15,
+      "devices": [
+        {
+          "device_id": "T2",
+          "lifecycle_state": "COMPLETED",
+          "detection_status": "DETECTED",
+          "diagnostic_status": "NORMAL",
+          "confidence": 0.946,
+          "image_path": "/workspace/SkySentinel/logs/runtime/zone_c_inspection_20261222_132043/mission/artifacts/gcs2_69c5f2b989d241d1a3f47079a8310487_T2_try0_T2_raw.jpg",
+          "annotated_image_path": "/workspace/SkySentinel/logs/runtime/zone_c_inspection_20261222_132043/mission/artifacts/gcs2_69c5f2b989d241d1a3f47079a8310487_T2_try0_T2_annotated.jpg"
+        },
+        {
+          "device_id": "T1",
+          "lifecycle_state": "COMPLETED",
+          "detection_status": "DETECTED",
+          "diagnostic_status": "NORMAL",
+          "confidence": 0.946,
+          "image_path": "/workspace/SkySentinel/logs/runtime/zone_c_inspection_20261222_132043/mission/artifacts/gcs2_69c5f2b989d241d1a3f47079a8310487_T1_try0_T1_raw.jpg",
+          "annotated_image_path": "/workspace/SkySentinel/logs/runtime/zone_c_inspection_20261222_132043/mission/artifacts/gcs2_69c5f2b989d241d1a3f47079a8310487_T1_try0_T1_annotated.jpg"
+        }
+      ]
+    }
+  ]
+}

@@ -1,3 +1,9 @@
+## GCS-4 KINEMATIC 集成复验增量（2026-12-22）
+
+- 修复 Zone C 正式地图缺少 `tunnel.json` sidecar 导致 `route_planner` 和 MissionNavigator 启动失败的问题，并让统一 profile preflight 检查地图元数据。
+- 通过真实浏览器连续提交三轮 T2→T1 自动巡检，三轮均完成、返航，T1/T2 均返回 `DETECTED/NORMAL`。
+- 通过真实 `ExplorationCommand START` 触发 Zone A 探索，覆盖率达到 `0.9222`，但地图交接在 `PROBING` 超时，GCS-4 继续保持 `BLOCKED`。
+
 ## GCS-4 统一运行入口基线（2026-12-22）
 
 - 新增 `config/runtime/zone_a_exploration.json` 和 `config/runtime/zone_c_inspection.json`，显式绑定场景、地图、Mission 配置、ROS Domain、Gazebo URI 和 Gateway 端口。

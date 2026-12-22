@@ -22,7 +22,10 @@ def read_profile(root: Path, name: str) -> dict:
     for key in ("scene", "scene_version", "ros_domain_id", "gcs_port", "gazebo_master_uri", "map_frame", "expected_frame", "spawn_world", "motion_backend", "navigation_config", "archive_dir", "evidence_dir"):
         if key not in data: raise SystemExit(f"profile missing {key}: {path}")
     if data["map_frame"] != data["expected_frame"]: raise SystemExit(f"profile frame mismatch: map_frame={data['map_frame']} expected_frame={data['expected_frame']}")
-    for relative in (data.get("map", ""), data.get("mission_config", ""), data["navigation_config"]):
+    resources = [data.get("map", ""), data.get("mission_config", ""), data["navigation_config"]]
+    if data.get("map"):
+        resources.append(str(Path(data["map"]).with_suffix(".json")))
+    for relative in resources:
         if relative and not (root / relative).is_file(): raise SystemExit(f"profile resource not found: {root / relative}")
     return data
 
