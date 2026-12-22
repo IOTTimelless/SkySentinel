@@ -19,6 +19,8 @@
 - Existing domain 196 read-only checks showed KINEMATIC `READY_HOVER`, `health_ok=true`, pose `(4.0,14.0,1.5)`, `/clock` about `9.96 Hz`, and `/Odometry` about `19.87 Hz`.
 - Existing historical instances were preserved and not stopped.
 - Host preflight reports the container Underlay path unavailable. Container-side preflight and unified-entry runtime verification are `NOT RUN`.
+- Container-side `zone_c_inspection` preflight passed. A fresh isolated instance reached `READY` with Gateway `ok=true`, `KINEMATIC`, and fresh `clock`, `motion`, `odom`, and `camera` sources. `status` reported `READY`, then `stop` returned `STOPPED` for the recorded PID. Existing historical domains were unaffected.
+- Overlay build using `colcon --base-paths drone_ws/src` completed all 10 packages. A first build without `--base-paths` was rejected because preserved historical checkout copies under `logs/` created duplicate package names.
 
 ## Risks
 
