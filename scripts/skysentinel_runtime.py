@@ -62,7 +62,9 @@ def sourced_environment(root: Path, base: dict[str, str]) -> dict[str, str]:
 
 def port_free(port: int) -> bool:
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    try: sock.bind(("127.0.0.1", port)); return True
+    try:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        sock.bind(("127.0.0.1", port)); return True
     except OSError: return False
     finally: sock.close()
 
@@ -104,10 +106,6 @@ def start(root: Path, profile: dict) -> int:
     if preflight(root, profile): return 2
     runtime = state_dir(root); log_dir = runtime / f"{profile['profile']}_{time.strftime('%Y%m%d_%H%M%S')}"; log_dir.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy(); env.update({"ROS_DOMAIN_ID": str(profile["ros_domain_id"]), "ROS_LOCALHOST_ONLY": "1", "GAZEBO_MASTER_URI": profile["gazebo_master_uri"], "GCS_MODE": "KINEMATIC", "GCS_PORT": str(profile["gcs_port"]), "GCS_RUN_DIR": str(log_dir), "PYTHONUNBUFFERED": "1"})
-    command_parts = ["python3 scripts/gcs2_kinematic_start.py", "--log-dir", str(log_dir)]
-    if profile["mission"]: command_parts += ["--mission", "--mission-config", str(root / profile["mission_config"]), "--map", str(root / profile["map"])]
-    else: command_parts += ["--exploration"]
-    command_parts += ["--spawn-world", *[str(value) for value in profile["spawn_world"]]]
     env = sourced_environment(root, env)
     command = [sys.executable, "scripts/gcs2_kinematic_start.py", "--log-dir", str(log_dir)]
     if profile["mission"]: command += ["--mission", "--mission-config", str(root / profile["mission_config"]), "--map", str(root / profile["map"])]
