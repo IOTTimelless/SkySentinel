@@ -212,3 +212,9 @@
 
 - GCS-2: corrected industrial mission terminal semantics and connected browser-selected target IDs to scoped authoritative mission manifests; all-target perception failure is reported as FAILED.
 - GCS-2 browser KINEMATIC integration now displays the ROS camera, world-frame LiDAR and a versioned occupancy slice, certifies waypoint and return paths with Navigation, and clears stale telemetry on disconnect. Published the A-zone acceptance evidence and the outstanding device coverage and exploration handover limits.
+## GCS-3-R2 空间几何与真实巡检复验（2026-12-22）
+
+- 确认 R1 使用 M3 A 区快照导致 Zone C T1/T2 端点越界，改用 GCS-2 已验证的 docs/validation/m2/tunnel.bt 和 Zone C manifest。
+- 新增 gcs2_kinematic_start.py --mission-config，使 Mission、Gateway 和任务清单使用同一配置，未关闭安全包络或绕过 Navigation。
+- 完成三轮 T2→T1 KINEMATIC 自动巡检，T1/T2 实际识别、媒体归档、SQLite 任务关联和 Gateway 重启恢复通过。
+- 记录 120 秒 RGB 静止采样和真实浏览器截图。回环链路的 /events 长连接、RGB 运动/录像专项采样及异常复核仍为 BLOCKED/NOT RUN，详见 docs/validation/GCS-3_R2_final_validation.md。

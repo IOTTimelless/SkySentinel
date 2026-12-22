@@ -19,6 +19,21 @@ docker exec -it -w /workspace/SkySentinel \
       --spawn-world 5.72 13.77 1.33'
 ```
 
+正式的 Zone C `T2 → T1` 巡检使用覆盖设备观测位姿的地图和清单。A 区 `snapshot.bt` 只适用于 M3 探索演示，不能用于 Zone C 设备任务。
+
+```bash
+docker exec -it -w /workspace/SkySentinel \
+  -e ROS_DOMAIN_ID=192 -e ROS_LOCALHOST_ONLY=1 \
+  -e GAZEBO_MASTER_URI=http://127.0.0.1:11592 \
+  -e GCS_MODE=KINEMATIC skysentinel-dev bash -lc '
+    source scripts/env.sh &&
+    exec python3 scripts/gcs2_kinematic_start.py \
+      --mission \
+      --mission-config drone_ws/src/sky_sentinel_mission/config/gcs2_zone_c_mission.yaml \
+      --map docs/validation/m2/tunnel.bt \
+      --spawn-world 15 18.5 2.055'
+```
+
 在另一个宿主终端启动本机转发，需要已有的 `socat` 和 Docker CLI。
 
 ```bash

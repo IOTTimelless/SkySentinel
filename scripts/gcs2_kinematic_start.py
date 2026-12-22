@@ -26,6 +26,7 @@ def main() -> int:
     ap.add_argument('--log-dir', default='')
     ap.add_argument('--no-gateway', action='store_true')
     ap.add_argument('--mission', action='store_true', help='start formal perception and inspection mission nodes')
+    ap.add_argument('--mission-config', metavar='MANIFEST', help='mission manifest for the formal inspection mode')
     ap.add_argument('--mission-navigation-only', metavar='MANIFEST',
                     help='visit and return from configured devices without running perception')
     ap.add_argument('--exploration', action='store_true', help='explore the M3 A-zone profile and hand off its map to Navigation')
@@ -36,6 +37,10 @@ def main() -> int:
     args = ap.parse_args()
     if args.mission and args.mission_navigation_only:
         ap.error('choose inspection or navigation-only mission')
+    if args.mission_config and not Path(args.mission_config).is_file():
+        ap.error('mission config must be an existing file')
+    if args.mission_config and not args.mission:
+        ap.error('--mission-config requires --mission')
     mission_enabled = args.mission or bool(args.mission_navigation_only)
     if args.mission_navigation_only and not Path(args.mission_navigation_only).is_file():
         ap.error('mission manifest must be an existing file')
@@ -107,6 +112,8 @@ def main() -> int:
         if mission_enabled:
             mission_cmd = ['ros2', 'launch', 'sky_sentinel_mission', 'inspection_mission.launch.py', 'use_sim_time:=true', 'auto_start:=false', 'auto_takeoff:=false', 'auto_land:=false', 'require_navigation:=true', f'output_dir:={log_dir.resolve() / "mission"}']
             mission_cmd.append(f'map_bt_path:={args.map}')
+            if args.mission_config:
+                mission_cmd.append(f'mission_config:={Path(args.mission_config).resolve()}')
             if args.mission_navigation_only:
                 mission_cmd.extend(('navigation_only:=true',
                                     f'mission_config:={Path(args.mission_navigation_only).resolve()}'))
@@ -117,6 +124,8 @@ def main() -> int:
             env['GCS_RUN_DIR'] = str(log_dir.resolve())
             if args.mission_navigation_only:
                 env['GCS_MISSION_MANIFEST'] = str(Path(args.mission_navigation_only).resolve())
+            elif args.mission_config:
+                env['GCS_MISSION_MANIFEST'] = str(Path(args.mission_config).resolve())
             env['GCS_VERTICAL_PAD'] = '1' if args.vertical_pad else '0'
             env['GCS_HOME_WORLD'] = f'{x},{y},{z},0'
             sup.spawn('gateway', [str(ROOT / 'apps/ground_station/run_gateway.sh')], env=env)

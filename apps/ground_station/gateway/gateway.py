@@ -198,6 +198,9 @@ class GatewayNode(BaseNode):
    return
   mission = snapshot().get('mission') or {}
   mission_id = mission.get('mission_id') if isinstance(mission, dict) else None
+  if not mission_id:
+   mission_state = snapshot().get('mission_state') or {}
+   mission_id = mission_state.get('mission_id') if isinstance(mission_state, dict) else None
   try:
    inspection_status = 'ANOMALY_DETECTED' if m.device_state == 'ABNORMAL' else 'COMPLETED' if m.detection_status == 'DETECTED' and m.diagnostic_status in ('NORMAL', 'ANOMALY_SUSPECTED') else 'FAILED'
    archive.upsert_inspection(m.inspection_id, mission_id=mission_id, device_id=m.device_id or 'UNASSIGNED', device_type=m.device_type or 'unknown', status=inspection_status, result=payload, diagnostic_status=m.diagnostic_status, confidence=m.confidence)
