@@ -1,6 +1,8 @@
 import hashlib
+import sqlite3
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from apps.ground_station.gateway.archive_store import ArchiveStore
@@ -79,3 +81,20 @@ class ArchiveStoreTests(unittest.TestCase):
             event_id = store.add_event("manual_capture", {"asset_id": asset["asset_id"]}, inspection_id="manual", monotonic_ns=123)
             self.assertTrue(event_id.startswith("event_"))
             store.close()
+
+    def test_media_write_failure_is_reported_and_does_not_create_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ArchiveStore(Path(directory) / "archive")
+            store.upsert_mission("m1")
+            with patch("pathlib.Path.write_bytes", side_effect=OSError("read-only media volume")):
+                with self.assertRaises(OSError):
+                    store.add_media(b"frame", kind="raw_image", mission_id="m1", extension="jpg")
+            self.assertEqual(store.mission("m1")["inspections"], [])
+            store.close()
+
+    def test_closed_database_is_reported_as_storage_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ArchiveStore(Path(directory) / "archive")
+            store.close()
+            with self.assertRaises(sqlite3.ProgrammingError):
+                store.integrity_scan()

@@ -1,0 +1,27 @@
+{
+  "captured_at": 1797957295.7384853,
+  "scope": "isolated ArchiveStore failure injection",
+  "tests": [
+    {
+      "case": "media_write_failure",
+      "result": "PASS",
+      "evidence": "tests/gcs/test_archive_store.py::ArchiveStoreTests::test_media_write_failure_is_reported_and_does_not_create_metadata",
+      "behavior": "OSError is surfaced and no inspection/media metadata is created"
+    },
+    {
+      "case": "closed_database",
+      "result": "PASS",
+      "evidence": "tests/gcs/test_archive_store.py::ArchiveStoreTests::test_closed_database_is_reported_as_storage_failure",
+      "behavior": "sqlite3.ProgrammingError is surfaced after database close"
+    },
+    {
+      "case": "missing_media_integrity",
+      "result": "PASS",
+      "evidence": "tests/gcs/test_archive_store.py::ArchiveStoreTests::test_archive_is_idempotent_and_detects_missing_media",
+      "behavior": "integrity_scan reports hash_or_size_mismatch"
+    }
+  ],
+  "command": "docker exec skysentinel-dev ... python3 -m pytest -q tests/gcs/test_archive_store.py apps/ground_station/tests",
+  "result": "16 passed",
+  "limitations": "These are isolated storage tests. They do not prove a full browser recovery recording or a production filesystem outage."
+}
