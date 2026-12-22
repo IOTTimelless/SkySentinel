@@ -1,0 +1,989 @@
+{
+  "generated_utc": "2026-12-22T15:27:46Z",
+  "gateway": "18765->8769",
+  "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+  "pause": {
+    "request_id": "pause-f67c722b2a504267bf3c81af140a9da0",
+    "accepted": true,
+    "message": "mission_paused",
+    "current_state": "PAUSED"
+  },
+  "resume": {
+    "request_id": "resume-c64b4a5b43f44279be03b7ecd40da22e",
+    "accepted": true,
+    "message": "mission_resumed",
+    "current_state": "INSPECTING"
+  },
+  "archive": {
+    "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+    "started_utc": "2026-12-22T15:26:43.286+00:00",
+    "ended_utc": "2026-12-22T15:27:46.074+00:00",
+    "ros_start": 3299.2,
+    "ros_end": 3361.7,
+    "status": "COMPLETED",
+    "source_mode": "KINEMATIC",
+    "metadata": {
+      "target_ids": [
+        "T2",
+        "T1"
+      ],
+      "manifest": "/workspace/SkySentinel/logs/runtime/gcs4_gateway_current/gcs2_97910ee61d2a4c8b80e9248122d298b7.yaml"
+    },
+    "inspections": [
+      {
+        "inspection_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7_T2_try0",
+        "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+        "device_id": "T2",
+        "device_type": "valve",
+        "started_utc": "2026-12-22T15:27:26.985+00:00",
+        "ended_utc": "2026-12-22T15:27:26.985+00:00",
+        "status": "COMPLETED",
+        "diagnostic_status": "NORMAL",
+        "confidence": 0.9459999799728394,
+        "result_json": "{\"inspection_id\": \"gcs2_97910ee61d2a4c8b80e9248122d298b7_T2_try0\", \"device_id\": \"T2\", \"device_type\": \"valve\", \"detection_status\": \"DETECTED\", \"device_state\": \"NORMAL\", \"anomaly_type\": \"NONE\", \"diagnostic_status\": \"NORMAL\", \"confidence\": 0.9459999799728394, \"diagnostic_message\": \"valve appears normal (no_leak_below_wheel(leak_px=0)).\", \"image_timestamp_sec\": 3342.586}",
+        "media": [
+          {
+            "asset_id": "asset_0e31780e4bcf3b282dc4",
+            "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+            "inspection_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7_T2_try0",
+            "kind": "raw_image",
+            "path": "/workspace/SkySentinel/apps/logs/gcs3_archive/media/0e31780e4bcf3b282dc4ff7a580cda36c8a953f3bc22cb6b27feceebb9813ad8.jpg",
+            "sha256": "0e31780e4bcf3b282dc4ff7a580cda36c8a953f3bc22cb6b27feceebb9813ad8",
+            "size_bytes": 75988,
+            "mime_type": "image/jpeg",
+            "ros_time": 3342.586,
+            "captured_utc": "2026-12-22T15:27:27.005+00:00",
+            "monotonic_ns": null,
+            "frame_id": "camera_link",
+            "width": null,
+            "height": null,
+            "duration_sec": null,
+            "metadata_json": "{}"
+          },
+          {
+            "asset_id": "asset_48e5c7ee7821eacac2bd",
+            "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+            "inspection_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7_T2_try0",
+            "kind": "annotated_image",
+            "path": "/workspace/SkySentinel/apps/logs/gcs3_archive/media/48e5c7ee7821eacac2bdbebc7bab72107ce6fe4765c3f4c2798d3d5534a76b73.jpg",
+            "sha256": "48e5c7ee7821eacac2bdbebc7bab72107ce6fe4765c3f4c2798d3d5534a76b73",
+            "size_bytes": 88627,
+            "mime_type": "image/jpeg",
+            "ros_time": 3342.586,
+            "captured_utc": "2026-12-22T15:27:27.006+00:00",
+            "monotonic_ns": null,
+            "frame_id": "camera_link",
+            "width": null,
+            "height": null,
+            "duration_sec": null,
+            "metadata_json": "{\"source\": \"sky_sentinel_perception\"}"
+          }
+        ],
+        "detections": [
+          {
+            "result_id": "result_0c4040b81d8c179a3060",
+            "inspection_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7_T2_try0",
+            "asset_id": "asset_0e31780e4bcf3b282dc4",
+            "detected_type": "valve",
+            "device_state": "NORMAL",
+            "anomaly_type": "NONE",
+            "confidence": 0.9459999799728394,
+            "result_json": "{\"inspection_id\": \"gcs2_97910ee61d2a4c8b80e9248122d298b7_T2_try0\", \"device_id\": \"T2\", \"device_type\": \"valve\", \"detection_status\": \"DETECTED\", \"device_state\": \"NORMAL\", \"anomaly_type\": \"NONE\", \"diagnostic_status\": \"NORMAL\", \"confidence\": 0.9459999799728394, \"diagnostic_message\": \"valve appears normal (no_leak_below_wheel(leak_px=0)).\", \"image_timestamp_sec\": 3342.586}",
+            "created_utc": "2026-12-22T15:27:27.007+00:00"
+          }
+        ],
+        "reviews": []
+      },
+      {
+        "inspection_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7_T1_try0",
+        "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+        "device_id": "T1",
+        "device_type": "valve",
+        "started_utc": "2026-12-22T15:27:35.142+00:00",
+        "ended_utc": "2026-12-22T15:27:35.142+00:00",
+        "status": "COMPLETED",
+        "diagnostic_status": "NORMAL",
+        "confidence": 0.9459999799728394,
+        "result_json": "{\"inspection_id\": \"gcs2_97910ee61d2a4c8b80e9248122d298b7_T1_try0\", \"device_id\": \"T1\", \"device_type\": \"valve\", \"detection_status\": \"DETECTED\", \"device_state\": \"NORMAL\", \"anomaly_type\": \"NONE\", \"diagnostic_status\": \"NORMAL\", \"confidence\": 0.9459999799728394, \"diagnostic_message\": \"valve appears normal (no_leak_below_wheel(leak_px=0)).\", \"image_timestamp_sec\": 3350.785}",
+        "media": [
+          {
+            "asset_id": "asset_8c9f3ebe513fa59289d4",
+            "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+            "inspection_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7_T1_try0",
+            "kind": "annotated_image",
+            "path": "/workspace/SkySentinel/apps/logs/gcs3_archive/media/8c9f3ebe513fa59289d47a4846c62014ce880fd1894002157a309da7afe83838.jpg",
+            "sha256": "8c9f3ebe513fa59289d47a4846c62014ce880fd1894002157a309da7afe83838",
+            "size_bytes": 112107,
+            "mime_type": "image/jpeg",
+            "ros_time": 3350.785,
+            "captured_utc": "2026-12-22T15:27:35.163+00:00",
+            "monotonic_ns": null,
+            "frame_id": "camera_link",
+            "width": null,
+            "height": null,
+            "duration_sec": null,
+            "metadata_json": "{\"source\": \"sky_sentinel_perception\"}"
+          },
+          {
+            "asset_id": "asset_9727f53ab41669f624d2",
+            "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+            "inspection_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7_T1_try0",
+            "kind": "raw_image",
+            "path": "/workspace/SkySentinel/apps/logs/gcs3_archive/media/9727f53ab41669f624d2e835cbce0124d42bfd7912cbf239f46d91d2ce09ce1d.jpg",
+            "sha256": "9727f53ab41669f624d2e835cbce0124d42bfd7912cbf239f46d91d2ce09ce1d",
+            "size_bytes": 89437,
+            "mime_type": "image/jpeg",
+            "ros_time": 3350.785,
+            "captured_utc": "2026-12-22T15:27:35.162+00:00",
+            "monotonic_ns": null,
+            "frame_id": "camera_link",
+            "width": null,
+            "height": null,
+            "duration_sec": null,
+            "metadata_json": "{}"
+          }
+        ],
+        "detections": [
+          {
+            "result_id": "result_239c6c7f061aaf7d7d86",
+            "inspection_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7_T1_try0",
+            "asset_id": "asset_9727f53ab41669f624d2",
+            "detected_type": "valve",
+            "device_state": "NORMAL",
+            "anomaly_type": "NONE",
+            "confidence": 0.9459999799728394,
+            "result_json": "{\"inspection_id\": \"gcs2_97910ee61d2a4c8b80e9248122d298b7_T1_try0\", \"device_id\": \"T1\", \"device_type\": \"valve\", \"detection_status\": \"DETECTED\", \"device_state\": \"NORMAL\", \"anomaly_type\": \"NONE\", \"diagnostic_status\": \"NORMAL\", \"confidence\": 0.9459999799728394, \"diagnostic_message\": \"valve appears normal (no_leak_below_wheel(leak_px=0)).\", \"image_timestamp_sec\": 3350.785}",
+            "created_utc": "2026-12-22T15:27:35.163+00:00"
+          }
+        ],
+        "reviews": []
+      }
+    ],
+    "events": [
+      {
+        "event_id": "event_d12519cad1e7477189a062977a956774",
+        "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+        "inspection_id": null,
+        "event_type": "recording_stopped",
+        "event_utc": "2026-12-22T15:27:46.557+00:00",
+        "ros_time": null,
+        "monotonic_ns": 45118539186072,
+        "payload_json": "{\"asset_id\": \"asset_b7da9931b40ad79c3688\"}"
+      }
+    ]
+  },
+  "rows": [
+    {
+      "t": 1797953203.1698086,
+      "label": "record_start",
+      "http": 200,
+      "response": {
+        "recording": true,
+        "path": "/workspace/SkySentinel/apps/logs/gcs3_archive/recording.tmp.mp4",
+        "started_monotonic_ns": 45055150320263
+      }
+    },
+    {
+      "t": 1797953203.2891617,
+      "label": "mission_start",
+      "http": 202,
+      "response": {
+        "pending": true,
+        "request_id": "composite-59b3046a174744b599c9639c50a07c8c",
+        "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+        "message": "Mission request sent; waiting for robot response"
+      }
+    },
+    {
+      "t": 1797953203.4129221,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_bea4decee1894474b0de1e6e32cfc2f2",
+      "state": "FAILED",
+      "active": false,
+      "motion": "READY_HOVER",
+      "camera": true,
+      "camera_age": 0.1154092450015014
+    },
+    {
+      "t": 1797953204.5172296,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.17010763900179882
+    },
+    {
+      "t": 1797953205.61743,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.004439744996489026
+    },
+    {
+      "t": 1797953206.7080064,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.018644343996129464
+    },
+    {
+      "t": 1797953206.84033,
+      "label": "pause",
+      "http": 200,
+      "response": {
+        "request_id": "pause-f67c722b2a504267bf3c81af140a9da0",
+        "accepted": true,
+        "message": "mission_paused",
+        "current_state": "PAUSED"
+      }
+    },
+    {
+      "t": 1797953208.9361413,
+      "label": "after_pause",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "PAUSED",
+      "active": true,
+      "motion": "PAUSED",
+      "camera": true,
+      "camera_age": 0.3757201830012491
+    },
+    {
+      "t": 1797953209.0766459,
+      "label": "resume",
+      "http": 200,
+      "response": {
+        "request_id": "resume-c64b4a5b43f44279be03b7ecd40da22e",
+        "accepted": true,
+        "message": "mission_resumed",
+        "current_state": "INSPECTING"
+      }
+    },
+    {
+      "t": 1797953210.171964,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.26659067300352035
+    },
+    {
+      "t": 1797953211.2676313,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.16172468599688727
+    },
+    {
+      "t": 1797953212.3698964,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.24396456500107888
+    },
+    {
+      "t": 1797953213.4843125,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.7017653789953329
+    },
+    {
+      "t": 1797953214.5846186,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.4626753739939886
+    },
+    {
+      "t": 1797953215.6888242,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.22753356699831784
+    },
+    {
+      "t": 1797953216.7960389,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.24699943399900803
+    },
+    {
+      "t": 1797953217.904855,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.14740403599716956
+    },
+    {
+      "t": 1797953218.9956987,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.23772236300283112
+    },
+    {
+      "t": 1797953220.1052969,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.19628010300220922
+    },
+    {
+      "t": 1797953221.2185736,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.008667052003147546
+    },
+    {
+      "t": 1797953222.3155868,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.026910366002994124
+    },
+    {
+      "t": 1797953223.4121275,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 1.1229469509999035
+    },
+    {
+      "t": 1797953224.5282168,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.3715741840060218
+    },
+    {
+      "t": 1797953225.618566,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.6525668760004919
+    },
+    {
+      "t": 1797953226.7127683,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.4496507930016378
+    },
+    {
+      "t": 1797953227.80405,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.7350998740002979
+    },
+    {
+      "t": 1797953228.9181883,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.045431731996359304
+    },
+    {
+      "t": 1797953230.012986,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.17801957699703053
+    },
+    {
+      "t": 1797953231.1059897,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.9508050610020291
+    },
+    {
+      "t": 1797953232.2030787,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.11539214300137246
+    },
+    {
+      "t": 1797953233.3170106,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.02188883199414704
+    },
+    {
+      "t": 1797953234.4093757,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.019930324000597466
+    },
+    {
+      "t": 1797953235.5150447,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.11004934999800753
+    },
+    {
+      "t": 1797953236.6237917,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.024244897002063226
+    },
+    {
+      "t": 1797953237.7260222,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.7015369180007838
+    },
+    {
+      "t": 1797953238.8263023,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.1910014629975194
+    },
+    {
+      "t": 1797953239.9550505,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.3031709659990156
+    },
+    {
+      "t": 1797953241.060182,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.23479661899909843
+    },
+    {
+      "t": 1797953242.1562788,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.7266211550013395
+    },
+    {
+      "t": 1797953243.2654254,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.020694526996521745
+    },
+    {
+      "t": 1797953244.3733618,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.10929161399690202
+    },
+    {
+      "t": 1797953245.4752915,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.016716200996597763
+    },
+    {
+      "t": 1797953246.5930421,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "READY_HOVER",
+      "camera": true,
+      "camera_age": 0.4438906380019034
+    },
+    {
+      "t": 1797953247.6840913,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.9034238799940795
+    },
+    {
+      "t": 1797953248.7791173,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.023325779002334457
+    },
+    {
+      "t": 1797953249.8716252,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.2040398390017799
+    },
+    {
+      "t": 1797953250.9621754,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.16828254000574816
+    },
+    {
+      "t": 1797953252.0651338,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.05121679799776757
+    },
+    {
+      "t": 1797953253.1500258,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.3384167490003165
+    },
+    {
+      "t": 1797953254.2637153,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "INSPECTING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.024605262995464727
+    },
+    {
+      "t": 1797953255.3564758,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "RETURNING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.2583825679976144
+    },
+    {
+      "t": 1797953256.4665024,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "RETURNING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.11869262399704894
+    },
+    {
+      "t": 1797953257.5577292,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "RETURNING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.047260637998988386
+    },
+    {
+      "t": 1797953258.6633067,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "RETURNING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.020742543005326297
+    },
+    {
+      "t": 1797953259.77347,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "RETURNING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.01580324999667937
+    },
+    {
+      "t": 1797953260.9263358,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "RETURNING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.2324093829956837
+    },
+    {
+      "t": 1797953262.0234005,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "RETURNING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.045372864995442796
+    },
+    {
+      "t": 1797953263.1358874,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "RETURNING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.07709809800144285
+    },
+    {
+      "t": 1797953264.2316282,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "RETURNING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.16208011900016572
+    },
+    {
+      "t": 1797953265.3229265,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "RETURNING",
+      "active": true,
+      "motion": "EXECUTING_PATH",
+      "camera": true,
+      "camera_age": 0.3292505749996053
+    },
+    {
+      "t": 1797953266.4220457,
+      "label": "poll",
+      "http": 200,
+      "mission_id": "gcs2_97910ee61d2a4c8b80e9248122d298b7",
+      "state": "COMPLETED",
+      "active": false,
+      "motion": "READY_HOVER",
+      "camera": true,
+      "camera_age": 0.10584614200342912
+    },
+    {
+      "t": 1797953266.5613897,
+      "label": "record_stop",
+      "http": 200,
+      "response": {
+        "recording": false,
+        "asset": {
+          "asset_id": "asset_b7da9931b40ad79c3688",
+          "path": "/workspace/SkySentinel/apps/logs/gcs3_archive/media/b7da9931b40ad79c36883b153fb5f32236c4b2ddbb2f5efee947a64859889ebc.mp4",
+          "sha256": "b7da9931b40ad79c36883b153fb5f32236c4b2ddbb2f5efee947a64859889ebc",
+          "size_bytes": 4894043,
+          "mime_type": "video/mp4"
+        }
+      }
+    },
+    {
+      "t": 1797953266.659308,
+      "label": "report",
+      "http": 200,
+      "response": {
+        "report_path": "/workspace/SkySentinel/apps/logs/gcs3_archive/reports/gcs2_97910ee61d2a4c8b80e9248122d298b7.html",
+        "html_url": "/api/archive/report/gcs2_97910ee61d2a4c8b80e9248122d298b7.html",
+        "json_url": "/api/archive/report/gcs2_97910ee61d2a4c8b80e9248122d298b7.json"
+      }
+    },
+    {
+      "t": 1797953266.7509305,
+      "label": "archive",
+      "http": 200
+    },
+    {
+      "t": 1797953266.8468661,
+      "label": "health",
+      "http": 200,
+      "response": {
+        "ok": true,
+        "mode": "KINEMATIC",
+        "ros": true,
+        "sources": {
+          "camera_info": {
+            "topic": "/drone/camera/camera_info",
+            "type": "sensor_msgs/msg/CameraInfo",
+            "frame_id": "camera_link",
+            "ros_time": 3362.404,
+            "received_at": 1797953266.7772257,
+            "sequence": 1325,
+            "age_s": 0.06889213600516086,
+            "online": true
+          },
+          "pointcloud": {
+            "topic": "/cloud_registered",
+            "type": "sensor_msgs/msg/PointCloud2",
+            "frame_id": "camera_init",
+            "ros_time": 3362.165,
+            "received_at": 1797953266.5998013,
+            "sequence": 326,
+            "age_s": 0.24631634400429903,
+            "online": true
+          },
+          "clock": {
+            "topic": "/clock",
+            "type": "rosgraph_msgs/msg/Clock",
+            "frame_id": "",
+            "ros_time": 3362.4,
+            "received_at": 1797953266.7602339,
+            "sequence": 976,
+            "age_s": 0.08588444700581022,
+            "online": true
+          },
+          "odom": {
+            "topic": "/Odometry",
+            "type": "nav_msgs/msg/Odometry",
+            "frame_id": "camera_init",
+            "ros_time": 3362.4,
+            "received_at": 1797953266.7613215,
+            "sequence": 1956,
+            "age_s": 0.08479714900022373,
+            "online": true
+          },
+          "motion": {
+            "topic": "/sky_sentinel/motion/status",
+            "type": "sky_sentinel_msgs/msg/MotionStatus",
+            "frame_id": "world",
+            "ros_time": 3362.4,
+            "received_at": 1797953266.76121,
+            "sequence": 1956,
+            "age_s": 0.08490867700311355,
+            "online": true
+          },
+          "camera": {
+            "topic": "/drone/camera/image_raw",
+            "type": "sensor_msgs/msg/Image",
+            "frame_id": "camera_link",
+            "ros_time": 3362.304,
+            "received_at": 1797953266.6821208,
+            "sequence": 370,
+            "age_s": 0.16399750699929427,
+            "online": true
+          },
+          "map_slice": {
+            "topic": "/sky_sentinel/navigation/map_slice",
+            "type": "sky_sentinel_msgs/msg/NavigationMapSlice",
+            "frame_id": "world",
+            "ros_time": 3362.0,
+            "received_at": 1797953266.3575625,
+            "sequence": 98,
+            "age_s": 0.48855576800269773,
+            "online": true
+          },
+          "mission_state": {
+            "topic": "/sky_sentinel/mission/state",
+            "type": "std_msgs/msg/String",
+            "frame_id": "",
+            "ros_time": null,
+            "received_at": 1797953266.3582213,
+            "sequence": 195,
+            "age_s": 0.48789731899887556,
+            "online": true
+          },
+          "perception_result": {
+            "topic": "/sky_sentinel/perception/result",
+            "type": "sky_sentinel_msgs/msg/PerceptionResult",
+            "frame_id": "camera_link",
+            "ros_time": 3350.785,
+            "received_at": 1797953255.1348858,
+            "sequence": 2,
+            "age_s": 11.711232170004223,
+            "online": false
+          },
+          "mission": {
+            "topic": "/sky_sentinel/mission/summary",
+            "type": "sky_sentinel_msgs/msg/MissionSummary",
+            "frame_id": "world",
+            "ros_time": 3361.7,
+            "received_at": 1797953266.0708523,
+            "sequence": 1,
+            "age_s": 0.7752657160017407,
+            "online": true
+          }
+        }
+      }
+    }
+  ]
+}

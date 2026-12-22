@@ -27,6 +27,8 @@ class GatewayContractTest(unittest.TestCase):
   self.assertNotIn("'/fmu/in/",source)
   self.assertIn("/sky_sentinel/mode_a/status",source)
   self.assertIn("/sky_sentinel/mission/state",source)
+  self.assertIn("'PARTIAL'",source)
+  self.assertIn('sqlite3.IntegrityError',source)
  def test_frontend_has_three_workspaces_and_no_control_topic(self):
   source=(ROOT/'frontend/app.js').read_text()
   for name in ('飞行台','任务规划','巡检档案'):
@@ -34,4 +36,10 @@ class GatewayContractTest(unittest.TestCase):
   self.assertNotIn('/fmu/in/',source)
   self.assertIn('waypoint-map',source)
   self.assertIn('data-axis=',source)
+ def test_archive_and_payload_success_responses_are_http_success(self):
+  from apps.ground_station.gateway.gateway import Handler
+  self.assertEqual(Handler.result_status(None, {'recording': True}), 200)
+  self.assertEqual(Handler.result_status(None, {'inspection_id': 'i-1', 'asset': {}}), 200)
+  self.assertEqual(Handler.result_status(None, {'report_path': '/tmp/report.html'}), 200)
+  self.assertEqual(Handler.result_status(None, {'accepted': False}), 409)
 if __name__=='__main__': unittest.main()

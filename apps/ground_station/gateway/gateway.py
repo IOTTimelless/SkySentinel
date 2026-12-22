@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import json, math, os, threading, time, uuid
+import json, math, os, sqlite3, threading, time, uuid
 from copy import deepcopy
 if __package__:
  from .control_policy import ControlPolicy, ControlRejection
@@ -179,7 +179,7 @@ class GatewayNode(BaseNode):
   record('mission','/sky_sentinel/mission/summary',m,payload,'sky_sentinel_msgs/msg/MissionSummary')
   if archive is not None and m.mission_id:
    terminal = str(m.mission_state).upper()
-   if terminal in ('COMPLETED', 'FAILED', 'ABORTED', 'CANCELLED'):
+   if terminal in ('COMPLETED', 'PARTIAL', 'FAILED', 'ABORTED', 'CANCELLED'):
     archive.finish_mission(m.mission_id, terminal, ros_time=snapshot().get('clock'))
  def mission_state(self,m):
   try: payload=json.loads(m.data)
@@ -214,7 +214,7 @@ class GatewayNode(BaseNode):
    if annotated_path and annotated_path.is_file():
     archive.add_media(annotated_path.read_bytes(), kind='annotated_image', mission_id=mission_id, inspection_id=m.inspection_id, extension=annotated_path.suffix or '.jpg', mime_type='image/jpeg', ros_time=payload['image_timestamp_sec'], frame_id=m.header.frame_id, metadata={'source': 'sky_sentinel_perception'})
    archive.add_detection(m.inspection_id, payload, asset_id)
-  except (OSError, ValueError, TypeError) as exc:
+  except (OSError, ValueError, TypeError, sqlite3.IntegrityError) as exc:
    self.get_logger().warning(f'failed to archive perception result {m.inspection_id}: {exc}')
  def map_handover(self,m):
   try: payload=json.loads(m.data)
@@ -630,6 +630,20 @@ class Handler(BaseHTTPRequestHandler):
    return False
  def send_json(self,obj,code=200):
   b=json.dumps(obj,ensure_ascii=False).encode(); self.send_response(code); self.send_header('Content-Type','application/json'); self.send_header('Cache-Control','no-store'); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b)
+ def result_status(self, result):
+  """Map a successful business response to a successful HTTP status.
+
+  Recording, capture, review, and report operations do not carry an
+  ``accepted`` or ``feasible`` field. They must not be returned as HTTP 409
+  after their archive mutation has completed.
+  """
+  if result.get('pending'):
+   return 202
+  if result.get('accepted') is True or result.get('feasible') is not None:
+   return 200
+  if any(key in result for key in ('recording', 'inspection_id', 'review_id', 'report_path', 'asset')):
+   return 200
+  return 409
  def do_GET(self):
   if not self.loopback_host(): return self.send_json({'error':'loopback Host required'}, 403)
   if self.path=='/api/state': return self.send_json(snapshot())
@@ -730,7 +744,7 @@ class Handler(BaseHTTPRequestHandler):
     result = {'report_path': str(report_path), 'html_url': f"/api/archive/report/{payload['mission_id']}.html", 'json_url': f"/api/archive/report/{payload['mission_id']}.json"}
    else:
     result = bridge.command(payload) if self.path == '/api/control/command' else bridge.path(payload) if self.path == '/api/control/path' else bridge.mission_control(payload) if self.path == '/api/control/mission' else bridge.plan_path(payload) if self.path == '/api/plan/path' else bridge.exploration_control(payload)
-   return self.send_json(result, 202 if result.get('pending') else 200 if 'feasible' in result or result.get('accepted') else 409)
+   return self.send_json(result, self.result_status(result))
   except ControlRejection as exc:
    return self.send_json({'accepted':False,'error':str(exc)}, 409)
   except (ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
