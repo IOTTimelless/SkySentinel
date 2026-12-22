@@ -1,0 +1,16 @@
+{
+  "recorded_utc": "2026-12-22T14:12:51.136+00:00",
+  "test": "archive_store_restart_recovery",
+  "mode": "KINEMATIC",
+  "before_restart": {
+    "status": "RUNNING",
+    "ended_utc": null
+  },
+  "after_restart": {
+    "status": "INTERRUPTED",
+    "ended_utc": "2026-12-22T14:12:51.133+00:00"
+  },
+  "integrity_issues": [],
+  "result": "PASS",
+  "scope": "ArchiveStore persistence recovery; no ROS or control process involved"
+}

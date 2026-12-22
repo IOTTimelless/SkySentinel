@@ -38,6 +38,19 @@ class ArchiveStoreTests(unittest.TestCase):
             self.assertTrue(path.is_file())
             self.assertTrue((path.parent / "m2.json").is_file())
 
+    def test_reopening_store_marks_abandoned_running_missions_interrupted(self):
+        with tempfile.TemporaryDirectory() as directory:
+            archive = Path(directory) / "archive"
+            first = ArchiveStore(archive)
+            first.upsert_mission("abandoned", source_mode="KINEMATIC")
+            first.close()
+
+            reopened = ArchiveStore(archive)
+            mission = reopened.mission("abandoned")
+            self.assertEqual(mission["status"], "INTERRUPTED")
+            self.assertIsNotNone(mission["ended_utc"])
+            reopened.close()
+
     def test_event_insert_uses_full_schema_and_capture_can_be_unassigned(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ArchiveStore(Path(directory) / "archive")

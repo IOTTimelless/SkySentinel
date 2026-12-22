@@ -41,6 +41,7 @@ class ArchiveStore:
         self._db.execute("PRAGMA journal_mode=WAL")
         self._db.execute("PRAGMA foreign_keys=ON")
         self._create_schema()
+        self._recover_open_missions()
 
     def _create_schema(self) -> None:
         with self._db:
@@ -97,6 +98,20 @@ class ArchiveStore:
     def close(self) -> None:
         with self._lock:
             self._db.close()
+
+    def _recover_open_missions(self) -> None:
+        """Close missions left open by a Gateway/process interruption.
+
+        A new Gateway cannot prove that an old RUNNING mission is still active.
+        Preserve its records and make the interruption explicit so the UI and
+        reports never present an abandoned task as live.
+        """
+        with self._lock, self._db:
+            self._db.execute(
+                "UPDATE mission_records SET status='INTERRUPTED', ended_utc=? "
+                "WHERE status='RUNNING' AND ended_utc IS NULL",
+                (utc_now(),),
+            )
 
     def upsert_mission(self, mission_id: str, *, status: str = "RUNNING", source_mode: str = "KINEMATIC", ros_time: Optional[float] = None, metadata: Optional[Mapping[str, Any]] = None) -> None:
         with self._lock, self._db:
