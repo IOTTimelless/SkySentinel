@@ -1,0 +1,35 @@
+{
+  "plan_status": 200,
+  "plan": {
+    "feasible": true,
+    "plan_id": "e611ab955dbc460e9c3e806941d216cd",
+    "map_version": "6790d24c80cce1a71b704377071e6138f8f9b7e6c4f709150ff8298f3f53435c:743e286560c781b4",
+    "waypoints": [
+      {
+        "x": 15.025,
+        "y": 18.575,
+        "z": 2.055,
+        "yaw": 1.2490457723982473
+      },
+      {
+        "x": 15.0,
+        "y": 18.5,
+        "z": 2.05,
+        "yaw": 0.0
+      }
+    ],
+    "planner": "sky_sentinel_navigation",
+    "length_m": 0.15827183909298265,
+    "path_revision": 1,
+    "message": "route_certified",
+    "min_clearance_m": 1.1183360338744335
+  },
+  "execute_status": 409,
+  "execute": {
+    "accepted": false,
+    "error": "plan is missing, expired or already submitted"
+  },
+  "profile": "zone_c_inspection",
+  "runtime_log_dir": "logs/runtime/zone_c_inspection_20261222_1355",
+  "interpretation": "expired certified plan correctly rejected after 32 seconds"
+}
