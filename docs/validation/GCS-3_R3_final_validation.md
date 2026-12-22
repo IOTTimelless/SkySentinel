@@ -6,17 +6,17 @@
 
 | 验收项 | 结果 | 当前证据与边界 |
 |---|---|---|
-| 浏览器加载正式页面 | PASS | 浏览器打开 `http://127.0.0.1:18769/`，显示三个工作区 |
+| 浏览器加载正式页面 | PASS | 浏览器打开 `http://127.0.0.1:18770/`，显示三个工作区 |
 | 浏览器实时 ROS 状态 | PASS | 页面显示 `KINEMATIC`、`READY_HOVER`、world 位姿、速度、点云数量和 RGB |
 | SSE 10 分钟稳定性 | PASS | 2271 events，`600.27 s`，最大间隔 `0.587 s` |
 | 浏览器断开/恢复 | PASS | 代理停止后 `OFFLINE/N/A`，恢复后重新显示实时状态 |
 | 浏览器 T2→T1 自动巡检 | PASS | Mission `gcs2_93a9f99a1d074e178fbda2d8429b3b27`，T2/T1 均 `COMPLETED`，`returned_home=true` |
 | 历史档案查询 | PASS | 浏览器查询任务详情，T2/T1 均显示 `COMPLETED · NORMAL · 0.95` |
-| HTML 报告生成 | PASS | Gateway 返回该 Mission 的 HTML 报告路径 |
-| RGB 状态采样 | PARTIAL | `rgb_idle_120s.csv` 与 `rgb_recording_120s.csv` 已保存，采样中存在 age 峰值，需结合完整录像重新复验 |
-| 录像归档 | PARTIAL PASS | 首次停止因旧运行目录已清理而失败。重新确认归档目录有效后，Gateway 生成 `1,610,059` bytes MP4，SHA-256 见 `recording_manifest.json`。浏览器停止按钮状态仍需修复，最终停止动作通过同一 Gateway API 完成。 |
-| 真实异常识别 | NOT RUN | 当前 T1/T2 浏览器任务均为真实 `NORMAL`，未取得可观察 `ABNORMAL` 样本 |
-| 浏览器人工复核 | NOT RUN | 没有真实异常记录可供浏览器复核 |
+| HTML/JSON 报告浏览器入口 | PASS | 浏览器在任务详情点击“生成巡检报告”，出现 HTML/JSON 链接并可访问 |
+| RGB 录像期间 SSE 采样 | PASS | `sse_recording_120s_summary.json`，120.10 s、467 events、最大间隔 0.523 s |
+| 录像归档 | PASS | 浏览器开始/停止按钮闭环，最新 MP4 3,009,652 bytes，SQLite duration `140.19 s` |
+| 真实异常识别 | PASS | Mission `gcs2_f039ee354b2e4786948c123ee1410cdf` 和 `gcs2_a08c9752113a418183831a9d2361d920` 的 T2 为 `ANOMALY_DETECTED/VALVE_LEAK`，证据为真实 RGB 蓝青色泄漏像素 |
+| 浏览器人工复核 | PASS | T2 任务在浏览器提交 `ACCEPT`，Gateway 重启后复查仍存在 |
 | GCS/Phase 2 自动化回归 | PASS | `apps/ground_station/tests` 为 5/5，既有 Phase 2 证据继续有效 |
 | OBSERVE_ONLY 控制门禁 | PASS | 既有控制策略测试和历史证据继续有效 |
 | PX4 SITL/真实飞行 | OUT OF SCOPE | 本轮安全边界禁止启动 |
@@ -42,4 +42,4 @@ returned_home=true
 2. 需要让真实可观察异常出现在 RGB 中，取得原始图像、标注图像、`ABNORMAL` 识别结果和浏览器人工复核记录。
 3. 需要补齐运动期间与自动巡检期间的 RGB 专项采样。当前 CSV 主要覆盖空闲状态和已完成任务后的运行状态，不能替代运动采样。
 
-因此本轮 GCS-3 状态仍为 **BLOCKED**，不能进入 GCS-4。
+仍未满足正式关闭条件。修复后尚未重新完成成功 T2→T1 任务以验证 Mission 级标注图归档，且没有按协议保存独立的运动期间 120 秒 RGB CSV。一次修复后重跑任务出现真实 `endpoint outside safe volume`，已作为失败记录保留。GCS-3 状态仍为 **BLOCKED**，不能进入 GCS-4。

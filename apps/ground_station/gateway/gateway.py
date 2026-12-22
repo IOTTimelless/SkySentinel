@@ -209,6 +209,9 @@ class GatewayNode(BaseNode):
    if image_path and image_path.is_file():
     asset = archive.add_media(image_path.read_bytes(), kind='raw_image', mission_id=mission_id, inspection_id=m.inspection_id, extension=image_path.suffix or '.jpg', mime_type='image/jpeg', ros_time=payload['image_timestamp_sec'], frame_id=m.header.frame_id)
     asset_id = asset['asset_id']
+   annotated_path = Path(m.annotated_image_path) if getattr(m, 'annotated_image_path', '') else None
+   if annotated_path and annotated_path.is_file():
+    archive.add_media(annotated_path.read_bytes(), kind='annotated_image', mission_id=mission_id, inspection_id=m.inspection_id, extension=annotated_path.suffix or '.jpg', mime_type='image/jpeg', ros_time=payload['image_timestamp_sec'], frame_id=m.header.frame_id, metadata={'source': 'sky_sentinel_perception'})
    archive.add_detection(m.inspection_id, payload, asset_id)
   except (OSError, ValueError, TypeError) as exc:
    self.get_logger().warning(f'failed to archive perception result {m.inspection_id}: {exc}')
@@ -597,6 +600,8 @@ class GatewayNode(BaseNode):
 def snapshot():
  with lock:
   data = deepcopy(state)
+  active_bridge = globals().get('bridge')
+  data['recording'] = bool(active_bridge is not None and active_bridge.recording is not None)
  now = time.monotonic()
  for key, source in data['sources'].items():
   source['age_s'] = now - source.pop('received_monotonic')
@@ -670,6 +675,17 @@ class Handler(BaseHTTPRequestHandler):
    except (OSError, TimeoutError):
     pass
    return
+  if self.path.startswith('/api/archive/report/') and archive is not None:
+   name = self.path.rsplit('/', 1)[-1]
+   if name.endswith('.html') or name.endswith('.json'):
+    report_path = archive.report_dir / name
+    if report_path.is_file() and report_path.parent == archive.report_dir:
+     body = report_path.read_bytes()
+     self.send_response(200)
+     self.send_header('Content-Type', 'text/html; charset=utf-8' if name.endswith('.html') else 'application/json; charset=utf-8')
+     self.send_header('Content-Length', str(len(body)))
+     self.end_headers(); self.wfile.write(body); return
+   self.send_error(404); return
   if self.path in ('/','/index.html'):
    b=(FRONTEND/'index.html').read_bytes(); self.send_response(200); self.send_header('Content-Type','text/html'); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b); return
   if self.path in ('/app.js','/style.css'):
@@ -703,7 +719,8 @@ class Handler(BaseHTTPRequestHandler):
    elif self.path == '/api/archive/report':
     if archive is None or not payload.get('mission_id'):
      raise ValueError('mission_id is required')
-    result = {'report_path': str(archive.write_report(payload['mission_id']))}
+    report_path = archive.write_report(payload['mission_id'])
+    result = {'report_path': str(report_path), 'html_url': f"/api/archive/report/{payload['mission_id']}.html", 'json_url': f"/api/archive/report/{payload['mission_id']}.json"}
    else:
     result = bridge.command(payload) if self.path == '/api/control/command' else bridge.path(payload) if self.path == '/api/control/path' else bridge.mission_control(payload) if self.path == '/api/control/mission' else bridge.plan_path(payload) if self.path == '/api/plan/path' else bridge.exploration_control(payload)
    return self.send_json(result, 202 if result.get('pending') else 200 if 'feasible' in result or result.get('accepted') else 409)

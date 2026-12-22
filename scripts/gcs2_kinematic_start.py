@@ -29,6 +29,8 @@ def main() -> int:
     ap.add_argument('--mission-config', metavar='MANIFEST', help='mission manifest for the formal inspection mode')
     ap.add_argument('--mission-navigation-only', metavar='MANIFEST',
                     help='visit and return from configured devices without running perception')
+    ap.add_argument('--inspection-state', action='append', default=[], metavar='DEVICE=STATE',
+                    help='override an inspection model state in the Overlay world, for example T2=anomaly')
     ap.add_argument('--exploration', action='store_true', help='explore the M3 A-zone profile and hand off its map to Navigation')
     ap.add_argument('--vertical-pad', action='store_true', help='start on the A-zone kinematic ascent/descent pad')
     ap.add_argument('--map', default='', help='optional OctoMap snapshot for Navigation route planning')
@@ -41,6 +43,14 @@ def main() -> int:
         ap.error('mission config must be an existing file')
     if args.mission_config and not args.mission:
         ap.error('--mission-config requires --mission')
+    device_states = {}
+    for item in args.inspection_state:
+        if '=' not in item:
+            ap.error('--inspection-state must use DEVICE=STATE')
+        device_id, state = (part.strip() for part in item.split('=', 1))
+        if not device_id or state not in ('normal', 'anomaly'):
+            ap.error('--inspection-state requires a device ID and state normal|anomaly')
+        device_states[device_id] = state
     mission_enabled = args.mission or bool(args.mission_navigation_only)
     if args.mission_navigation_only and not Path(args.mission_navigation_only).is_file():
         ap.error('mission manifest must be an existing file')
@@ -62,7 +72,11 @@ def main() -> int:
     sup = ProcessGroupSupervisor(log_dir)
     temp = Path(tempfile.mkdtemp(prefix='skysentinel-gcs2-'))
     try:
-        world = render_kinematic_world(temp / 'world.world', inspection_assets=mission_enabled)
+        world = render_kinematic_world(
+            temp / 'world.world',
+            inspection_assets=mission_enabled,
+            device_states=device_states,
+        )
         sdf = render_kinematic_iris_sdf(temp / 'iris_mid360.sdf')
         sup.spawn('gzserver', ['gzserver', '--verbose', '-s', 'libgazebo_ros_init.so', '-s', 'libgazebo_ros_factory.so', str(world)])
         spawn = subprocess.run(

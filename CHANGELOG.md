@@ -12,6 +12,9 @@
 - 完成真实浏览器断开/恢复验证，页面正确切换 `OFFLINE/N/A` 并重新同步 `KINEMATIC` 状态、位姿、点云和 RGB。
 - 完成浏览器创建的 T2→T1 KINEMATIC 自动巡检，Mission `gcs2_93a9f99a1d074e178fbda2d8429b3b27` 完成并返航。
 - 记录首次录像目录清理导致的失败，并在恢复持久归档目录后生成真实 MP4 和 SHA-256 清单；完整录像专项与真实异常识别仍未关闭，GCS-3 继续标记为 BLOCKED。
+- 通过真实浏览器完成录像开始/停止状态闭环，120 秒 SSE 采样收到 467 个事件，最新 MP4 归档时长约 140.19 秒。
+- Gateway Mission 级 Perception 回调现在同时归档 `image_path` 和 `annotated_image_path`，前端任务详情增加 HTML/JSON 报告生成入口。
+- 真实浏览器任务验证 T2 异常 `VALVE_LEAK`、T1 正常结果及人工复核持久化。修复后的新一轮任务出现 `endpoint outside safe volume`，失败证据保留，GCS-3 仍为 BLOCKED。
 
 ## GCS-3-R1 真实运行复验（2026-12-22）
 

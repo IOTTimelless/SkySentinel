@@ -1,6 +1,6 @@
 # GCS-3-R3 浏览器事件流分析
 
-日期：2026-12-22。运行模式：KINEMATIC。浏览器入口：`http://127.0.0.1:18769/`。
+日期：2026-12-22。运行模式：KINEMATIC。浏览器入口：`http://127.0.0.1:18770/`。
 
 ## 事件链路
 
@@ -27,7 +27,7 @@ Gateway 每 250 ms 生成一个 `snapshot`，通过 `text/event-stream` 响应�
 | 项目 | 结果 | 证据 |
 |---|---|---|
 | SSE 内容类型 | PASS | `text/event-stream` |
-| SSE 10 分钟连续接收 | PASS | `docs/validation/evidence/gcs3_r3/sse_10min_summary.json` |
+| SSE 10 分钟连续接收 | PASS | `docs/validation/evidence/gcs3_r3/sse_10min_summary.json`，2271 events，600.27 s |
 | 事件数 | 2271 | 持续 `600.27 s` |
 | 平均事件间隔 | 0.264 s | 10 分钟探针 |
 | 最大事件间隔 | 0.587 s | 10 分钟探针 |
@@ -39,4 +39,6 @@ Gateway 每 250 ms 生成一个 `snapshot`，通过 `text/event-stream` 响应�
 
 本轮只验证本地回环访问。代理绑定 `127.0.0.1`，未向公网暴露 Gateway。页面实时数据来自 ROS 2 Gateway 快照，未使用原型模拟状态。
 
-10 分钟事件流稳定性和浏览器断开恢复已经通过。录像归档在重新确认目录后生成了真实 MP4，但首次运行暴露出运行目录被清理会使旧 Gateway 录像失败，且前端停止按钮状态仍需单独修复。GCS-3 总体验收仍受真实异常样本和完整录像专项限制。
+10 分钟事件流稳定性和浏览器断开恢复已经通过。2026-12-22 通过真实浏览器开始和停止录像，最新媒体记录持续约 140.19 s，文件大小 3,009,652 bytes。浏览器按钮状态随 Gateway `recording` 快照切换，停止后恢复为可开始。Gateway 重启后页面先显示 `OFFLINE/N/A`，重新连接后恢复真实 ROS 状态。
+
+本轮还发现并修复 Mission 级 Perception 回调的标注图归档缺口。识别节点已生成的 `annotated_image_path` 现在由 Gateway 一并写入 `media_assets`。修复后尚未重新完成一轮成功 T2→T1 任务，因此该修复的自动任务端到端证据仍待补充。

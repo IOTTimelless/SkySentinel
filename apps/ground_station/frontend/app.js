@@ -1,7 +1,7 @@
 const app = document.getElementById("app");
 const S = {
   page: "flight", lang: "zh", online: false, data: {}, targets: [],
-  selected: new Set(), waypoints: [], plan: null, activeRoute: null, view: "2D", busy: false, notice: "",
+  selected: new Set(), waypoints: [], plan: null, activeRoute: null, view: "2D", busy: false, notice: "", recording: false,
 };
 const T = (zh, en) => S.lang === "zh" ? zh : en;
 const byId = id => document.getElementById(id);
@@ -107,10 +107,10 @@ function render() {
     if (box) box.textContent = result.inspection ? `${result.asset?.asset_id || "capture"} · ${result.inspection.result?.diagnostic_status || result.inspection.message}` : result.error || "capture failed";
   });
   if (byId("record-start")) byId("record-start").onclick = () => submit("/api/payload/record/start", {}, result => {
-    if (result.recording) { byId("record-start").disabled = true; byId("record-stop").disabled = false; }
+    if (result.recording) { S.recording = true; update(); }
   });
   if (byId("record-stop")) byId("record-stop").onclick = () => submit("/api/payload/record/stop", {}, result => {
-    if (!result.recording) { byId("record-start").disabled = false; byId("record-stop").disabled = true; }
+    if (!result.recording) { S.recording = false; update(); }
   });
   if (S.page === "archive") loadArchive();
   for (const kind of ["command", "explore", "mission"]) {
@@ -142,6 +142,14 @@ async function loadMission(missionId) {
     const response = await fetch(`/api/archive/mission/${encodeURIComponent(missionId)}`, {signal: AbortSignal.timeout(2000)});
     const mission = await response.json();
     box.innerHTML = `<button id="archive-back">← ${T('返回任务列表', 'Back to missions')}</button><h3>${mission.mission_id} · ${mission.status}</h3>`;
+    const report = document.createElement('div'); report.className = 'target-row';
+    const reportButton = document.createElement('button'); reportButton.textContent = T('生成巡检报告', 'Generate report');
+    reportButton.onclick = () => submit('/api/archive/report', {mission_id: mission.mission_id}, result => {
+      if (result.html_url && result.json_url) {
+        report.innerHTML = `<a href="${result.html_url}" target="_blank">HTML</a> · <a href="${result.json_url}" target="_blank">JSON</a>`;
+      }
+    });
+    report.appendChild(reportButton); box.appendChild(report);
     (mission.inspections || []).forEach(item => {
       const row = document.createElement("div");
       row.className = "target-row";
@@ -299,6 +307,7 @@ function drawMap() {
 }
 
 function update() {
+  if (S.online && typeof S.data.recording === "boolean") S.recording = S.data.recording;
   byId("connection").textContent = S.online ? S.data.gateway?.mode ?? "ROS Gateway" : "OFFLINE";
   byId("notice").textContent = S.notice;
   const motion = S.data.motion;
@@ -332,6 +341,8 @@ function update() {
   if (byId("plan-return")) byId("plan-return").disabled = !ready || motion?.motion_state !== "READY_HOVER"
     || !S.data.gateway?.return_home_available;
   if (byId("execute-path")) byId("execute-path").disabled = !ready || !S.plan;
+  if (byId("record-start")) byId("record-start").disabled = !ready || S.recording;
+  if (byId("record-stop")) byId("record-stop").disabled = !ready || !S.recording;
   if (!S.online || !S.data.camera?.available) clearImage();
   drawMap();
 }
