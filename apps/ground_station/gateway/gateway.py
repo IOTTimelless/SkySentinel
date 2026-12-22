@@ -464,6 +464,8 @@ class GatewayNode(BaseNode):
    channels = 3
    arr = np.frombuffer(raw, dtype=np.uint8).reshape((int(meta['height']), int(meta['step'])))[:, :int(meta['width']) * channels]
    bgr = arr.reshape((int(meta['height']), int(meta['width']), channels))
+   if str(meta.get('encoding', '')).lower() == 'rgb8':
+    bgr = cv2.cvtColor(bgr, cv2.COLOR_RGB2BGR)
    ok, encoded = cv2.imencode('.jpg', bgr, [int(cv2.IMWRITE_JPEG_QUALITY), 92])
    if not ok:
     raise ValueError('jpeg_encode_failed')
@@ -494,7 +496,10 @@ class GatewayNode(BaseNode):
     if current and seq != last_seq and current_meta.get('width') == meta.get('width') and current_meta.get('height') == meta.get('height'):
      try:
       arr = np.frombuffer(current, dtype=np.uint8).reshape((int(current_meta['height']), int(current_meta['step'])))[:, :int(current_meta['width'])*3]
-      writer.write(arr.reshape((int(current_meta['height']), int(current_meta['width']), 3))); last_seq = seq
+      frame = arr.reshape((int(current_meta['height']), int(current_meta['width']), 3))
+      if str(current_meta.get('encoding', '')).lower() == 'rgb8':
+       frame = cv2.cvtColor(frame, cv2.COLOR_RGB2BGR)
+      writer.write(frame); last_seq = seq
      except (ValueError, TypeError):
       pass
     time.sleep(0.02)
