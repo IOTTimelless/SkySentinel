@@ -1,0 +1,36 @@
+{
+  "profile": "zone_c_inspection",
+  "cycles": [
+    {
+      "cycle": 1,
+      "pid": 163173,
+      "log_dir": "logs/runtime/zone_c_inspection_20261222_135331",
+      "preflight": "PASS",
+      "ready": "PASS",
+      "stop": "STOPPED",
+      "port": 8769
+    },
+    {
+      "cycle": 2,
+      "pid": 163543,
+      "log_dir": "logs/runtime/zone_c_inspection_20261222_135345",
+      "preflight": "PASS",
+      "ready": "PASS",
+      "stop": "STOPPED",
+      "port": 8769
+    },
+    {
+      "cycle": 3,
+      "result": "PASS",
+      "preflight": "PASS",
+      "ready": "PASS",
+      "stop": "STOPPED",
+      "port": 8769
+    }
+  ],
+  "notes": [
+    "All cycles used the unified skysentinel.sh entry point inside skysentinel-dev.",
+    "No residual profile instance remained after cycle 3.",
+    "KINEMATIC only."
+  ]
+}
