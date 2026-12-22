@@ -37,7 +37,7 @@ SkySentinel 是基于 ROS 2 Humble、Gazebo Classic 11 与 PX4 SITL 的工业管
 
 ## 4. 配置、启动与安全门禁
 
-- **统一启动入口**：日常运行与系统集成统一使用 `scripts/bringup.sh`；阶段脚本（`m0_5_*`、`m062_*`、`m063_*`、`m2/`、`m3/`、`phase2/`）仅保留用于历史证据复现。
+- **启动入口必须按覆盖范围描述**：`scripts/bringup.sh` 当前只启动 Overlay 业务 launch（`skysentinel_full_system.launch.py`），不自动启动 Gazebo、完整传感器栈、Mapping、Mode A 或 Gateway。`scripts/gcs2_kinematic_start.py` 是已有的隔离 KINEMATIC 编排器，负责 Gazebo、TF、Motion、可选 Navigation、Perception、Mission 和 Gateway。阶段脚本仅用于历史证据复现，除非源码审计确认其仍是当前入口。
 - **路径与环境**：Underlay 路径通过 `SKY_SENTINEL_UNDERLAY_ROOT` 指定；依赖缺失时 fail-closed，禁止在正式包内硬编码容器或宿主机绝对路径。
 - **安全门禁（fail-closed）**：仓库所有配置中的 `enable_real_control` 必须保持 `false`；PX4 控制必须通过预检与唯一控制源检查，禁止通过关闭检查或放宽阈值掩盖故障。
 - **进程与安全红线**：运行实例使用独立日志目录并按启动归属精确回收进程，禁止宽泛 `pkill`/`killall`。禁止连接真实硬件、执行物理飞行、修改未经审批的 PX4 安全参数或修改宿主机环境。
@@ -54,15 +54,24 @@ SkySentinel 是基于 ROS 2 Humble、Gazebo Classic 11 与 PX4 SITL 的工业管
 - 每个聚焦改动创建独立本地 Commit（Conventional Commits 风格）并同步更新 `CHANGELOG.md`；禁止 `git reset --hard`、`git clean -fd`、`--amend` 或删除历史实验证据。
 - **未经用户明确授权**，严禁 `git push`、修改 GitHub 远端配置/Release、修改 Underlay、重建 Docker 容器或安装系统级依赖。
 
+## 运行实例与 GCS
+
+- 每个仿真实例必须使用独立的 ROS Domain、Gazebo URI、日志目录和 Gateway 端口，并保存实例状态或 PID 清单。停止时只回收本次实例创建的进程组，不使用宽泛 `pkill` 或 `killall`。
+- Zone A 探索与 Zone C 巡检必须显式绑定各自的 World、地图 revision、坐标系、出生点、Home/Landing Pad 和任务清单。不得把 A 区地图用于 C 区巡检。
+- GCS 正式代码位于 `apps/ground_station/frontend/`、`gateway/` 和 `contracts/`。`prototype/` 只作为独立 MOCK 视觉参考，不得进入真实 ROS 链路。
+- Gateway 只能使用已核实的 ROS 2 类型、Topic、Service 和 Action。前端不得发布 `/fmu/in/*`、调用 Gazebo 状态修改服务或伪造控制成功反馈。
+- `OBSERVE_ONLY` 必须保持只读。控制接口必须经过服务端模式、健康状态、请求幂等、路径/地图版本和 Motion 安全门禁检查。
+
 ## 6. 文档维护规则
 
 - 功能、接口或架构变更需同步更新 [`docs/architecture/overview.md`](docs/architecture/overview.md)、[`docs/interfaces/ros2_interfaces.md`](docs/interfaces/ros2_interfaces.md)、[`docs/roadmap/current_status.md`](docs/roadmap/current_status.md) 与 [`CHANGELOG.md`](CHANGELOG.md)。
 - `README.md` 只陈述已证实能力、明确验证边界与已知限制，不夸大完成度，不保留过时占位符或重复章节。
+- 功能、接口、架构、启动方式或验收状态发生变化时，在同一交付批次检查相关 README、架构、接口、部署、验收文档和 CHANGELOG。历史验收报告保留原始 PASS、FAIL、BLOCKED 和 NOT RUN 结论。
 
 ## Ground Control Station (GCS)
 
 GCS 源码维护在 apps/ground_station/，不得创建第二个 ROS 2 工作空间或复制 Underlay。冻结原型位于 apps/ground_station/prototype/，正式运行链路为 frontend -> gateway -> ROS 2。
 
-GCS-1 默认 OBSERVE_ONLY：Gateway 只订阅已核实的 ROS 2 反馈，不能创建 /fmu/in/* 发布者、调用 Gazebo 状态修改服务或直接控制 PX4。UI 不伪造状态；缺失或过期数据必须显示 N/A / offline。GT 只用于评估与可视化。任务写接口需经过 Motion 安全门禁和单独授权。
+GCS 默认先以 OBSERVE_ONLY 验证真实 ROS 反馈。Gateway 不能创建 /fmu/in/* 发布者、调用 Gazebo 状态修改服务代替业务控制或直接控制 PX4。UI 不伪造状态，缺失或过期数据显示 N/A / offline。GT 只用于评估与可视化。任务写接口需经过 Motion 安全门禁和单独授权。
 
 GCS 开发不依赖 ChatGPT Sites、Figma、AI 账号或云服务。正式页面、Gateway、contracts、测试和 GCS 文档都由本仓库管理；原型仅作视觉基线并明确标记 MOCK。
