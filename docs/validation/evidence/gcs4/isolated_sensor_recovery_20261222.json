@@ -1,0 +1,19 @@
+{
+  "generated_utc": "2026-12-22T15:40:00Z",
+  "environment": {"mode": "KINEMATIC", "ros_domain": 204, "fault_gateways": [8771, 8772]},
+  "rgb_fault": {
+    "gateway_port": 8771,
+    "source_remap": "/drone/camera/image_raw -> /fault/camera",
+    "before": {"ok": true, "camera": true, "clock": true, "odom": true, "motion": true, "pointcloud": true},
+    "relay_stopped": {"ok": false, "camera": false, "clock": true, "odom": true, "motion": true, "pointcloud": true},
+    "relay_restarted": {"ok": true, "camera": true, "clock": true, "odom": true, "motion": true, "pointcloud": true}
+  },
+  "localization_fault": {
+    "gateway_port": 8772,
+    "source_remap": "/Odometry -> /fault/odom",
+    "before": {"ok": true, "camera": true, "clock": true, "odom": true, "motion": true, "pointcloud": true},
+    "relay_stopped": {"ok": false, "camera": true, "clock": true, "odom": false, "motion": true, "pointcloud": true},
+    "relay_restarted": {"ok": true, "camera": true, "clock": true, "odom": true, "motion": true, "pointcloud": true}
+  },
+  "interpretation": "The isolated source loss caused the Gateway health gate to become false while independent sources remained online. Restarting the relay restored the source and health without restarting Gazebo or Motion."
+}
