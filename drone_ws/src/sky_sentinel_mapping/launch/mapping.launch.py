@@ -13,11 +13,30 @@ def generate_launch_description():
     pkg_share = Path(get_package_share_directory("sky_sentinel_mapping"))
     default_params = str(pkg_share / "config" / "mapping_default.yaml")
 
+    use_sim_time = LaunchConfiguration("use_sim_time")
+    live_octomap = IfCondition(LaunchConfiguration("enable_live_octomap"))
+    rays = "/sky_sentinel/mapping/sensor_rays"
     return LaunchDescription([
         DeclareLaunchArgument("params_file", default_value=default_params),
         DeclareLaunchArgument("use_sim_time", default_value="true"),
         DeclareLaunchArgument("enable_world_anchor", default_value="true"),
         DeclareLaunchArgument("enable_snapshot_service", default_value="true"),
+        DeclareLaunchArgument("enable_live_octomap", default_value="false"),
+        Node(
+            package="sky_sentinel_mapping",
+            executable="sensor_ray_filter",
+            condition=live_octomap,
+            remappings=[("cloud_in", "/livox/lidar/pointcloud"), ("rays_out", rays)],
+        ),
+        Node(
+            package="octomap_server",
+            executable="octomap_server_node",
+            condition=live_octomap,
+            parameters=[{"use_sim_time": use_sim_time, "frame_id": "camera_init",
+                         "base_frame_id": "body", "resolution": 0.15,
+                         "sensor_model.max_range": 5.0}],
+            remappings=[("cloud_in", rays)],
+        ),
         Node(
             package="sky_sentinel_mapping",
             executable="world_anchor_node",
@@ -37,7 +56,7 @@ def generate_launch_description():
             condition=IfCondition(LaunchConfiguration("enable_snapshot_service")),
             parameters=[
                 LaunchConfiguration("params_file"),
-                {"use_sim_time": LaunchConfiguration("use_sim_time")},
+                {"use_sim_time": use_sim_time},
             ],
         ),
     ])

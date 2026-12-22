@@ -23,6 +23,7 @@ ament_python_install_package(${PROJECT_NAME})
 install(PROGRAMS
   scripts/world_anchor_node
   scripts/map_snapshot_node
+  scripts/sensor_ray_filter
   DESTINATION lib/${PROJECT_NAME}
 )
 

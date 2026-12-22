@@ -78,7 +78,7 @@ flowchart TB
 
 ## 4. Web 地面站
 
-地面站使用浏览器、回环 Gateway 和既有 ROS 2 业务节点。Navigation 从已加载 OctoMap 生成版本化占据切片，并为航点提供净空校验。Motion 按已确认版本执行路径并发布反馈。Mission 按选择的设备 ID 调用业务接口。Mode A 探索与导航使用独立启动配置，浏览器内的地图交接待完成。运行方式与验证边界见 [GCS 文档](../gcs/README.md)。
+地面站使用浏览器、回环 Gateway 和既有 ROS 2 业务节点。Navigation 从已加载 OctoMap 生成版本化占据切片，并为航点提供净空校验。Motion 按已确认版本执行路径并发布反馈。Mission 按选择的设备 ID 调用业务接口。Mode A 探索与导航使用独立启动配置，Mapping 已能从同一仿真实例的 Mid-360 原始射线生成带摘要的三态快照，浏览器任务结束后的自动接管仍待完成。运行方式与验证边界见 [GCS 文档](../gcs/README.md)。
 
 ## 5. 架构文档导航
 

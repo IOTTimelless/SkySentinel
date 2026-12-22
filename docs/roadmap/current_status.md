@@ -23,3 +23,5 @@
 2. `UnifiedSITLMotionNode` 中的 `px4-listener` 轮询仍使用短超时子进程，后续可进一步向纯 ROS 2 uORB 话题迁移以降低锁持有时间。
 3. Underlay 版本、补丁和构建选项仍需可机器读取的锁定文件。
 4. 根项目 `LICENSE` 属于法律选择，需项目所有者确认后添加；第三方许可证清单在 `sky_sentinel_description/THIRD_PARTY_LICENSES.md` 中持续维护。
+
+GCS-2 探索地图采集已用 Gazebo 原始 Mid-360 数据验证。自动接管及接管后的实际导航仍待验收。

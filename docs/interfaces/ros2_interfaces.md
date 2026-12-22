@@ -37,3 +37,7 @@ This document summarizes the active typed ROS 2 contracts connecting **Mission**
 - **`world`**: Gazebo ENU world frame (mission targets, `ExecutePath` waypoints, `MotionStatus.world_pose`).
 - **`camera_init`**: FAST-LIO2 / OctoMap local odometry frame, anchored once to `world` at startup (`world_anchor_node`).
 - **`body` / `base_link`**: UAV FLU body frame; PX4 adapter converts ENU/FLU ↔ NED/FRD via `sky_sentinel_mapping.transforms`.
+
+### 探索地图采集
+
+Mapping 的 `enable_live_octomap:=true` 启动选项从 `/livox/lidar/pointcloud` 保留带源时间和坐标的有效 Mid-360 射线，发布到 `/sky_sentinel/mapping/sensor_rays`。OctoMap 在 `camera_init` 构建三态地图。`/sky_sentinel/mapping/save_snapshot`（`std_srvs/srv/Trigger`）返回 `快照路径|SHA-256`。运动学运行已有固定 TF 时应设置 `enable_world_anchor:=false`。

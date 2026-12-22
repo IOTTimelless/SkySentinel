@@ -1,5 +1,6 @@
 # 更新记录
 
+- 在 Mapping launch 增加可选 Mid-360 射线建图，保留原传感器时间和坐标系，生成真实三态 OctoMap 快照。
 - 修复 Mapping 快照服务等待 OctoMap 响应时阻塞接收回调的问题。新增 ROS 服务回归，校验生成快照及版本摘要。
 
 ## GCS-2 KINEMATIC 闭环增量（2026-12-21）

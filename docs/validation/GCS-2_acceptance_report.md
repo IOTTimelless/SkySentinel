@@ -142,3 +142,7 @@ Build evidence: container skysentinel-dev restarted without replacement; full co
 - `d6963a1` 浏览器航点和本地 Gateway。
 - `88b8124` 版本化占据切片。
 - `644ce46` 按启动位姿认证返航航线。
+
+### 探索地图采集补验
+
+在隔离 Gazebo KINEMATIC 实例中启动 Mapping 的原始射线建图，单一 OctoMap 实例处理真实 Mid-360 帧。Mapping 快照服务生成 `logs/gcs2_handoff/snapshots/snapshot_0003.bt`，摘要核对为 `19d7cf3f045891a3714833d480039d6bbc5bbf7b276f9996eb0793ea011215db`。Navigation 使用的 Volume 读出 40,584 UNKNOWN、49,346 FREE 和 4,840 OCCUPIED 体素。静止采集点的包络净空为 −0.591 m，当前快照按既有门禁不能从该点开始导航。本次采集证明地图数据链可用，场景 C 的自主探索、自动交接及后续导航仍未通过。
