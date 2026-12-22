@@ -2,9 +2,15 @@
 """Owned lifecycle entry point for SkySentinel KINEMATIC profiles."""
 from __future__ import annotations
 import argparse, json, os, signal, socket, subprocess, sys, time, urllib.request
+import shutil
 from pathlib import Path
 
 REQUIRED_SOURCES = ("clock", "motion", "odom", "camera")
+REQUIRED_SERVICES = (
+    "/sky_sentinel/motion/command",
+    "/sky_sentinel/motion/execute_path",
+    "/sky_sentinel/navigation/plan_route",
+)
 
 def read_profile(root: Path, name: str) -> dict:
     path = root / "config" / "runtime" / f"{name}.json"
@@ -13,7 +19,7 @@ def read_profile(root: Path, name: str) -> dict:
     except json.JSONDecodeError as exc: raise SystemExit(f"invalid profile JSON: {path}: {exc}")
     if data.get("profile") != name or data.get("mode") != "KINEMATIC": raise SystemExit(f"profile {name} must declare matching KINEMATIC mode")
     if bool(data.get("mission")) == bool(data.get("exploration")): raise SystemExit("profile must select exactly one of mission or exploration")
-    for key in ("ros_domain_id", "gcs_port", "gazebo_master_uri", "spawn_world"):
+    for key in ("scene", "scene_version", "ros_domain_id", "gcs_port", "gazebo_master_uri", "map_frame", "spawn_world", "motion_backend"):
         if key not in data: raise SystemExit(f"profile missing {key}: {path}")
     for relative in (data.get("map", ""), data.get("mission_config", "")):
         if relative and not (root / relative).is_file(): raise SystemExit(f"profile resource not found: {root / relative}")
@@ -45,11 +51,16 @@ def preflight(root: Path, profile: dict) -> int:
     problems = []
     underlay = Path(os.environ.get("SKY_SENTINEL_UNDERLAY_ROOT", "/workspace/mid360-uav-sim"))
     if not (underlay / "drone_ws/install/setup.bash").is_file(): problems.append(f"underlay unavailable: {underlay}")
+    overlay = Path(os.environ.get("SKY_SENTINEL_INSTALL_ROOT", str(root / "drone_ws/install")))
+    if not (overlay / "local_setup.bash").is_file(): problems.append(f"overlay unavailable: {overlay}")
+    if shutil.disk_usage(root).free < 2 * 1024 * 1024 * 1024: problems.append("less than 2 GiB free in repository filesystem")
+    for directory in (root / "logs", root / "apps" / "logs"):
+        if directory.exists() and not os.access(directory, os.W_OK): problems.append(f"directory is not writable: {directory}")
     if not port_free(int(profile["gcs_port"])): problems.append(f"GCS port is occupied: {profile['gcs_port']}")
     if not str(profile["gazebo_master_uri"]).startswith("http://127.0.0.1:"): problems.append("gazebo_master_uri must be loopback")
     existing = load_manifest(root)
     if existing and pid_alive(int(existing["pid"])): problems.append(f"owned instance already running: pid {existing['pid']}")
-    print(json.dumps({"profile": profile["profile"], "mode": profile["mode"], "problems": problems}, ensure_ascii=False, indent=2))
+    print(json.dumps({"profile": profile["profile"], "scene": profile["scene"], "scene_version": profile["scene_version"], "map_frame": profile["map_frame"], "mode": profile["mode"], "problems": problems}, ensure_ascii=False, indent=2))
     return 1 if problems else 0
 
 def gateway_ready(port: int):
@@ -58,6 +69,17 @@ def gateway_ready(port: int):
         sources = data.get("sources", {}); fresh = all(name in sources for name in REQUIRED_SOURCES)
         return bool(data.get("ok")) and fresh, data
     except (OSError, ValueError, json.JSONDecodeError): return False, {}
+
+def ros_services_ready(root: Path, env: dict[str, str]) -> bool:
+    try:
+        result = subprocess.run(
+            ["bash", "-lc", "source scripts/env.sh && ros2 service list"],
+            cwd=root, env=env, capture_output=True, text=True, timeout=5,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    services = set(result.stdout.split()) if result.returncode == 0 else set()
+    return all(service in services for service in REQUIRED_SERVICES)
 
 def start(root: Path, profile: dict) -> int:
     if preflight(root, profile): return 2
@@ -75,6 +97,7 @@ def start(root: Path, profile: dict) -> int:
     deadline = time.monotonic() + 60; ready = False; details = {}
     while time.monotonic() < deadline and proc.poll() is None:
         ready, details = gateway_ready(int(profile["gcs_port"]))
+        ready = ready and ros_services_ready(root, env)
         if ready: break
         time.sleep(1)
     manifest["state"] = "READY" if ready else "ERROR"; manifest["ready_at"] = time.time() if ready else None; manifest_path(root).write_text(json.dumps(manifest, indent=2) + "\n")

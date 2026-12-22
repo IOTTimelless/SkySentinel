@@ -22,7 +22,7 @@
 
 ## 3. 阶段验收与历史实验证据（完整保留）
 
-> 以下报告记录各阶段真实仿真、实飞与失败修复证据，均保留原始数据不删除。
+> 以下报告记录各阶段仿真、PX4 SITL 联调与失败修复证据，均保留原始数据不删除。
 
 - **Phase 2（PX4 SITL 集成）**：[Phase 2 SITL 验收报告](validation/Phase2_sitl_acceptance_report.md)
 - **M6（系统集成）**：[M6 最终验收报告](validation/M6_final_acceptance_report.md) · [工程治理巩固报告](validation/engineering_consolidation_report.md)
