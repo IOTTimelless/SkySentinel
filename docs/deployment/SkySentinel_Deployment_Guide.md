@@ -25,6 +25,10 @@ Open `http://127.0.0.1:18765/` in a browser. The proxy binds only to host loopba
 
 The browser and Gateway were verified with a real KINEMATIC instance. The current GCS-4 evidence remains `PARTIAL / IN PROGRESS` because the Zone A and recovery/review continuous demonstration recordings remain outstanding, and production filesystem failure during an active archive write has not been verified. Browser-visible archive initialization failure and same-port Gateway recovery are covered.
 
+## Preflight write and readiness checks
+
+Preflight performs a real create/remove write probe in the archive and evidence directories. A regular file at either configured directory or a read-only filesystem fails before any simulator process is started. Start waits for clock, motion, odometry, camera, camera info, point cloud, and TF sources plus profile services before reporting READY. The Gateway health response exposes INITIALIZING, READY, DEGRADED, and ERROR through system_state.
+
 ## Verified environment and dependency boundary
 
 The verified build environment is the `skysentinel-dev` container with ROS 2 Humble, Gazebo Classic 11, Python 3, and the read-only Underlay mounted at `/workspace/mid360-uav-sim`. The Overlay is built from `drone_ws/src` so historical package copies under `logs/` are excluded. A fresh checkout built all 10 Overlay packages on 2026-12-23 and independently reached `READY`, reported healthy required sources and profile services, then stopped cleanly on ROS Domain `211`, Gazebo `11611`, and Gateway port `8801`. See `docs/validation/evidence/gcs4/fresh_checkout_runtime_20261223_latest.json`.

@@ -78,6 +78,8 @@ Motion feedback is the source of arrival and execution state. A service response
 
 ## Health and lifecycle
 
+Gateway health distinguishes source freshness from module diagnostics and exposes the lifecycle field system_state. INITIALIZING means that no required source is ready yet, READY means that all profile-required sources and services are fresh and Motion reports healthy, DEGRADED means that the process is running with a missing or stale requirement, and ERROR means that ROS is unavailable. Navigation, Mission, Perception, IMU, SSE, and ArchiveStore remain visible in module diagnostics.
+
 Gateway health distinguishes source freshness from module diagnostics. The profile readiness gate requires fresh clock, motion, odom, camera, camera_info, pointcloud, and tf sources plus the services declared by the profile. Navigation, Mission, Perception, SSE, and ArchiveStore remain visible in module diagnostics. ArchiveStore initialization failure is reported as offline while read-only ROS monitoring can remain available. Recording and archive mutations are rejected until the store recovers.
 
 The intended lifecycle is:
@@ -99,6 +101,7 @@ The current KINEMATIC profiles do not launch historical Mode A Underlay shutdown
 - enable_real_control remains disabled by default.
 - Ground Truth is excluded from control and perception inference.
 - Runtime stop is scoped to the profile-owned process group.
+- Media files are written to a temporary .partial path and atomically renamed before SQLite metadata is committed. A write or replace failure removes the temporary file and leaves no final media record.
 
 ## Evidence boundary
 
