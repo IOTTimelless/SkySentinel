@@ -1,0 +1,66 @@
+{
+  "profile": "zone_c_inspection",
+  "runtime_log_dir": "logs/runtime/zone_c_inspection_20261222_135921",
+  "injection": "SIGSTOP/SIGCONT on this run gzserver PID 164687",
+  "stale": {
+    "sources": {
+      "motion": {
+        "online": false,
+        "age_s": 4.090643350995379
+      },
+      "odom": {
+        "online": false,
+        "age_s": 4.090464888999122
+      },
+      "clock": {
+        "online": false,
+        "age_s": 4.092745338995883
+      },
+      "camera_info": {
+        "online": false,
+        "age_s": 4.070553747995291
+      },
+      "pointcloud": {
+        "online": false,
+        "age_s": 4.156848573999014
+      },
+      "camera": {
+        "online": false,
+        "age_s": 4.066269798000576
+      }
+    }
+  },
+  "recovered": {
+    "sources": {
+      "motion": {
+        "online": true,
+        "age_s": 0.023431850000633858
+      },
+      "odom": {
+        "online": true,
+        "age_s": 0.0245591639977647
+      },
+      "clock": {
+        "online": true,
+        "age_s": 0.027257014000497293
+      },
+      "camera_info": {
+        "online": true,
+        "age_s": 0.09720491299958667
+      },
+      "pointcloud": {
+        "online": true,
+        "age_s": 0.08493490699765971
+      },
+      "camera": {
+        "online": true,
+        "age_s": 0.09546110300289001
+      }
+    }
+  },
+  "result": "PASS detection and recovery",
+  "notes": [
+    "No control command was sent during injection.",
+    "This validates Gateway freshness reporting and source recovery, not camera-only isolation."
+  ]
+}
