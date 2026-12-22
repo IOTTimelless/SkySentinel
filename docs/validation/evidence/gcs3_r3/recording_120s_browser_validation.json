@@ -1,0 +1,14 @@
+{
+  "mode": "KINEMATIC",
+  "browser_url": "http://127.0.0.1:18770/",
+  "started_and_stopped_by_browser": true,
+  "sse_summary": "sse_recording_120s_summary.json",
+  "sse_duration_s": 120.1,
+  "sse_events": 467,
+  "sse_max_gap_s": 0.523,
+  "media_path": "/workspace/SkySentinel/apps/logs/gcs3_archive/media/7ce45d579ec85a5d526be995a025163faf8de51a930d256de05720b92c161eb2.mp4",
+  "media_size_bytes": 3009652,
+  "media_duration_s": 140.1883827040001,
+  "sha256": "7ce45d579ec85a5d526be995a025163faf8de51a930d256de05720b92c161eb2",
+  "gateway_recording_state_after_stop": false
+}
