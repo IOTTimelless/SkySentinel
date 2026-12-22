@@ -186,3 +186,31 @@ Build evidence: container skysentinel-dev restarted without replacement; full co
 | 全部 GCS-2 | **PARTIAL / 未进入 GCS-3 前的完整载荷验收** | 地图选点、探索交接、航点和设备导航通过，动态浏览器重规划、传感器断流注入和 PX4 动力学仍未在本轮补验 |
 
 本次补充构建在 `skysentinel-dev` 中完成。Motion、Mapping、Exploration、Navigation、Mission 相关包成功构建，之前缺失的 `sky_sentinel_description` 和 `sky_sentinel_perception` 依赖也在同一隔离 install 中补齐。垂直终态 Gazebo service future 增加异常捕获，服务失败时进入 `ABORTED`，避免异常传播退出 Motion 节点。
+
+### GCS-2 Final requirement audit
+
+本节按当前任务目标对最终交付逐项核对，前文保留的历史试验表格不改变本节结论。
+
+| 要求 | 结论 | 证据 |
+| --- | --- | --- |
+| 真实 RGB、LiDAR、定位、姿态和轨迹进入飞行台 | PASS | `logs/gcs2_verified_checkout.phRkpg/continuous/ros_runtime_evidence.txt`、连续浏览器录像和 `api/state` 采样 |
+| 浏览器地图添加多个航点并实际执行 | PASS | `logs/gcs2_verified_checkout.phRkpg/continuous/browser_waypoint_return.mp4`，62.25 s，包含规划、执行、暂停、恢复和返航 |
+| 复用 Navigation 规划和净空检查 | PASS | Gateway `PlanRoute` → Navigation → Motion，路线预览和净空字段均来自真实服务响应 |
+| Mode A 探索、地图交接和后续导航 | PASS | `logs/gcs2_handoff/run_c3/exploration_handover.mp4`，覆盖率 93.33%，地图版本、净空和 Motion 到达证据齐全 |
+| 多设备任务 | PASS（导航范围） | `logs/gcs2_handoff/run_b2/mission/*report.json`，T2/T1 `ARRIVED`，返航完成 |
+| 起飞、悬停、降落 | PASS（A 区 KINEMATIC pad） | `logs/gcs2_handoff/run_vertical/browser_states.jsonl`，状态序列和高度已独立核对 |
+| 不可达目标 | PASS | `logs/gcs2_verified_checkout.phRkpg/live/faults.jsonl` 中 `unreachable`，返回 `feasible=false` 和 `endpoint outside safe volume` |
+| 任务取消 | PASS | 同一 `faults.jsonl` 中 `cancel`、`cancelled_feedback`，重复取消返回 409 |
+| 过期路径 | PASS | `faults.jsonl` 中 `expired`，返回 409 `plan is missing, expired or already submitted` |
+| 重复指令/重复路径 | PASS | 连续演示和 `faults.jsonl` 中 `duplicate`、`duplicate_cancel`，均被拒绝 |
+| Gateway 断开与恢复 | PASS | `logs/gcs2_browser_a/gateway_offline.png`、`gateway_reconnected.png`、`browser_gateway_reconnect.mjs`，页面经历 OFFLINE/N/A 后恢复真实状态 |
+| OBSERVE_ONLY 权限隔离 | PASS | 实时 Gateway 返回 409，拒绝控制请求，未发布 `/fmu/in/*` |
+| 控制源唯一 | PASS | A/C/B 运行期间 ROS 图均为唯一 Motion 状态发布者，导航场景 `/planning/pos_cmd` publisher count 为 0 |
+| KINEMATIC 构建与回归 | PASS | `skysentinel-dev` 相关包构建成功，既有选定回归 56/56 通过 |
+| PX4 SITL 实际运动 | NOT RUN | 本阶段明确以 KINEMATIC 为主，未进行解锁、Offboard 或真实飞行 |
+
+### 最终边界
+
+GCS-2 的 KINEMATIC 地面站规划与控制闭环已经完成。三类连续 Gazebo 场景、浏览器控制、真实反馈、异常门禁和断线恢复均有证据。设备视觉识别、图像归档和完整巡检载荷属于 GCS-3。PX4 SITL 运动属于独立授权范围，不能从本报告推导为已通过。
+
+已知环境风险仍保留在报告中：C3 退出时 Underlay 的 `traj_server`、`waypoint_generator` 和 `fuel_input_bridge` 出现异常退出记录。SkySentinel 未修改 Underlay，也没有把该异常隐藏为成功。它没有阻止本次 C3 任务完成，但后续应在 Underlay 维护范围内单独处理。
