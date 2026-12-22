@@ -42,4 +42,4 @@ returned_home=true
 2. 需要让真实可观察异常出现在 RGB 中，取得原始图像、标注图像、`ABNORMAL` 识别结果和浏览器人工复核记录。
 3. 需要补齐运动期间与自动巡检期间的 RGB 专项采样。当前 CSV 主要覆盖空闲状态和已完成任务后的运行状态，不能替代运动采样。
 
-仍未满足正式关闭条件。修复后尚未重新完成成功 T2→T1 任务以验证 Mission 级标注图归档，且没有按协议保存独立的运动期间 120 秒 RGB CSV。一次修复后重跑任务出现真实 `endpoint outside safe volume`，已作为失败记录保留。GCS-3 状态仍为 **BLOCKED**，不能进入 GCS-4。
+仍未满足正式关闭条件。修复后任务 `gcs2_8e658216c5bc4656a333e703eb4e5862` 的已完成 T1 记录已经验证 Mission 级 raw/annotated 双图归档，但该轮 T2 规划被真实 `endpoint outside safe volume` 拒绝。当前仍没有按协议保存独立的运动期间 120 秒 RGB CSV。失败记录已保留。GCS-3 状态仍为 **BLOCKED**，不能进入 GCS-4。

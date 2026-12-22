@@ -42,6 +42,6 @@ GCS-3-R1 当前为 **BLOCKED**。载荷采集、媒体归档、结果失败语�
 | 真实异常识别 | IMPLEMENTED_AND_VERIFIED | `gcs2_f039ee354b2e4786948c123ee1410cdf` 和 `gcs2_a08c9752113a418183831a9d2361d920` 的 T2 为 `ABNORMAL/VALVE_LEAK`，真实 RGB 证据 `leak_blue_px=2522, blobs=2`。 |
 | 浏览器人工复核 | IMPLEMENTED_AND_VERIFIED | 浏览器提交 T2 `ACCEPT`，review `review_c556235a14c24dca8093015191f52a70`，Gateway 重启后仍可查询。 |
 | 浏览器报告查看/导出 | IMPLEMENTED_AND_VERIFIED | 成功任务详情点击“生成巡检报告”后出现 HTML/JSON 链接，报告路由可由浏览器访问。 |
-| Mission 级标注图归档修复 | IMPLEMENTED_NOT_VERIFIED | Gateway 已归档 `annotated_image_path` 的实现，但修复后尚未完成成功自动任务以补充运行证据。 |
+| Mission 级标注图归档修复 | IMPLEMENTED_AND_VERIFIED | 修复后失败任务 `gcs2_8e658216c5bc4656a333e703eb4e5862` 的已完成 T1 记录同时存在 `raw_image` 和 `annotated_image` 两个媒体资产，证明真实 Perception 回调归档路径生效。 |
 
 R3 仍不能关闭 GCS-3。SSE、浏览器断开恢复、录像专项、真实异常识别、人工复核和报告入口已有证据。剩余必要缺口是修复后自动任务的标注图运行证据，以及独立运动期间 120 秒 RGB CSV。一次修复后自动任务复验出现 `endpoint outside safe volume`，失败记录已保留。
