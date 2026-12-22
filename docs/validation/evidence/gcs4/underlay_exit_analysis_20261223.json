@@ -1,0 +1,54 @@
+{
+  "generated_from": "repository logs only",
+  "scope": "historical Underlay Mode A shutdown evidence",
+  "runs": [
+    {
+      "log": "logs/gcs2_handoff/run_c2/mode_a_exploration.log",
+      "events": [
+        "[INFO] [traj_server-4]: sending signal 'SIGINT' to process[traj_server-4]",
+        "[INFO] [waypoint_generator-2]: sending signal 'SIGINT' to process[waypoint_generator-2]",
+        "[INFO] [fuel_input_bridge-1]: sending signal 'SIGINT' to process[fuel_input_bridge-1]",
+        "[traj_server-4] [INFO] [1797911421.348104404] [rclcpp]: signal_handler(SIGINT/SIGTERM)",
+        "[waypoint_generator-2] [INFO] [1797911421.349053614] [rclcpp]: signal_handler(SIGINT/SIGTERM)",
+        "[traj_server-4] Segmentation fault (Address not mapped to object [0x10])",
+        "[ERROR] [fuel_input_bridge-1]: process has died [pid 52062, exit code 1, cmd '/workspace/mid360-uav-sim/drone_ws/install/my_mission/lib/my_mission/fuel_input_bridge --ros-args -r __node:=fuel_input_bridge --params-file /tmp/launch_params_r7j06897'].",
+        "[ERROR] [waypoint_generator-2]: process has died [pid 52064, exit code -11, cmd '/workspace/mid360-uav-sim/drone_ws/install/waypoint_generator/lib/waypoint_generator/waypoint_generator --ros-args -r __node:=waypoint_generator --params-file /tmp/launch_params_pu6qbecp -r ~/odom:=/Odometry -r ~/goal:=/move_base_simple/goal -r ~/traj_start_trigger:=/traj_start_trigger'].",
+        "[ERROR] [traj_server-4]: process has died [pid 52068, exit code -11, cmd '/workspace/mid360-uav-sim/drone_ws/install/plan_manage/lib/plan_manage/traj_server --ros-args -r __node:=traj_server --params-file /tmp/launch_params_skeyms65 -r /odom_world:=/Odometry -r /position_cmd:=/planning/pos_cmd']."
+      ]
+    },
+    {
+      "log": "logs/gcs2_handoff/run_c3/mode_a_exploration.log",
+      "events": [
+        "[INFO] [traj_server-4]: sending signal 'SIGINT' to process[traj_server-4]",
+        "[INFO] [waypoint_generator-2]: sending signal 'SIGINT' to process[waypoint_generator-2]",
+        "[INFO] [fuel_input_bridge-1]: sending signal 'SIGINT' to process[fuel_input_bridge-1]",
+        "[traj_server-4] [INFO] [1797911546.638597634] [rclcpp]: signal_handler(SIGINT/SIGTERM)",
+        "[waypoint_generator-2] [INFO] [1797911546.639228063] [rclcpp]: signal_handler(SIGINT/SIGTERM)",
+        "[traj_server-4] Segmentation fault (Address not mapped to object [0xc])",
+        "[ERROR] [fuel_input_bridge-1]: process has died [pid 53099, exit code 1, cmd '/workspace/mid360-uav-sim/drone_ws/install/my_mission/lib/my_mission/fuel_input_bridge --ros-args -r __node:=fuel_input_bridge --params-file /tmp/launch_params_jqq5tiy9'].",
+        "[ERROR] [waypoint_generator-2]: process has died [pid 53101, exit code -11, cmd '/workspace/mid360-uav-sim/drone_ws/install/waypoint_generator/lib/waypoint_generator/waypoint_generator --ros-args -r __node:=waypoint_generator --params-file /tmp/launch_params_pyu7zqwf -r ~/odom:=/Odometry -r ~/goal:=/move_base_simple/goal -r ~/traj_start_trigger:=/traj_start_trigger'].",
+        "[ERROR] [traj_server-4]: process has died [pid 53105, exit code -11, cmd '/workspace/mid360-uav-sim/drone_ws/install/plan_manage/lib/plan_manage/traj_server --ros-args -r __node:=traj_server --params-file /tmp/launch_params_azjyx9e0 -r /odom_world:=/Odometry -r /position_cmd:=/planning/pos_cmd']."
+      ]
+    },
+    {
+      "log": "logs/phase1_m3_reverify/fuel.log",
+      "events": [
+        "[INFO] [traj_server-4]: sending signal 'SIGINT' to process[traj_server-4]",
+        "[INFO] [waypoint_generator-2]: sending signal 'SIGINT' to process[waypoint_generator-2]",
+        "[INFO] [fuel_input_bridge-1]: sending signal 'SIGINT' to process[fuel_input_bridge-1]",
+        "[traj_server-4] [INFO] [1797427655.639542166] [rclcpp]: signal_handler(SIGINT/SIGTERM)",
+        "[waypoint_generator-2] [INFO] [1797427655.640600361] [rclcpp]: signal_handler(SIGINT/SIGTERM)",
+        "[traj_server-4] Segmentation fault (Address not mapped to object [0x10])",
+        "[ERROR] [fuel_input_bridge-1]: process has died [pid 2232, exit code 1, cmd '/workspace/mid360-uav-sim/drone_ws/install/my_mission/lib/my_mission/fuel_input_bridge --ros-args -r __node:=fuel_input_bridge --params-file /tmp/launch_params_sop9bg34'].",
+        "[ERROR] [waypoint_generator-2]: process has died [pid 2234, exit code -11, cmd '/workspace/mid360-uav-sim/drone_ws/install/waypoint_generator/lib/waypoint_generator/waypoint_generator --ros-args -r __node:=waypoint_generator --params-file /tmp/launch_params_9aonkdk0 -r ~/odom:=/Odometry -r ~/goal:=/move_base_simple/goal -r ~/traj_start_trigger:=/traj_start_trigger'].",
+        "[ERROR] [traj_server-4]: process has died [pid 2238, exit code -11, cmd '/workspace/mid360-uav-sim/drone_ws/install/plan_manage/lib/plan_manage/traj_server --ros-args -r __node:=traj_server --params-file /tmp/launch_params_5g4b2m4y -r /odom_world:=/Odometry -r /position_cmd:=/planning/pos_cmd']."
+      ]
+    }
+  ],
+  "current_process_observation": {
+    "traj_server": "not running in current KINEMATIC inspection profile",
+    "waypoint_generator": "not running in current KINEMATIC inspection profile",
+    "fuel_input_bridge": "not running in current KINEMATIC inspection profile"
+  },
+  "conclusion": "Historical evidence confirms shutdown-time Underlay faults. No current runtime exit code was observed because the current Zone C KINEMATIC profile does not launch these Underlay nodes. SkySentinel Overlay did not modify Underlay."
+}
