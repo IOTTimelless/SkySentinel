@@ -1,0 +1,85 @@
+{
+  "recorded_utc": "2026-12-22T15:02:53.671541+00:00",
+  "gateway": "http://127.0.0.1:18765",
+  "runs": [
+    {
+      "mission_id": "gcs2_9a1adc4953014199bab00b67ce6ec888",
+      "status": "COMPLETED",
+      "source_mode": "KINEMATIC",
+      "started_utc": "2026-12-22T14:53:47.647+00:00",
+      "ended_utc": "2026-12-22T14:54:12.775+00:00",
+      "inspections": [
+        {
+          "device_id": "T2",
+          "status": "COMPLETED",
+          "diagnostic_status": "NORMAL",
+          "confidence": 0.9459999799728394,
+          "media_count": 2,
+          "detection_count": 1
+        },
+        {
+          "device_id": "T1",
+          "status": "COMPLETED",
+          "diagnostic_status": "NORMAL",
+          "confidence": 0.9459999799728394,
+          "media_count": 2,
+          "detection_count": 1
+        }
+      ]
+    },
+    {
+      "mission_id": "gcs2_411aa3ab6c274113aaf66949c77cced9",
+      "status": "COMPLETED",
+      "source_mode": "KINEMATIC",
+      "started_utc": "2026-12-22T14:48:37.388+00:00",
+      "ended_utc": "2026-12-22T14:49:02.537+00:00",
+      "inspections": [
+        {
+          "device_id": "T2",
+          "status": "COMPLETED",
+          "diagnostic_status": "NORMAL",
+          "confidence": 0.9459999799728394,
+          "media_count": 2,
+          "detection_count": 1
+        },
+        {
+          "device_id": "T1",
+          "status": "COMPLETED",
+          "diagnostic_status": "NORMAL",
+          "confidence": 0.9459999799728394,
+          "media_count": 2,
+          "detection_count": 1
+        }
+      ]
+    },
+    {
+      "mission_id": "gcs2_7835bc840760457eb38a1b53df818550",
+      "status": "COMPLETED",
+      "source_mode": "KINEMATIC",
+      "started_utc": "2026-12-22T14:36:44.432+00:00",
+      "ended_utc": "2026-12-22T14:37:09.646+00:00",
+      "inspections": [
+        {
+          "device_id": "T2",
+          "status": "COMPLETED",
+          "diagnostic_status": "NORMAL",
+          "confidence": 0.9459999799728394,
+          "media_count": 2,
+          "detection_count": 1
+        },
+        {
+          "device_id": "T1",
+          "status": "COMPLETED",
+          "diagnostic_status": "NORMAL",
+          "confidence": 0.9459999799728394,
+          "media_count": 2,
+          "detection_count": 1
+        }
+      ]
+    }
+  ],
+  "integrity": {
+    "issues": []
+  },
+  "result": "PASS"
+}

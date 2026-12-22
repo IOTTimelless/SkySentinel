@@ -1,0 +1,9 @@
+{
+  "recorded_utc": "2026-12-22T15:03:15.256534+00:00",
+  "mission_id": "gcs2_9a1adc4953014199bab00b67ce6ec888",
+  "html_bytes": 436,
+  "json_bytes": 7375,
+  "html_contains_completed": true,
+  "json_valid": true,
+  "result": "PASS"
+}
