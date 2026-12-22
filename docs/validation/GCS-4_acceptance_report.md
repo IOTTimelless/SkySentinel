@@ -19,7 +19,8 @@
 - Existing domain 196 read-only checks showed KINEMATIC `READY_HOVER`, `health_ok=true`, pose `(4.0,14.0,1.5)`, `/clock` about `9.96 Hz`, and `/Odometry` about `19.87 Hz`.
 - Existing historical instances were preserved and not stopped.
 - Host preflight reports the container Underlay path unavailable. Container-side preflight and unified-entry runtime verification are `NOT RUN`.
-- Container-side `zone_c_inspection` preflight passed. A fresh isolated instance reached `READY` with Gateway `ok=true`, `KINEMATIC`, and fresh `clock`, `motion`, `odom`, and `camera` sources. `status` reported `READY`, then `stop` returned `STOPPED` for the recorded PID. Existing historical domains were unaffected.
+- Container-side `zone_c_inspection` preflight passed. A first lifecycle trial reached `READY` and `STOPPED`, then exposed a real cleanup defect because the shell wrapper allowed the child runtime to outlive the owned PID group. That failure is preserved in `docs/validation/evidence/gcs4/lifecycle_20261222_195520.jsonl`. The entry point was corrected in commit `23eba86` to launch the runtime directly and wait for the owned process group, with port reuse handling completed in `065d54e`. Three fresh post-fix cycles reached `READY`, reported live Gateway sources, returned `STOPPED`, and released port `8769` after each stop. Evidence is in `docs/validation/evidence/gcs4/lifecycle_fixed_20261222_195701.jsonl`.
+- Each post-fix cycle reported Gateway `ok=true`, mode `KINEMATIC`, and live `clock`, `motion`, `odom`, `camera`, `camera_info`, `pointcloud`, `map_slice`, and `mission_state` sources. Historical domains and processes were preserved.
 - Overlay build using `colcon --base-paths drone_ws/src` completed all 10 packages. A first build without `--base-paths` was rejected because preserved historical checkout copies under `logs/` created duplicate package names.
 
 ## Risks
