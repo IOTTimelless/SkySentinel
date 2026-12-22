@@ -1,0 +1,213 @@
+{
+  "captured_at": 1797956848.9316835,
+  "url": "http://127.0.0.1:8800/api/health",
+  "profile": "zone_c_inspection",
+  "ros_domain_id": 210,
+  "gazebo_master_uri": "http://127.0.0.1:11610",
+  "gateway_port": 8800,
+  "health": {
+    "ok": true,
+    "mode": "KINEMATIC",
+    "ros": true,
+    "sources": {
+      "mission_state": {
+        "topic": "/sky_sentinel/mission/state",
+        "type": "std_msgs/msg/String",
+        "frame_id": "",
+        "ros_time": null,
+        "received_at": 1797956848.9042964,
+        "sequence": 33,
+        "age_s": 0.018736340003670193,
+        "online": true
+      },
+      "clock": {
+        "topic": "/clock",
+        "type": "rosgraph_msgs/msg/Clock",
+        "frame_id": "",
+        "ros_time": 17.0,
+        "received_at": 1797956848.8985655,
+        "sequence": 155,
+        "age_s": 0.024467098999593873,
+        "online": true
+      },
+      "odom": {
+        "topic": "/Odometry",
+        "type": "nav_msgs/msg/Odometry",
+        "frame_id": "camera_init",
+        "ros_time": 16.9,
+        "received_at": 1797956848.8003137,
+        "sequence": 308,
+        "age_s": 0.1227191700018011,
+        "online": true
+      },
+      "motion": {
+        "topic": "/sky_sentinel/motion/status",
+        "type": "sky_sentinel_msgs/msg/MotionStatus",
+        "frame_id": "world",
+        "ros_time": 16.9,
+        "received_at": 1797956848.8001657,
+        "sequence": 308,
+        "age_s": 0.1228672390061547,
+        "online": true
+      },
+      "map_slice": {
+        "topic": "/sky_sentinel/navigation/map_slice",
+        "type": "sky_sentinel_msgs/msg/NavigationMapSlice",
+        "frame_id": "world",
+        "ros_time": 17.0,
+        "received_at": 1797956848.904161,
+        "sequence": 16,
+        "age_s": 0.01887141400220571,
+        "online": true
+      },
+      "camera_info": {
+        "topic": "/drone/camera/camera_info",
+        "type": "sensor_msgs/msg/CameraInfo",
+        "frame_id": "camera_link",
+        "ros_time": 16.973,
+        "received_at": 1797956848.8980856,
+        "sequence": 187,
+        "age_s": 0.02494649900472723,
+        "online": true
+      },
+      "pointcloud": {
+        "topic": "/cloud_registered",
+        "type": "sensor_msgs/msg/PointCloud2",
+        "frame_id": "camera_init",
+        "ros_time": 16.632,
+        "received_at": 1797956848.6397398,
+        "sequence": 47,
+        "age_s": 0.2832922369998414,
+        "online": true
+      },
+      "camera": {
+        "topic": "/drone/camera/image_raw",
+        "type": "sensor_msgs/msg/Image",
+        "frame_id": "camera_link",
+        "ros_time": 16.773,
+        "received_at": 1797956848.6989052,
+        "sequence": 42,
+        "age_s": 0.22412673700455343,
+        "online": true
+      },
+      "tf": {
+        "topic": "/tf",
+        "type": "tf2_msgs/msg/TFMessage",
+        "frame_id": "camera_init",
+        "ros_time": null,
+        "received_at": 1797956848.9227874,
+        "sequence": 1,
+        "online": true,
+        "age_s": 0.0002443170014885254
+      }
+    },
+    "required_sources": {
+      "clock": true,
+      "motion": true,
+      "odom": true,
+      "camera": true,
+      "camera_info": true,
+      "pointcloud": true,
+      "tf": true
+    },
+    "services": {
+      "motion_command": true,
+      "execute_path": true,
+      "plan_route": true,
+      "mission_trigger": true,
+      "exploration_command": false,
+      "inspect_device": true
+    },
+    "required_services": {
+      "motion_command": true,
+      "execute_path": true,
+      "plan_route": true,
+      "mission_trigger": true,
+      "inspect_device": true
+    },
+    "modules": {
+      "gazebo": {
+        "status": "online",
+        "source": "/clock",
+        "age_s": 0.024467098999593873
+      },
+      "mid360": {
+        "status": "online",
+        "source": "/cloud_registered",
+        "age_s": 0.2832922369998414
+      },
+      "fast_lio": {
+        "status": "online",
+        "sources": [
+          {
+            "status": "online",
+            "source": "/Odometry",
+            "age_s": 0.1227191700018011
+          },
+          {
+            "status": "online",
+            "source": "/tf",
+            "age_s": 0.0002443170014885254
+          }
+        ],
+        "service": null
+      },
+      "navigation": {
+        "status": "online",
+        "sources": [
+          {
+            "status": "online",
+            "source": "/sky_sentinel/navigation/map_slice",
+            "age_s": 0.01887141400220571
+          }
+        ],
+        "service": "plan_route"
+      },
+      "mission": {
+        "status": "offline",
+        "sources": [
+          {
+            "status": "offline",
+            "source": null,
+            "age_s": null
+          },
+          {
+            "status": "online",
+            "source": "/sky_sentinel/mission/state",
+            "age_s": 0.018736340003670193
+          }
+        ],
+        "service": "mission_trigger"
+      },
+      "perception": {
+        "status": "online",
+        "sources": [
+          {
+            "status": "online",
+            "source": "/drone/camera/image_raw",
+            "age_s": 0.22412673700455343
+          },
+          {
+            "status": "online",
+            "source": "/drone/camera/camera_info",
+            "age_s": 0.02494649900472723
+          }
+        ],
+        "service": "inspect_device"
+      },
+      "imu": {
+        "status": "unavailable",
+        "reason": "no independent IMU topic observed by gateway"
+      },
+      "sse": {
+        "status": "idle",
+        "clients": 0
+      },
+      "archive_store": {
+        "status": "online",
+        "issues": []
+      }
+    },
+    "reasons": []
+  }
+}

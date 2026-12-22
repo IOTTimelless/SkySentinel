@@ -14,6 +14,8 @@ REQUIRED_SERVICES = (
     "/sky_sentinel/mode_a/command",
     "/sky_sentinel/perception/inspect_device",
 )
+MISSION_SERVICES = tuple(item for item in REQUIRED_SERVICES if item != '/sky_sentinel/mode_a/command')
+EXPLORATION_SERVICES = tuple(item for item in REQUIRED_SERVICES if item not in ('/sky_sentinel/mission/trigger', '/sky_sentinel/perception/inspect_device'))
 
 def read_profile(root: Path, name: str) -> dict:
     path = root / "config" / "runtime" / f"{name}.json"
@@ -95,14 +97,18 @@ def preflight(root: Path, profile: dict) -> int:
     print(json.dumps({"profile": profile["profile"], "scene": profile["scene"], "scene_version": profile["scene_version"], "map_frame": profile["map_frame"], "mode": profile["mode"], "problems": problems}, ensure_ascii=False, indent=2))
     return 1 if problems else 0
 
-def gateway_ready(port: int):
+def profile_required_services(profile: dict):
+    return MISSION_SERVICES if profile.get('mission') else EXPLORATION_SERVICES
+
+def gateway_ready(port: int, required_services):
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=2) as response: data = json.loads(response.read())
         sources = data.get("sources", {}); fresh = all(name in sources for name in REQUIRED_SOURCES)
+        services = data.get('services', {}); fresh = fresh and all(services.get(name, False) for name in required_services)
         return bool(data.get("ok")) and fresh, data
     except (OSError, ValueError, json.JSONDecodeError): return False, {}
 
-def ros_services_ready(root: Path, env: dict[str, str]) -> bool:
+def ros_services_ready(root: Path, env: dict[str, str], required_services) -> bool:
     try:
         result = subprocess.run(
             ["bash", "-lc", "source scripts/env.sh && ros2 service list"],
@@ -111,12 +117,21 @@ def ros_services_ready(root: Path, env: dict[str, str]) -> bool:
     except (OSError, subprocess.TimeoutExpired):
         return False
     services = set(result.stdout.split()) if result.returncode == 0 else set()
-    return all(service in services for service in REQUIRED_SERVICES)
+    return all(service in services for service in required_services)
 
 def start(root: Path, profile: dict) -> int:
     if preflight(root, profile): return 2
     runtime = state_dir(root); log_dir = runtime / f"{profile['profile']}_{time.strftime('%Y%m%d_%H%M%S')}"; log_dir.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy(); env.update({"ROS_DOMAIN_ID": str(profile["ros_domain_id"]), "ROS_LOCALHOST_ONLY": "1", "GAZEBO_MASTER_URI": profile["gazebo_master_uri"], "GCS_MODE": "KINEMATIC", "GCS_PORT": str(profile["gcs_port"]), "GCS_RUN_DIR": str(log_dir), "PYTHONUNBUFFERED": "1"})
+    required_services = profile_required_services(profile)
+    env["GCS_REQUIRED_SERVICES"] = ",".join({
+        "/sky_sentinel/motion/command": "motion_command",
+        "/sky_sentinel/motion/execute_path": "execute_path",
+        "/sky_sentinel/navigation/plan_route": "plan_route",
+        "/sky_sentinel/mission/trigger": "mission_trigger",
+        "/sky_sentinel/mode_a/command": "exploration_command",
+        "/sky_sentinel/perception/inspect_device": "inspect_device",
+    }[service] for service in required_services)
     env = sourced_environment(root, env)
     command = [sys.executable, "scripts/gcs2_kinematic_start.py", "--log-dir", str(log_dir)]
     if profile["mission"]: command += ["--mission", "--mission-config", str(root / profile["mission_config"]), "--map", str(root / profile["map"])]
@@ -124,12 +139,12 @@ def start(root: Path, profile: dict) -> int:
     command += ["--spawn-world", *[str(value) for value in profile["spawn_world"]]]
     output = (log_dir / "supervisor.log").open("w", encoding="utf-8")
     proc = subprocess.Popen(command, cwd=root, env=env, stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
-    manifest = {"pid": proc.pid, "profile": profile["profile"], "mode": "KINEMATIC", "ros_domain_id": profile["ros_domain_id"], "gazebo_master_uri": profile["gazebo_master_uri"], "gcs_port": profile["gcs_port"], "log_dir": str(log_dir), "started_at": time.time(), "command": command}
+    manifest = {"pid": proc.pid, "profile": profile["profile"], "mode": "KINEMATIC", "ros_domain_id": profile["ros_domain_id"], "gazebo_master_uri": profile["gazebo_master_uri"], "gcs_port": profile["gcs_port"], "log_dir": str(log_dir), "started_at": time.time(), "required_services": tuple(env["GCS_REQUIRED_SERVICES"].split(',')), "command": command}
     manifest_path(root).write_text(json.dumps(manifest, indent=2) + "\n")
     deadline = time.monotonic() + 60; ready = False; details = {}
     while time.monotonic() < deadline and proc.poll() is None:
-        ready, details = gateway_ready(int(profile["gcs_port"]))
-        ready = ready and ros_services_ready(root, env)
+        ready, details = gateway_ready(int(profile["gcs_port"]), tuple(env["GCS_REQUIRED_SERVICES"].split(',')))
+        ready = ready and ros_services_ready(root, env, required_services)
         if ready: break
         time.sleep(1)
     manifest["state"] = "READY" if ready else "ERROR"; manifest["ready_at"] = time.time() if ready else None; manifest_path(root).write_text(json.dumps(manifest, indent=2) + "\n")
@@ -140,7 +155,8 @@ def start(root: Path, profile: dict) -> int:
 def status(root: Path) -> int:
     manifest = load_manifest(root)
     if not manifest: print(json.dumps({"state": "STOPPED"})); return 0
-    alive = pid_alive(int(manifest["pid"])); gateway_ok, details = gateway_ready(int(manifest.get("gcs_port", 0))) if alive else (False, {})
+    required_services = tuple(manifest.get('required_services', ()))
+    alive = pid_alive(int(manifest["pid"])); gateway_ok, details = gateway_ready(int(manifest.get("gcs_port", 0)), required_services) if alive else (False, {})
     state = "READY" if alive and gateway_ok else "DEGRADED" if alive else "STOPPED"
     print(json.dumps({**manifest, "state": state, "pid_alive": alive, "gateway": details}, ensure_ascii=False, indent=2)); return 0
 

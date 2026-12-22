@@ -245,3 +245,4 @@
 ## GCS-4 module health diagnostics (2026-12-23)
 
 - Gateway `/api/health` now exposes source-backed module status and explicit unavailable measurements, with regression coverage. Commit `d7071d5`.
+- Runtime readiness now uses the profile's required ROS services. Mission profiles no longer require the unlaunched Mode A service, while service inventory remains visible in health diagnostics.

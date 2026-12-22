@@ -44,6 +44,7 @@ BaseNode = Node if ROS else object
 MODE = os.environ.get('GCS_MODE', 'OBSERVE_ONLY').upper()
 ROOT=Path(__file__).resolve().parents[1]; FRONTEND=ROOT/'frontend'; lock=threading.RLock()
 HEALTH_REQUIRED_SOURCES = ('clock', 'motion', 'odom', 'camera', 'camera_info', 'pointcloud', 'tf')
+HEALTH_SERVICE_KEYS = ('motion_command', 'execute_path', 'plan_route', 'mission_trigger', 'exploration_command', 'inspect_device')
 camera_frame = None
 state={'schema_version':'gcs.state.v1','gateway':{'mode':MODE,'source':'sky_sentinel_gcs_gateway','started_at':time.time()},'motion':None,'odom':None,'trajectory':[],'pointcloud':None,'camera':{'available':False},'mission':None,'mission_state':None,'exploration':None,'mission_targets':[],'health':{},'sources':{}}
 bridge = None
@@ -634,6 +635,9 @@ def gateway_health(data, ros_available=ROS):
  required_online = all((data.get('sources', {}).get(key) or {}).get('online') is True for key in HEALTH_REQUIRED_SOURCES)
  motion = data.get('motion') or {}
  return bool(ros_available and required_online and motion.get('health_ok') is True)
+def required_service_keys():
+ configured = [item.strip() for item in os.getenv('GCS_REQUIRED_SERVICES', '').split(',') if item.strip()]
+ return tuple(item for item in configured if item in HEALTH_SERVICE_KEYS) or HEALTH_SERVICE_KEYS
 def module_health(data, services, ros_available=ROS):
  """Expose module-level health only from observed sources and services.
 
@@ -710,9 +714,10 @@ class Handler(BaseHTTPRequestHandler):
      services[name] = bool(client.service_is_ready())
    required_sources = {key: bool((data.get('sources', {}).get(key) or {}).get('online')) for key in HEALTH_REQUIRED_SOURCES}
    reasons = [f'source:{key}' for key, online in required_sources.items() if not online]
-   reasons.extend(f'service:{key}' for key, online in services.items() if not online)
+   required_services = required_service_keys()
+   reasons.extend(f'service:{key}' for key, online in services.items() if key in required_services and not online)
    if not (data.get('motion') or {}).get('health_ok', False): reasons.append('motion:health_ok=false')
-   return self.send_json({'ok':gateway_health(data) and not reasons,'mode':MODE,'ros':ROS,'sources':data['sources'],'required_sources':required_sources,'services':services,'modules':module_health(data, services),'reasons':reasons})
+   return self.send_json({'ok':gateway_health(data) and not reasons,'mode':MODE,'ros':ROS,'sources':data['sources'],'required_sources':required_sources,'services':services,'required_services':{key: services.get(key, False) for key in required_services},'modules':module_health(data, services),'reasons':reasons})
   if self.path=='/api/archive/missions': return self.send_json({'missions': archive.list_missions() if archive else []})
   if self.path.startswith('/api/archive/mission/'):
    mission_id = self.path.rsplit('/', 1)[-1]
