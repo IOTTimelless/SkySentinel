@@ -1,15 +1,24 @@
 #!/usr/bin/env python3
-import base64, json, math, os, threading, time
-import sys
+import json, math, os, threading, time, uuid
+from copy import deepcopy
+if __package__:
+ from .control_policy import ControlPolicy, ControlRejection
+else:
+ from control_policy import ControlPolicy, ControlRejection
 try:
  import yaml
 except Exception:
  yaml = None
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import urlsplit
 try:
  import rclpy
  from rclpy.node import Node
+ from rclpy.qos import qos_profile_sensor_data
+ from rclpy.time import Time
+ from sensor_msgs_py.point_cloud2 import read_points
+ from tf2_ros import Buffer, TransformListener, TransformException
  from geometry_msgs.msg import Pose
  from nav_msgs.msg import Odometry
  from sensor_msgs.msg import PointCloud2, Image, CameraInfo
@@ -17,26 +26,27 @@ try:
  from std_msgs.msg import String
  from sky_sentinel_msgs.msg import MotionStatus, MissionSummary
  from sky_sentinel_msgs.srv import ExecutePath, MotionCommand, TriggerMission, PlanRoute, ExplorationCommand
- sys.path.insert(0, str(Path(__file__).resolve().parent))
- from control_policy import ControlPolicy, ControlRejection
  ROS=True
 except Exception:
  ROS=False
 BaseNode = Node if ROS else object
 MODE = os.environ.get('GCS_MODE', 'OBSERVE_ONLY').upper()
-ROOT=Path(__file__).resolve().parents[1]; FRONTEND=ROOT/'frontend'; lock=threading.RLock(); clients=[]
+ROOT=Path(__file__).resolve().parents[1]; FRONTEND=ROOT/'frontend'; lock=threading.RLock()
+camera_frame = None
 state={'schema_version':'gcs.state.v1','gateway':{'mode':MODE,'source':'sky_sentinel_gcs_gateway','started_at':time.time()},'motion':None,'odom':None,'trajectory':[],'pointcloud':None,'camera':{'available':False},'mission':None,'mission_state':None,'exploration':None,'mission_targets':[],'health':{},'sources':{}}
 bridge = None
 def stamp(msg):
  h=getattr(msg,'header',None); s=getattr(h,'stamp',None)
  return float(s.sec)+float(s.nanosec)*1e-9 if s else None
 def record(key,topic,msg,payload,typ):
- now=time.time(); ts=stamp(msg) or now
  with lock:
-  state[key]=payload; state['sources'][key]={'topic':topic,'type':typ,'frame_id':getattr(getattr(msg,'header',None),'frame_id',''),'ros_time':ts,'received_at':now,'age_s':0.0,'online':True}; state['health'][key]=True; snap=json.loads(json.dumps(state)); listeners=list(clients)
- for q in listeners:
-  try:q.append({'kind':'snapshot','data':snap})
-  except Exception:pass
+  prior = state['sources'].get(key, {})
+  state[key] = payload
+  state['sources'][key] = {
+   'topic': topic, 'type': typ, 'frame_id': getattr(getattr(msg, 'header', None), 'frame_id', ''),
+   'ros_time': stamp(msg), 'received_at': time.time(), 'received_monotonic': time.monotonic(),
+   'sequence': prior.get('sequence', 0) + 1,
+  }
 class GatewayNode(BaseNode):
  def __init__(self):
   if not ROS:
@@ -57,28 +67,72 @@ class GatewayNode(BaseNode):
   self.explore_client = self.create_client(ExplorationCommand, '/sky_sentinel/mode_a/command')
   self.create_subscription(MotionStatus,'/sky_sentinel/motion/status',self.motion,10)
   self.create_subscription(Odometry,'/Odometry',self.odom,10)
-  self.create_subscription(PointCloud2,'/cloud_registered',self.cloud,5)
-  self.create_subscription(Image,'/drone/camera/image_raw',self.image,5)
-  self.create_subscription(CameraInfo,'/drone/camera/camera_info',self.info,5)
+  self.tf_buffer = Buffer()
+  self.tf_listener = TransformListener(self.tf_buffer, self)
+  self.last_cloud = 0.0
+  self.create_subscription(PointCloud2, '/cloud_registered', self.cloud, qos_profile_sensor_data)
+  self.create_subscription(Image,'/drone/camera/image_raw',self.image,qos_profile_sensor_data)
+  self.create_subscription(CameraInfo,'/drone/camera/camera_info',self.info,qos_profile_sensor_data)
   self.create_subscription(MissionSummary,'/sky_sentinel/mission/summary',self.mission_msg,10)
   self.create_subscription(String,'/sky_sentinel/mission/state',self.mission_state,10)
   self.create_subscription(String,'/sky_sentinel/mode_a/status',self.exploration,10)
-  self.create_subscription(Clock,'/clock',self.clock,10)
-  self.create_timer(1.0,self.health_tick)
+  self.create_subscription(Clock,'/clock',self.clock,qos_profile_sensor_data)
+  self.control_lock = threading.Lock()
+  self.pending_plan = None
+  self.commands = {}
+  self.kinematic_cfg = cfg
+  self.mission_future = None
  def motion(self,m):
-  p={k:getattr(m,k) for k in ('backend_mode','motion_state','abort_phase','armed','offboard_active','landed','failsafe','ekf_ev_active','health_ok','active_goal_id','active_path_revision','active_waypoint_index','total_waypoints','goal_status','distance_to_goal_m','yaw_error_rad','detail')}; q=m.world_pose.position; p['world_pose']={'x':q.x,'y':q.y,'z':q.z}; v=m.velocity_world; p['velocity']={'x':v.x,'y':v.y,'z':v.z}; record('motion','/sky_sentinel/motion/status',m,p,'sky_sentinel_msgs/msg/MotionStatus')
+  p={k:getattr(m,k) for k in ('backend_mode','motion_state','abort_phase','armed','offboard_active','landed','failsafe','ekf_ev_active','health_ok','active_goal_id','active_path_revision','active_waypoint_index','total_waypoints','goal_status','distance_to_goal_m','yaw_error_rad','detail')}; q=m.world_pose.position; p['world_pose']={'x':q.x,'y':q.y,'z':q.z}; p['orientation']={k:getattr(m.world_pose.orientation,k) for k in ('x','y','z','w')}; v=m.velocity_world; p['velocity']={'x':v.x,'y':v.y,'z':v.z}; record('motion','/sky_sentinel/motion/status',m,p,'sky_sentinel_msgs/msg/MotionStatus')
+  if m.header.frame_id == 'world':
+   with lock:
+    track = state.setdefault('world_trajectory', [])
+    if not track or math.dist(tuple(track[-1][k] for k in ('x','y','z')), (q.x,q.y,q.z)) >= 0.02:
+     track.append(p['world_pose'])
+     del track[:-500]
  def odom(self,m):
   q=m.pose.pose.position; v=m.twist.twist.linear; payload={'position':{'x':q.x,'y':q.y,'z':q.z},'speed':(v.x*v.x+v.y*v.y+v.z*v.z)**0.5,'frame_id':m.header.frame_id,'child_frame_id':m.child_frame_id}; record('odom','/Odometry',m,payload,'nav_msgs/msg/Odometry')
   with lock:
    state['trajectory'].append({'x':q.x,'y':q.y,'z':q.z,'ros_time':stamp(m) or time.time()}); state['trajectory']=state['trajectory'][-500:]
- def cloud(self,m): record('pointcloud','/cloud_registered',m,{'count':int(m.width*m.height),'width':int(m.width),'height':int(m.height),'point_step':int(m.point_step),'frame_id':m.header.frame_id},'sensor_msgs/msg/PointCloud2')
+ def cloud(self,m):
+  now = time.monotonic()
+  if now - self.last_cloud < 0.25:
+   return
+  self.last_cloud = now
+  count = m.width * m.height
+  payload = {'count': count, 'frame_id': m.header.frame_id, 'display_frame': None, 'points': []}
+  try:
+   if m.header.frame_id == 'world':
+    offset, rotation = (0, 0, 0), (0, 0, 0, 1)
+   else:
+    transform = self.tf_buffer.lookup_transform('world', m.header.frame_id, Time.from_msg(m.header.stamp)).transform
+    t, q = transform.translation, transform.rotation
+    offset, rotation = (t.x, t.y, t.z), (q.x, q.y, q.z, q.w)
+   qx, qy, qz, qw = rotation
+   for point in read_points(m, field_names=('x', 'y', 'z'))[::max(1, (count + 799) // 800)]:
+    x, y, z = (float(point[k]) for k in ('x', 'y', 'z'))
+    if not all(map(math.isfinite, (x, y, z))):
+     continue
+    a, b, c = 2 * (qy * z - qz * y), 2 * (qz * x - qx * z), 2 * (qx * y - qy * x)
+    rotated = (x + qw*a + qy*c - qz*b, y + qw*b + qz*a - qx*c, z + qw*c + qx*b - qy*a)
+    payload['points'].append([round(v + shift, 3) for v, shift in zip(rotated, offset)])
+   payload['display_frame'] = 'world'
+  except (TransformException, ValueError, AssertionError):
+   pass
+  record('pointcloud', '/cloud_registered', m, payload, 'sensor_msgs/msg/PointCloud2')
  def image(self,m):
-  payload={'available':True,'width':int(m.width),'height':int(m.height),'encoding':m.encoding}
-  if m.encoding.lower() in ('rgb8','bgr8') and m.step == m.width * 3:
-   payload['data_b64']=base64.b64encode(bytes(m.data)).decode('ascii')
-  record('camera','/drone/camera/image_raw',m,payload,'sensor_msgs/msg/Image')
+  global camera_frame
+  encoding = m.encoding.lower()
+  valid = (encoding in ('rgb8', 'bgr8') and 0 < m.width <= 4096 and 0 < m.height <= 4096
+           and m.step >= m.width * 3 and len(m.data) == m.step * m.height)
+  with lock:
+   camera_frame = bytes(m.data) if valid else None
+   record('camera', '/drone/camera/image_raw', m, {
+    'available': valid, 'width': m.width, 'height': m.height, 'step': m.step, 'encoding': encoding,
+   }, 'sensor_msgs/msg/Image')
  def info(self,m):
-  with lock: state['camera'].update({'available':True,'width':int(m.width),'height':int(m.height),'fx':float(m.k[0]),'fy':float(m.k[4])})
+  record('camera_info', '/drone/camera/camera_info', m, {'fx': float(m.k[0]), 'fy': float(m.k[4])},
+         'sensor_msgs/msg/CameraInfo')
  def mission_msg(self,m): record('mission','/sky_sentinel/mission/summary',m,{'mission_id':m.mission_id,'mission_state':m.mission_state,'total_devices':m.total_devices,'completed_devices':m.completed_devices,'abnormal_devices':m.abnormal_devices,'failed_devices':m.failed_devices,'skipped_devices':m.skipped_devices,'report_markdown_path':m.report_markdown_path},'sky_sentinel_msgs/msg/MissionSummary')
  def mission_state(self,m):
   try: payload=json.loads(m.data)
@@ -88,12 +142,17 @@ class GatewayNode(BaseNode):
   try: payload=json.loads(m.data)
   except (TypeError,json.JSONDecodeError): payload={'raw':m.data}
   record('exploration','/sky_sentinel/mode_a/status',m,payload,'std_msgs/msg/String')
- def clock(self,m):
-  with lock: state['sources']['clock']={'topic':'/clock','type':'rosgraph_msgs/msg/Clock','ros_time':m.clock.sec+m.clock.nanosec*1e-9,'received_at':time.time(),'age_s':0.0,'online':True}
- def health_tick(self):
-  now=time.time()
   with lock:
-   for k,v in state['sources'].items(): v['age_s']=now-v.get('received_at',now); v['online']=v['age_s']<2.0; state['health'][k]=v['online']
+   external = (state['motion'] or {}).get('motion_state') == 'EXTERNAL_TRAJ'
+  if payload.get('terminated') and external and self.command_client.service_is_ready():
+   hold = MotionCommand.Request()
+   hold.command = 'DISABLE_EXTERNAL_TRAJ'
+   self.command_client.call_async(hold)
+ def clock(self,m):
+  value = m.clock.sec + m.clock.nanosec * 1e-9
+  record('clock', '/clock', m, value, 'rosgraph_msgs/msg/Clock')
+  with lock:
+   state['sources']['clock']['ros_time'] = value
  def _wait(self, client, request, timeout=8.0):
   if not client.wait_for_service(timeout_sec=1.0):
    return {'accepted': False, 'message': 'service_unavailable'}
@@ -105,75 +164,301 @@ class GatewayNode(BaseNode):
    return {'accepted': False, 'message': 'service_timeout'}
   response = future.result()
   return {k: getattr(response, k) for k in ('accepted','message','motion_state','current_state','state','active_revision') if hasattr(response,k)}
+ def motion_feedback(self, *, allow_mission=False, allow_exploration=False):
+  data = snapshot()
+  motion = data.get('motion')
+  if not allow_mission and ((self.mission_future is not None and not self.mission_future.done())
+                            or (data.get('mission_state') or {}).get('active')):
+   raise ControlRejection('Motion ownership is reserved by the active mission')
+  if MODE != 'KINEMATIC' or not motion or motion['backend_mode'] != 'KINEMATIC':
+   raise ControlRejection('fresh KINEMATIC motion feedback is required')
+  if not motion['health_ok'] or motion['failsafe'] or not data.get('health', {}).get('clock'):
+   raise ControlRejection('motion or simulation clock is unhealthy')
+  if self.count_publishers('/sky_sentinel/motion/status') != 1:
+   raise ControlRejection('exactly one Motion status publisher is required')
+  if not allow_exploration and self.count_publishers('/planning/pos_cmd'):
+   raise ControlRejection('browser paths require exclusive Motion ownership')
+  return motion
+
  def command(self, payload):
-  status = snapshot()['sources'].get('motion')
-  decision = self.policy.validate_command(payload.get('command'), status)
-  req = MotionCommand.Request(); req.command = decision.command; req.target_z_world = float(payload.get('target_z_world', 1.5)); req.reason = str(payload.get('reason','GCS-2'))
-  return self._wait(self.command_client, req)
+  with self.control_lock:
+   status = self.motion_feedback()
+   decision = self.policy.validate_command(payload.get('command'), snapshot()['sources'].get('motion'))
+   request_id = payload.get('request_id')
+   if not isinstance(request_id, str) or not 1 <= len(request_id) <= 128:
+    raise ValueError('request_id is required')
+   if request_id in self.commands:
+    raise ControlRejection('duplicate command request')
+   expected = {'TAKEOFF': {'LANDED'}, 'PAUSE': {'EXECUTING_PATH'}, 'RESUME': {'PAUSED'},
+               'CANCEL_PATH': {'EXECUTING_PATH', 'PAUSED'}}
+   current = status['motion_state']
+   if current == 'EXTERNAL_TRAJ' or current not in expected.get(decision.command, {current}):
+    raise ControlRejection(f'{decision.command} unavailable in {current}')
+   if len(self.commands) >= 4096:
+    raise ControlRejection('command history limit reached; restart Gateway for a new session')
+   req = MotionCommand.Request()
+   req.command = decision.command
+   req.target_z_world = 1.5
+   req.reason = 'GCS-2 ' + request_id
+   self.commands[request_id] = decision.command
+   self.pending_plan = None
+   return {'request_id': request_id, **self._wait(self.command_client, req)}
+
  def path(self, payload):
-  revision = self.policy.validate_path(payload)
-  req = ExecutePath.Request(); req.goal_id = str(payload.get('goal_id', f'gcs_path_{revision}')); req.path_revision = revision; req.frame_id = str(payload.get('frame_id','world'))
-  for point in payload['waypoints']:
-   pose = Pose(); pose.position.x=float(point['x']); pose.position.y=float(point['y']); pose.position.z=float(point['z']); yaw=float(point.get('yaw',0.0)); pose.orientation.z=math.sin(yaw/2.0); pose.orientation.w=math.cos(yaw/2.0); req.waypoints.append(pose)
-  req.max_speed_mps=float(payload.get('max_speed_mps',0.6)); req.yaw_rate_radps=float(payload.get('yaw_rate_radps',0.8)); req.position_tolerance_m=float(payload.get('position_tolerance_m',0.18)); req.yaw_tolerance_rad=float(payload.get('yaw_tolerance_rad',0.12)); req.settle_time_s=float(payload.get('settle_time_s',0.5)); req.timeout_s=float(payload.get('timeout_s',120.0))
-  result = self._wait(self.path_client, req)
-  if result.get('accepted'): self.policy.accept_revision(revision)
-  return result
+  if set(payload) != {'plan_id'} or not isinstance(payload['plan_id'], str):
+   raise ValueError('send the certified plan_id only')
+  with self.control_lock:
+   motion = self.motion_feedback()
+   plan = self.pending_plan
+   if not plan or plan['plan_id'] != payload.get('plan_id') or time.monotonic() >= plan['expires']:
+    raise ControlRejection('plan is missing, expired or already submitted')
+   if motion['motion_state'] != 'READY_HOVER' or motion['active_path_revision'] != plan['motion_revision']:
+    raise ControlRejection('motion state or path revision changed after planning')
+   start = motion['world_pose']
+   if math.dist([start[k] for k in ('x', 'y', 'z')], [plan['start'][k] for k in ('x', 'y', 'z')]) > 0.05:
+    raise ControlRejection('motion start changed after planning')
+   # Recheck the current Navigation map before handing a certified path to Motion.
+   check = self._plan_leg(plan['plan_id'], start, plan['targets'][0], plan['map_version'])
+   if check is None or not check.feasible or check.map_version != plan['map_version']:
+    raise ControlRejection('certified map is no longer available')
+   motion = self.motion_feedback()
+   if (motion['motion_state'] != 'READY_HOVER'
+       or motion['active_path_revision'] != plan['motion_revision']
+       or math.dist([motion['world_pose'][k] for k in ('x', 'y', 'z')], [start[k] for k in ('x', 'y', 'z')]) > 0.02):
+    raise ControlRejection('motion changed during the final planner check')
+   route = plan['result']
+   revision = max(route['path_revision'], motion['active_path_revision'] + 1)
+   req = ExecutePath.Request()
+   req.goal_id = plan['plan_id']
+   req.frame_id = 'world'
+   req.path_revision = revision
+   req.waypoints = [self._pose(point) for point in route['waypoints']]
+   req.max_speed_mps = 0.4
+   req.yaw_rate_radps = 0.8
+   req.position_tolerance_m = 0.05
+   req.yaw_tolerance_rad = 0.12
+   req.settle_time_s = 0.5
+   req.timeout_s = 120.0
+   self.pending_plan = None
+   return {'plan_id': req.goal_id, **self._wait(self.path_client, req)}
+
  def mission_control(self, payload):
-  if MODE != 'KINEMATIC': raise ControlRejection('mission control requires KINEMATIC mode')
-  if not snapshot()['sources'].get('motion',{}).get('online'): raise ControlRejection('motion status is missing or stale')
-  req = TriggerMission.Request(); req.command=str(payload.get('command','')).upper(); req.mission_id=str(payload.get('mission_id','gcs2')); req.mission_config_path=str(payload.get('mission_config_path',''))
-  if req.command == 'START':
-   if not self.mission_client.wait_for_service(timeout_sec=2.0): return {'accepted':False,'message':'mission_service_unavailable'}
-   def invoke():
-    self._wait(self.mission_client, req, timeout=360.0)
-   threading.Thread(target=invoke, daemon=True).start()
-   return {'accepted':True,'message':'mission_start_requested','current_state':'STARTING'}
-  return self._wait(self.mission_client, req)
+  with self.control_lock:
+   motion = self.motion_feedback(allow_mission=True)
+   command = str(payload.get('command', '')).strip().upper()
+   if command not in ('START', 'PAUSE', 'RESUME', 'CANCEL'):
+    raise ValueError('unsupported mission command')
+   if not self.mission_client.wait_for_service(timeout_sec=1.0):
+    raise ControlRejection('mission service is unavailable')
+   request_id = payload.get('request_id')
+   if not isinstance(request_id, str) or not 1 <= len(request_id) <= 128:
+    raise ValueError('request_id is required')
+   if request_id in self.commands or len(self.commands) >= 4096:
+    raise ControlRejection('duplicate command or command history limit reached')
+   req = TriggerMission.Request()
+   req.command = command
+   if command != 'START':
+    self.commands[request_id] = command
+    return {'request_id': request_id, **self._wait(self.mission_client, req)}
+   if motion['motion_state'] != 'READY_HOVER':
+    raise ControlRejection('mission cannot start unless Motion is in READY_HOVER')
+   if self.mission_future is not None and not self.mission_future.done():
+    raise ControlRejection('mission already submitted')
+   wanted = payload.get('target_ids')
+   if not isinstance(wanted, list) or not wanted or not all(isinstance(x, str) for x in wanted):
+    raise ValueError('select one or more configured devices')
+   if 'mission_config_path' in payload or not yaml or not self.kinematic_cfg.is_file():
+    raise ControlRejection('authoritative target manifest is required')
+   config = yaml.safe_load(self.kinematic_cfg.read_text())
+   known = {row['device_id']: row for row in config['targets']}
+   if len(set(wanted)) != len(wanted) or any(device not in known for device in wanted):
+    raise ControlRejection('unknown or repeated target ID')
+   req.mission_id = 'gcs2_' + uuid.uuid4().hex
+   config['mission_id'] = req.mission_id
+   config['cruise_speed_mps'] = 0.4
+   config['targets'] = [{**known[device], 'waypoints_to_target': []} for device in wanted]
+   config['return_waypoints'] = []
+   run_dir = Path(os.getenv('GCS_RUN_DIR', str(ROOT.parent / 'logs' / 'gcs2_missions')))
+   run_dir.mkdir(parents=True, exist_ok=True)
+   manifest = run_dir / f'{req.mission_id}.yaml'
+   with manifest.open('x', encoding='utf-8') as handle:
+    yaml.safe_dump(config, handle, sort_keys=False)
+   req.mission_config_path = str(manifest.resolve())
+   self.commands[request_id] = command
+   self.pending_plan = None
+   with lock:
+    state['mission_request'] = {'request_id': request_id, 'mission_id': req.mission_id,
+                                'state': 'AWAITING_ROBOT_RESPONSE'}
+   self.mission_future = self.mission_client.call_async(req)
+   self.mission_future.add_done_callback(self._mission_done)
+   return {'pending': True, 'request_id': request_id, 'mission_id': req.mission_id,
+           'message': 'Mission request sent; waiting for robot response'}
+
+ def _mission_done(self, future):
+  with lock:
+   try:
+    response = future.result()
+    state['mission_request'].update(
+     state=response.current_state, accepted=response.accepted, message=response.message,
+    )
+   except Exception:
+    state['mission_request']['state'] = 'RESULT_UNKNOWN'
+ @staticmethod
+ def _pose(point):
+  if not isinstance(point, dict):
+   raise ValueError('expected a waypoint object')
+  x, y, z, yaw = (float(point[k]) for k in ('x', 'y', 'z', 'yaw'))
+  if not all(map(math.isfinite, (x, y, z, yaw))):
+   raise ValueError('waypoints must be finite')
+  pose = Pose()
+  pose.position.x, pose.position.y, pose.position.z = x, y, z
+  pose.orientation.z, pose.orientation.w = math.sin(yaw / 2), math.cos(yaw / 2)
+  return pose
+
+ def _plan_leg(self, goal_id, start, goal, map_version):
+  req = PlanRoute.Request()
+  req.goal_id, req.frame_id, req.map_version = goal_id, 'world', map_version
+  req.start = self._pose({**start, 'yaw': start.get('yaw', 0.0)})
+  req.goal = self._pose({**goal, 'yaw': goal.get('yaw', 0.0)})
+  if not self.plan_client.wait_for_service(timeout_sec=2.0):
+   return None
+  future = self.plan_client.call_async(req)
+  deadline = time.monotonic() + 8.0
+  while not future.done() and time.monotonic() < deadline:
+   time.sleep(0.02)
+  return future.result() if future.done() else None
+
  def plan_path(self, payload):
-  if MODE != 'KINEMATIC': raise ControlRejection('planning control requires KINEMATIC mode')
-  points=payload.get('waypoints') or []
-  if len(points)<2: raise ValueError('at least two waypoints are required')
-  def pose(point):
-   p=Pose(); p.position.x=float(point['x']); p.position.y=float(point['y']); p.position.z=float(point['z']); yaw=float(point.get('yaw',0.0)); p.orientation.z=math.sin(yaw/2.0); p.orientation.w=math.cos(yaw/2.0); return p
-  req=PlanRoute.Request(); req.goal_id=str(payload.get('goal_id','gcs_plan')); req.frame_id='world'; req.start=pose(points[0]); req.goal=pose(points[-1])
-  if not self.plan_client.wait_for_service(timeout_sec=2.0): return {'feasible':False,'message':'planner_service_unavailable','planner':'sky_sentinel_navigation'}
-  fut=self.plan_client.call_async(req); deadline=time.monotonic()+20.0
-  while not fut.done() and time.monotonic()<deadline: time.sleep(0.02)
-  if not fut.done(): return {'feasible':False,'message':'planner_service_timeout','planner':'sky_sentinel_navigation'}
-  out=fut.result(); result={'feasible':bool(out.feasible),'path_revision':int(out.path_revision),'message':out.message,'map_version':out.map_version,'min_clearance_m':float(out.min_clearance_m),'length_m':float(out.length_m),'planner':'sky_sentinel_navigation','waypoints':[]}
-  for p in out.waypoints:
-   yaw=math.atan2(2.0*(p.orientation.w*p.orientation.z),1.0-2.0*p.orientation.z*p.orientation.z); result['waypoints'].append({'x':p.position.x,'y':p.position.y,'z':p.position.z,'yaw':yaw})
-  return result
+  with self.control_lock:
+   self.pending_plan = None
+   motion = self.motion_feedback()
+   if motion['motion_state'] != 'READY_HOVER':
+    raise ControlRejection('motion must be in READY_HOVER')
+   points = payload.get('waypoints')
+   if not isinstance(points, list) or not 1 <= len(points) <= 12:
+    raise ValueError('waypoints must contain 1..12 destinations')
+   for point in points:
+    self._pose(point)
+   start = motion['world_pose']
+   result = {'feasible': False, 'plan_id': uuid.uuid4().hex, 'map_version': '',
+             'waypoints': [], 'planner': 'sky_sentinel_navigation', 'length_m': 0.0}
+   previous = start
+   clearance = math.inf
+   for index, point in enumerate(points):
+    out = self._plan_leg(result['plan_id'], previous, point, result['map_version'])
+    if out is None or not out.feasible or not out.waypoints:
+     return {'feasible': False, 'failed_waypoint': index + 1,
+             'message': out.message if out is not None else 'planner_unavailable_or_timed_out'}
+    if result['map_version'] and result['map_version'] != out.map_version:
+     raise ControlRejection('map changed between planned legs')
+    result['map_version'] = out.map_version
+    result['path_revision'] = int(out.path_revision)
+    result['length_m'] += float(out.length_m)
+    clearance = min(clearance, float(out.min_clearance_m))
+    for pose in out.waypoints:
+     q = pose.orientation
+     yaw = math.atan2(2 * q.w * q.z, 1 - 2 * q.z * q.z)
+     result['waypoints'].append({'x': pose.position.x, 'y': pose.position.y, 'z': pose.position.z, 'yaw': yaw})
+    previous = result['waypoints'][-1]
+   self.policy.validate_path(result)
+   result.update(feasible=True, message='route_certified', min_clearance_m=clearance)
+   self.pending_plan = {'plan_id': result['plan_id'], 'expires': time.monotonic() + 30,
+                        'motion_revision': motion['active_path_revision'], 'start': start,
+                        'map_version': result['map_version'], 'result': result, 'targets': points}
+   return result
  def exploration_control(self, payload):
-  if MODE != 'KINEMATIC': raise ControlRejection('exploration control requires KINEMATIC mode')
-  if snapshot()['sources'].get('motion',{}).get('online') is not True: raise ControlRejection('motion status is missing or stale')
-  req=ExplorationCommand.Request(); req.command=str(payload.get('command','')).upper()
-  return self._wait(self.explore_client, req, timeout=10.0)
+  with self.control_lock:
+   motion = self.motion_feedback(allow_exploration=True)
+   command = str(payload.get('command', '')).strip().upper()
+   status = snapshot().get('exploration') or {}
+   req = ExplorationCommand.Request()
+   req.command = command
+   if command == 'CANCEL':
+    result = self._wait(self.explore_client, req, timeout=4.0)
+    hold = MotionCommand.Request()
+    hold.command = 'DISABLE_EXTERNAL_TRAJ'
+    return {**result, 'motion_release': self._wait(self.command_client, hold)}
+   if command != 'START':
+    raise ValueError('unsupported exploration command')
+   publishers = self.get_publishers_info_by_topic('/planning/pos_cmd')
+   if (motion['motion_state'] != 'READY_HOVER' or len(publishers) != 1
+       or publishers[0].node_name != 'traj_server' or status.get('triggered') or status.get('terminated')
+       or not (status.get('isolation_audit') or {}).get('ok')
+       or not self.explore_client.service_is_ready()):
+    raise ControlRejection('Mode A graph, publisher, or exploration state not ready')
+   self.pending_plan = None
+   enable = MotionCommand.Request()
+   enable.command = 'ENABLE_EXTERNAL_TRAJ'
+   ack = self._wait(self.command_client, enable)
+   if not ack.get('accepted'):
+    return ack
+   result = self._wait(self.explore_client, req, timeout=4.0)
+   if not result.get('accepted'):
+    disable = MotionCommand.Request()
+    disable.command = 'DISABLE_EXTERNAL_TRAJ'
+    self._wait(self.command_client, disable)
+   return result
 def snapshot():
- with lock:return json.loads(json.dumps(state))
+ with lock:
+  data = deepcopy(state)
+ now = time.monotonic()
+ for key, source in data['sources'].items():
+  source['age_s'] = now - source.pop('received_monotonic')
+  source['online'] = source['age_s'] < 2.0
+  data['health'][key] = source['online']
+  if not source['online']:
+   data[key] = None
+   if key == 'odom':
+    data['trajectory'] = []
+   if key == 'motion':
+    data['world_trajectory'] = []
+ return data
 class Handler(BaseHTTPRequestHandler):
  def log_message(self,*a):pass
+ def loopback_host(self):
+  try:
+   host = urlsplit('//' + self.headers.get('Host', ''))
+   return host.hostname in ('127.0.0.1', 'localhost') and not (
+    host.username or host.password or host.path or host.query or host.fragment)
+  except ValueError:
+   return False
  def send_json(self,obj,code=200):
   b=json.dumps(obj,ensure_ascii=False).encode(); self.send_response(code); self.send_header('Content-Type','application/json'); self.send_header('Cache-Control','no-store'); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b)
  def do_GET(self):
+  if not self.loopback_host(): return self.send_json({'error':'loopback Host required'}, 403)
   if self.path=='/api/state': return self.send_json(snapshot())
   if self.path=='/api/mission/targets': return self.send_json({'targets':snapshot().get('mission_targets',[]),'source':'sky_sentinel_mission/config/inspection_mission_default.yaml'})
   if self.path=='/api/health': return self.send_json({'ok':True,'mode':MODE,'ros':ROS,'sources':snapshot()['sources']})
   if self.path=='/api/camera/frame':
-   d=snapshot().get('camera') or {}; return self.send_json({'available':bool(d.get('data_b64')),'width':d.get('width'),'height':d.get('height'),'encoding':d.get('encoding'),'data_b64':d.get('data_b64')})
+   with lock:
+    source = state['sources'].get('camera')
+    image = state['camera']
+    frame = camera_frame if source and time.monotonic() - source['received_monotonic'] < 2 else None
+   if frame is None:
+    return self.send_json({'available': False}, 503)
+   self.send_response(200)
+   self.send_header('Content-Type', 'application/octet-stream')
+   self.send_header('Cache-Control', 'no-store')
+   self.send_header('Content-Length', str(len(frame)))
+   for key in ('width', 'height', 'step', 'encoding'):
+    self.send_header('X-Image-' + key, str(image[key]))
+   self.end_headers()
+   self.wfile.write(frame)
+   return
   if self.path=='/events':
-   self.send_response(200); self.send_header('Content-Type','text/event-stream'); self.send_header('Cache-Control','no-cache'); self.send_header('Connection','keep-alive'); self.end_headers(); q=[]
-   with lock: clients.append(q)
+   self.send_response(200)
+   self.send_header('Content-Type', 'text/event-stream')
+   self.send_header('Cache-Control', 'no-cache')
+   self.end_headers()
+   self.connection.settimeout(5.0)
    try:
-    self.wfile.write(('data: '+json.dumps({'kind':'snapshot','data':snapshot()},ensure_ascii=False)+'\n\n').encode()); self.wfile.flush()
     while True:
-     if q: self.wfile.write(('data: '+json.dumps(q.pop(0),ensure_ascii=False)+'\n\n').encode()); self.wfile.flush()
-     else: time.sleep(.25)
-   except (BrokenPipeError,ConnectionError): pass
-   finally:
-    with lock:
-     if q in clients: clients.remove(q)
+     event = {'kind': 'snapshot', 'data': snapshot()}
+     self.wfile.write(('data: ' + json.dumps(event, ensure_ascii=False) + '\n\n').encode())
+     self.wfile.flush()
+     time.sleep(0.25)
+   except (OSError, TimeoutError):
+    pass
    return
   if self.path in ('/','/index.html'):
    b=(FRONTEND/'index.html').read_bytes(); self.send_response(200); self.send_header('Content-Type','text/html'); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b); return
@@ -181,13 +466,22 @@ class Handler(BaseHTTPRequestHandler):
    p=FRONTEND/self.path.lstrip('/'); b=p.read_bytes(); self.send_response(200); self.send_header('Content-Type','text/javascript' if p.suffix=='.js' else 'text/css'); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b); return
   self.send_error(404)
  def do_POST(self):
+  if not self.loopback_host(): return self.send_json({'error':'loopback Host required'}, 403)
   if self.path not in ('/api/control/command','/api/control/path','/api/control/mission','/api/plan/path','/api/control/exploration'):
    return self.send_json({'accepted':False,'error':'unknown control endpoint'},404)
   try:
-   size=int(self.headers.get('Content-Length','0')); payload=json.loads(self.rfile.read(size) or b'{}')
+   size = int(self.headers.get('Content-Length', '0'))
+   origin = self.headers.get('Origin')
+   if origin is not None and origin != 'http://' + self.headers.get('Host', ''):
+    return self.send_json({'accepted': False, 'error': 'wrong request origin'}, 403)
+   if not 0 < size <= 65536 or self.headers.get_content_type() != 'application/json':
+    return self.send_json({'accepted': False, 'error': 'expected a bounded JSON request'}, 400)
+   payload = json.loads(self.rfile.read(size))
+   if not isinstance(payload, dict):
+    raise ValueError('expected a JSON object')
    if bridge is None: raise ControlRejection('gateway is not ready')
    result = bridge.command(payload) if self.path == '/api/control/command' else bridge.path(payload) if self.path == '/api/control/path' else bridge.mission_control(payload) if self.path == '/api/control/mission' else bridge.plan_path(payload) if self.path == '/api/plan/path' else bridge.exploration_control(payload)
-   return self.send_json(result, 200 if result.get('accepted') else 503)
+   return self.send_json(result, 202 if result.get('pending') else 200 if 'feasible' in result or result.get('accepted') else 409)
   except ControlRejection as exc:
    return self.send_json({'accepted':False,'error':str(exc)}, 409)
   except (ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
@@ -197,9 +491,19 @@ class Handler(BaseHTTPRequestHandler):
 def main():
  if not ROS:
   raise SystemExit('GCS gateway requires the verified ROS 2 environment (rclpy and sky_sentinel_msgs)')
+ if MODE not in ('OBSERVE_ONLY', 'KINEMATIC'):
+  raise SystemExit('GCS gateway supports OBSERVE_ONLY or KINEMATIC')
  global bridge
- host=os.environ.get('GCS_BIND_HOST','127.0.0.1'); port=int(os.environ.get('GCS_PORT','8765')); rclpy.init(); node=GatewayNode(); bridge=node; server=ThreadingHTTPServer((host,port),Handler); threading.Thread(target=server.serve_forever,daemon=True).start(); print('GCS gateway listening http://'+host+':'+str(port)+' mode='+MODE+' ros='+str(ROS),flush=True)
+ host=os.environ.get('GCS_BIND_HOST','127.0.0.1')
+ if host != '127.0.0.1':
+  raise SystemExit('GCS gateway requires an IPv4 loopback bind')
+ port=int(os.environ.get('GCS_PORT','8765')); rclpy.init(); node=GatewayNode(); bridge=node; server=ThreadingHTTPServer((host,port),Handler); threading.Thread(target=server.serve_forever,daemon=True).start(); print('GCS gateway listening http://'+host+':'+str(port)+' mode='+MODE+' ros='+str(ROS),flush=True)
  try:rclpy.spin(node)
  except KeyboardInterrupt:pass
- finally:server.shutdown(); node.destroy_node(); rclpy.shutdown()
+ finally:
+  server.shutdown()
+  server.server_close()
+  node.destroy_node()
+  if rclpy.ok():
+   rclpy.shutdown()
 if __name__=='__main__': main()
