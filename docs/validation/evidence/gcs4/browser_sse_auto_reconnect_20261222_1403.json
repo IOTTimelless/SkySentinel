@@ -1,0 +1,28 @@
+{
+  "browser_url": "http://127.0.0.1:18772/",
+  "runtime_profile": "zone_c_inspection",
+  "runtime_log_dir": "logs/runtime/zone_c_inspection_20261222_140300",
+  "procedure": [
+    "opened browser and waited for KINEMATIC READY_HOVER",
+    "stopped local proxy session 17711",
+    "waited 3 seconds with page open",
+    "restarted local proxy on same port",
+    "waited 6 seconds without browser reload"
+  ],
+  "before_disconnect": {
+    "mode": "KINEMATIC",
+    "motion": "READY_HOVER",
+    "map_frame": "world"
+  },
+  "after_reconnect": {
+    "mode": "KINEMATIC",
+    "motion": "READY_HOVER",
+    "map_frame": "world",
+    "pointcloud": "9552 pts",
+    "pose": "15.00, 18.50, 2.06 m"
+  },
+  "result": "PASS browser EventSource recovered without page reload",
+  "limitations": [
+    "This validates Gateway/SSE recovery through the local loopback proxy. It does not validate a browser recovery after Gazebo sensor fault."
+  ]
+}
