@@ -19,3 +19,4 @@ __pycache__/
 
 # Keep raw simulation runs local; archive selected evidence in docs/validation/.
 /logs/
+apps/logs/
