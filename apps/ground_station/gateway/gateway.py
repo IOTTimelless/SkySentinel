@@ -24,7 +24,7 @@ try:
  from sensor_msgs.msg import PointCloud2, Image, CameraInfo
  from rosgraph_msgs.msg import Clock
  from std_msgs.msg import String
- from sky_sentinel_msgs.msg import MotionStatus, MissionSummary, NavigationMapSlice
+ from sky_sentinel_msgs.msg import MotionStatus, MissionSummary, NavigationMapSlice, PerceptionResult
  from sky_sentinel_msgs.srv import ExecutePath, MotionCommand, TriggerMission, PlanRoute, ExplorationCommand
  from sky_sentinel_msgs.srv import InspectDevice
  ROS=True
@@ -91,6 +91,7 @@ class GatewayNode(BaseNode):
   self.create_subscription(MissionSummary,'/sky_sentinel/mission/summary',self.mission_msg,10)
   self.create_subscription(String,'/sky_sentinel/mission/state',self.mission_state,10)
   self.create_subscription(String,'/sky_sentinel/mode_a/status',self.exploration,10)
+  self.create_subscription(PerceptionResult, '/sky_sentinel/perception/result', self.perception_result, 10)
   self.create_subscription(String,'/sky_sentinel/navigation/map_handover',self.map_handover,10)
   self.create_subscription(Clock,'/clock',self.clock,qos_profile_sensor_data)
   self.control_lock = threading.Lock()
@@ -177,6 +178,31 @@ class GatewayNode(BaseNode):
   try: payload=json.loads(m.data)
   except (TypeError,json.JSONDecodeError): payload={'raw':m.data}
   record('mission_state','/sky_sentinel/mission/state',m,payload,'std_msgs/msg/String')
+ def perception_result(self, m):
+  """Persist typed perception feedback; the message remains the inference source."""
+  payload = {
+   'inspection_id': m.inspection_id, 'device_id': m.device_id, 'device_type': m.device_type,
+   'detection_status': m.detection_status, 'device_state': m.device_state,
+   'anomaly_type': m.anomaly_type, 'diagnostic_status': m.diagnostic_status,
+   'confidence': float(m.confidence), 'diagnostic_message': m.diagnostic_message,
+   'image_timestamp_sec': float(m.image_timestamp.sec) + float(m.image_timestamp.nanosec) * 1e-9,
+  }
+  record('perception_result', '/sky_sentinel/perception/result', m, payload, 'sky_sentinel_msgs/msg/PerceptionResult')
+  if archive is None or not m.inspection_id:
+   return
+  mission = snapshot().get('mission') or {}
+  mission_id = mission.get('mission_id') if isinstance(mission, dict) else None
+  try:
+   inspection_status = 'ANOMALY_DETECTED' if m.device_state == 'ABNORMAL' else 'COMPLETED' if m.detection_status not in ('ANALYSIS_FAILED', 'NOT_DETECTED') else 'FAILED'
+   archive.upsert_inspection(m.inspection_id, mission_id=mission_id, device_id=m.device_id or 'UNASSIGNED', device_type=m.device_type or 'unknown', status=inspection_status, result=payload, diagnostic_status=m.diagnostic_status, confidence=m.confidence)
+   asset_id = None
+   image_path = Path(m.image_path) if m.image_path else None
+   if image_path and image_path.is_file():
+    asset = archive.add_media(image_path.read_bytes(), kind='raw_image', mission_id=mission_id, inspection_id=m.inspection_id, extension=image_path.suffix or '.jpg', mime_type='image/jpeg', ros_time=payload['image_timestamp_sec'], frame_id=m.header.frame_id)
+    asset_id = asset['asset_id']
+   archive.add_detection(m.inspection_id, payload, asset_id)
+  except (OSError, ValueError, TypeError) as exc:
+   self.get_logger().warning(f'failed to archive perception result {m.inspection_id}: {exc}')
  def map_handover(self,m):
   try: payload=json.loads(m.data)
   except json.JSONDecodeError: return
