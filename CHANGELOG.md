@@ -1,5 +1,7 @@
 # 更新记录
 
+- 修复 Mapping 快照服务等待 OctoMap 响应时阻塞接收回调的问题。新增 ROS 服务回归，校验生成快照及版本摘要。
+
 ## GCS-2 KINEMATIC 闭环增量（2026-12-21）
 
 - 新增隔离的 GCS-2 KINEMATIC 启动入口，真实检查到 Gazebo、相机、点云、Odometry 和 MotionStatus 在线，且 planning/pos_cmd publisher count 为 0。
