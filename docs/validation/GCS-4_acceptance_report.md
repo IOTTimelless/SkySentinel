@@ -89,3 +89,9 @@ The recording asset was `asset_f4e428cf6081ac9b15e4`, size `10094808` bytes, SHA
 ## 2026-12-23 runtime profile correction
 
 The unified runtime entry point previously validated each profile's `archive_dir` and `evidence_dir` but did not export those paths to the Gateway process. The Gateway could therefore fall back to its historical default archive directory even when a profile selected another location. Commit `f07a52c` now resolves and creates the profile-owned directories and exports `GCS_ARCHIVE_DIR` and `GCS_EVIDENCE_DIR` before starting the stack. The regression test `tests/gcs/test_runtime_profile.py::RuntimeProfileTests::test_runtime_environment_uses_profile_owned_archive_and_evidence_dirs` passes in the container test environment. This is a configuration correctness fix. It does not add a new end-to-end demonstration recording or change the overall `PARTIAL` acceptance status.
+
+## 2026-12-23 atomic media write guard
+
+Commit 3cbaa82 changed ArchiveStore media persistence to write each content-addressed asset to a temporary .partial path, flush it, atomically replace the final path, and only then insert SQLite metadata. A deterministic write/replace failure injection removes the temporary file and leaves both the final media path and media metadata absent. Evidence is docs/validation/evidence/gcs4/storage_atomic_write_20261223.json. The full affected GCS and mission regression command reports 31 passed.
+
+This closes the partial-file consistency defect at the application layer. It does not claim a physical disk-full, read-only mount, or power-loss test, so the production filesystem outage item remains open.
