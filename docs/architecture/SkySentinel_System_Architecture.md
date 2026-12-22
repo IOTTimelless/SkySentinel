@@ -1,52 +1,105 @@
-# SkySentinel 系统架构（GCS-4 基线）
+# SkySentinel System Architecture
 
-## 当前结论
+## Scope and current status
 
-SkySentinel 当前是 ROS 2 Overlay 工程，包含 10 个正式 ROS 2 Package。`scripts/bringup.sh` 仅启动业务组合 Launch，不能单独启动 Gazebo、传感器、地图、Gateway 或完整 Zone profile。GCS-4 的统一系统入口是 `scripts/skysentinel.sh`，它复用经过 GCS-3 验证的 `scripts/gcs2_kinematic_start.py`，并增加 profile、实例清单、preflight、readiness、status 和精确停止。
+SkySentinel is a ROS 2 Humble overlay for the industrial inspection UAV simulation. The verified GCS-4 delivery boundary is Gazebo Classic KINEMATIC simulation. The read-only Underlay provides the existing sensor, localization, exploration, and planning implementations. The Overlay owns business contracts, safety boundaries, mission orchestration, perception, runtime profiles, and web ground-station integration.
 
-## 运行边界
+PX4, ARM, Offboard, /fmu/in/*, and physical flight are outside this acceptance boundary. Ground Truth topics are evaluation and visualization inputs only. They are not consumed by navigation control or perception inference.
 
-当前可交付验收范围为 `KINEMATIC` 仿真。`OBSERVE_ONLY` 可用于只读监控，`SITL_CONTROL` 仍受安全门禁和独立验收约束。PX4、ARM、Offboard、真实飞行不属于本入口的默认能力。Underlay `/workspace/mid360-uav-sim` 只读复用。
+## Runtime architecture
 
-```mermaid
+~~~mermaid
 flowchart LR
-  U[Operator] --> L[scripts/skysentinel.sh]
-  L --> R[skysentinel_runtime.py]
-  R --> P[Runtime profile]
-  R --> S[gcs2_kinematic_start.py]
-  S --> G[Gazebo Classic]
-  S --> T[TF publishers]
-  S --> M[Motion KINEMATIC]
-  S --> N[Navigation]
-  S --> X[Perception]
-  S --> I[Inspection Mission]
-  S --> W[Gateway REST/SSE]
-  W --> F[Ground Station frontend]
+  O[Operator browser] <--> SSE[Gateway REST/SSE]
+  SSE -->|typed ROS 2 clients| M[Mission]
+  SSE -->|typed ROS 2 clients| N[Navigation]
+  SSE -->|typed ROS 2 clients| E[Exploration]
+  SSE -->|typed ROS 2 clients| P[Perception]
   M --> N
-  I --> N
-  N --> M
-```
+  M --> P
+  N -->|ExecutePath| MOT[Motion and SafetyGuard]
+  E -->|map handover| MAP[Mapping]
+  MAP --> N
+  MOT -->|KINEMATIC| GZ[Gazebo]
+  GZ --> S[Camera, Mid-360, clock]
+  S --> U[Underlay FAST-LIO / Mode A / Mode B]
+  U --> MAP
+  S --> SSE
+  P -->|results and media| A[ArchiveStore]
+  M -->|mission and inspection records| A
+  A -->|history and reports| SSE
+~~~
 
-## Package职责与接口
+The production runtime entry point is scripts/skysentinel.sh, backed by scripts/skysentinel_runtime.py. A profile owns its ROS domain, Gazebo loopback URI, Gateway port, map, mission configuration, archive directory, evidence directory, and process manifest. start waits for source freshness and profile-specific services before reporting READY. stop signals only the process group recorded for that instance.
 
-- `sky_sentinel_description` 提供 URDF/Xacro、传感器外参与机器人 TF。
-- `sky_sentinel_world` 提供工业 World、设备 SDF、材质和 Gazebo 资源。
-- `sky_sentinel_msgs` 提供 Motion、Mission、Navigation、Perception 的类型化 Msg/Srv。
-- `sky_sentinel_mapping` 提供地图、坐标转换、快照和净空数据。
-- `sky_sentinel_exploration` 监督 Underlay Mode A、Frontier 和探索终止。
-- `sky_sentinel_navigation` 复用 Underlay Mode B，负责路径规划、净空校验、版本仲裁和重规划。
-- `sky_sentinel_motion` 是唯一运动执行和安全守卫，提供 `KINEMATIC`、`OBSERVE_ONLY` 和门控的 `SITL_CONTROL`。
-- `sky_sentinel_perception` 只接收相机和设备语义配置，Ground Truth 只用于独立评价。
-- `sky_sentinel_mission` 编排多目标巡检，通过 Navigation 和 Motion 服务执行路径。
+## Responsibilities and interfaces
 
-正式 Gateway 订阅 Motion、Odometry、clock、点云、RGB、Mission/Perception 状态和地图接口，并通过受限的业务 Service 客户端访问任务、规划、Motion 和 Perception。Gateway 不发布 `/fmu/in/*`，不调用 Gazebo 状态修改服务作为控制路径。
+| Component | Responsibility | Main interfaces |
+|---|---|---|
+| sky_sentinel_world | Gazebo world and industrial model assets | world files, SDF models, resource paths |
+| sky_sentinel_description | UAV URDF/Xacro and sensor TF | robot description, static TF |
+| sky_sentinel_mapping | world anchoring, map snapshots, map revision and clearance data | mapping snapshot service, map snapshot files |
+| sky_sentinel_exploration | Mode A supervision, frontier progress and handover | mode_a command and status |
+| sky_sentinel_navigation | route planning, clearance checks, path versioning and replanning | plan_route service, map_slice topic |
+| sky_sentinel_motion | sole execution owner and safety gate | motion command, execute_path, motion status |
+| sky_sentinel_perception | fresh image quality gate, detection, state and anomaly result | inspect service, perception result |
+| sky_sentinel_mission | target ordering, observation lifecycle, return-home and report assembly | mission trigger, mission state, mission summary |
+| Gateway | browser adapter, source freshness, business service proxy and archive API | REST, SSE and typed ROS 2 clients |
+| ArchiveStore | SQLite records, media hashes, reports and review history | SQLite archive, media directory, report endpoints |
 
-## 场景与配置
+The Gateway subscribes to /clock, /Odometry, /cloud_registered, /drone/camera/image_raw, /drone/camera/camera_info, MotionStatus, MissionSummary, mission state, map slices, exploration status, and PerceptionResult. Its control clients are limited to existing business services. It does not publish PX4 control topics or call Gazebo state mutation services as an operator control path.
 
-`config/runtime/zone_a_exploration.json` 绑定 Zone A Mode A 探索。`config/runtime/zone_c_inspection.json` 绑定 Zone C 的 `tunnel.bt` 和 `gcs2_zone_c_mission.yaml`。Zone A 地图和 Zone C 巡检地图不可互换。每个实例使用独立 ROS Domain、Gazebo loopback URI、Gateway 端口、日志目录和 `instance.json`。
+## Data and coordinate flow
 
-## 生命周期与健康
+Sensor timestamps and ROS simulation time are retained in Gateway source records. Odometry is exposed in camera_init, MotionStatus and map data use world, and camera images use camera_link according to the active runtime source. TF health checks the configured world to camera_init relation. Device positions, observation poses, navigation goals, and camera poses remain separate values in mission and perception records.
 
-生命周期状态由 `skysentinel_runtime.py` 管理。`preflight` 验证 profile、Underlay、loopback 端口和本入口的残留实例。`start` 记录父进程 PID 和运行参数，等待 Gateway health 的七个必需源（clock、motion、odom、camera、camera_info、pointcloud、tf）以及当前 profile 声明的业务服务就绪后才标记 `READY`。Mission profile 要求 Motion、Navigation、Mission、Perception 服务。Exploration profile 要求 Motion、Navigation、Mode A 服务。完整服务清单仍在诊断中展示。`status` 将进程和 Gateway 反馈区分为 `READY`、`DEGRADED`、`STOPPED`。`stop` 仅向本实例的进程组发送信号。
+Zone A and Zone C are separate profiles. Zone A uses its exploration launch and map handover flow. Zone C uses config/maps/zone_c/tunnel.bt, its metadata sidecar, and gcs2_zone_c_mission.yaml. A profile cannot silently substitute the other profile's map or mission resources.
 
-完整长期运行、三轮启动停止、60 分钟稳定性和 Zone A/Zone C 三套演示属于 GCS-4 运行验收，不能由静态架构或单次 Gateway 连通代替。
+## Mission state flow
+
+~~~mermaid
+stateDiagram-v2
+  [*] --> READY
+  READY --> INSPECTING: mission accepted
+  INSPECTING --> PAUSED: pause accepted
+  PAUSED --> INSPECTING: resume accepted
+  INSPECTING --> RETURNING: all targets complete
+  INSPECTING --> FAILED: navigation or perception failure
+  PAUSED --> CANCELLED: cancel accepted
+  INSPECTING --> CANCELLED: cancel accepted
+  RETURNING --> COMPLETED: home reached
+  RETURNING --> FAILED: return failure
+  COMPLETED --> READY
+  FAILED --> READY
+  CANCELLED --> READY
+~~~
+
+Motion feedback is the source of arrival and execution state. A service response records acceptance or rejection only. A mission is successful only after the robot-side terminal state and inspection/archive results are received. A stale image, unavailable TF, expired path, unsafe endpoint, or unavailable archive prevents the affected operation from being reported as successful.
+
+## Health and lifecycle
+
+Gateway health distinguishes source freshness from module diagnostics. The profile readiness gate requires fresh clock, motion, odom, camera, camera_info, pointcloud, and tf sources plus the services declared by the profile. Navigation, Mission, Perception, SSE, and ArchiveStore remain visible in module diagnostics. ArchiveStore initialization failure is reported as offline while read-only ROS monitoring can remain available. Recording and archive mutations are rejected until the store recovers.
+
+The intended lifecycle is:
+
+~~~text
+preflight -> STARTING -> INITIALIZING -> READY
+READY -> DEGRADED when a required source becomes stale
+READY/DEGRADED -> STOPPING -> STOPPED
+~~~
+
+The current KINEMATIC profiles do not launch historical Mode A Underlay shutdown nodes such as traj_server, waypoint_generator, or fuel_input_bridge. Their historical abnormal exits are retained as separate evidence and are not represented as current Zone C behavior.
+
+## Safety boundaries
+
+- Motion is the only module allowed to execute a path or motion command.
+- Mission and Gateway do not publish /planning/pos_cmd as an operator control shortcut.
+- Navigation rejects unsafe or stale endpoints and expired path revisions.
+- OBSERVE_ONLY is read-only and rejects motion operations.
+- enable_real_control remains disabled by default.
+- Ground Truth is excluded from control and perception inference.
+- Runtime stop is scoped to the profile-owned process group.
+
+## Evidence boundary
+
+GCS-4 currently remains PARTIAL. The repository contains evidence for profile lifecycle, exploration handover, KINEMATIC inspection, pause/resume, recording, reporting, source recovery, archive initialization recovery, fresh checkout build/runtime, and a 3600-second moving workload. Complete continuous Zone A and recovery/review demonstrations, and an archive filesystem failure occurring during an active write, remain unverified. The authoritative status is docs/validation/GCS-4_acceptance_report.md and its coverage matrix.

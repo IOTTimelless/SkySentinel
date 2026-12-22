@@ -23,7 +23,7 @@ python3 scripts/gcs2_loopback.py --port 18765 --gateway-port 8769
 
 Open `http://127.0.0.1:18765/` in a browser. The proxy binds only to host loopback and does not expose ROS or the Gateway outside the machine. Historical GCS2/GCS3 instances are not adopted or stopped by this entry point.
 
-The browser and Gateway were verified with a real KINEMATIC instance. The current GCS-4 evidence remains `PARTIAL / IN PROGRESS` because the Zone A and recovery/review continuous demonstration recordings and browser-level storage outage recovery remain outstanding.
+The browser and Gateway were verified with a real KINEMATIC instance. The current GCS-4 evidence remains `PARTIAL / IN PROGRESS` because the Zone A and recovery/review continuous demonstration recordings remain outstanding, and production filesystem failure during an active archive write has not been verified. Browser-visible archive initialization failure and same-port Gateway recovery are covered.
 
 ## Verified environment and dependency boundary
 
@@ -47,4 +47,4 @@ For Zone C, run the preflight and start commands above, wait for the JSON state 
 
 ## Demonstration boundary
 
-The current GCS-4 evidence is `PARTIAL / IN PROGRESS`. Zone A exploration and handover, Zone C inspection, recovery tests, KINEMATIC archive evidence, and a 60-minute integrated moving workload are recorded. The complete Zone A and recovery/review continuous recordings and browser-level storage outage recovery remain outstanding. PX4, ARM, Offboard, and physical flight are outside this deployment guide's verified scope.
+The current GCS-4 evidence is `PARTIAL / IN PROGRESS`. Zone A exploration and handover, Zone C inspection, recovery tests, KINEMATIC archive evidence, and a 3600-second integrated moving workload are recorded. The complete Zone A and recovery/review continuous recordings and production filesystem failure during an active archive write remain outstanding. PX4, ARM, Offboard, and physical flight are outside this deployment guide's verified scope.
