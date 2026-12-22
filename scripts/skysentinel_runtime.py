@@ -16,6 +16,10 @@ REQUIRED_SERVICES = (
 )
 MISSION_SERVICES = tuple(item for item in REQUIRED_SERVICES if item != '/sky_sentinel/mode_a/command')
 EXPLORATION_SERVICES = tuple(item for item in REQUIRED_SERVICES if item not in ('/sky_sentinel/mission/trigger', '/sky_sentinel/perception/inspect_device'))
+PROFILE_SERVICE_NAMES = {
+    'mission': ('motion_command', 'execute_path', 'plan_route', 'mission_trigger', 'inspect_device'),
+    'exploration': ('motion_command', 'execute_path', 'plan_route', 'exploration_command'),
+}
 
 def read_profile(root: Path, name: str) -> dict:
     path = root / "config" / "runtime" / f"{name}.json"
@@ -100,6 +104,13 @@ def preflight(root: Path, profile: dict) -> int:
 def profile_required_services(profile: dict):
     return MISSION_SERVICES if profile.get('mission') else EXPLORATION_SERVICES
 
+def manifest_required_service_names(manifest: dict):
+    recorded = tuple(manifest.get('required_services', ()))
+    if recorded:
+        return recorded
+    profile = str(manifest.get('profile', '')).lower()
+    return PROFILE_SERVICE_NAMES.get('mission' if 'inspection' in profile else 'exploration', ())
+
 def gateway_ready(port: int, required_services):
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=2) as response: data = json.loads(response.read())
@@ -155,7 +166,7 @@ def start(root: Path, profile: dict) -> int:
 def status(root: Path) -> int:
     manifest = load_manifest(root)
     if not manifest: print(json.dumps({"state": "STOPPED"})); return 0
-    required_services = tuple(manifest.get('required_services', ()))
+    required_services = manifest_required_service_names(manifest)
     alive = pid_alive(int(manifest["pid"])); gateway_ok, details = gateway_ready(int(manifest.get("gcs_port", 0)), required_services) if alive else (False, {})
     state = "READY" if alive and gateway_ok else "DEGRADED" if alive else "STOPPED"
     print(json.dumps({**manifest, "state": state, "pid_alive": alive, "gateway": details}, ensure_ascii=False, indent=2)); return 0
