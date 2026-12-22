@@ -2,7 +2,7 @@
 
 ## Status
 
-**PARTIAL / IN PROGRESS.** Source audit, KINEMATIC profiles, owned lifecycle, three browser-submitted T2-to-T1 missions, and a real Zone A exploration run are verified. The latest browser-triggered Zone A run completed map handover and a post-handover navigation leg. GCS-4 is still not PASS because the complete recovery matrix and several failure/recovery regressions remain unverified.
+**PARTIAL / IN PROGRESS.** Source audit, KINEMATIC profiles, owned lifecycle, browser-submitted T2-to-T1 missions, Zone A exploration and map handover, isolated RGB/odometry/TF recovery, archive recovery, and continuous recording load are verified. GCS-4 is still not PASS because the final coverage matrix contains outstanding demonstration and long-duration items.
 
 ## Completed
 
@@ -51,6 +51,7 @@
 - Isolated sensor recovery was verified with remapped relay topics in two KINEMATIC Gateway probes. Stopping the RGB relay made only `camera` stale and changed Gateway health to `false` while clock, odometry, Motion, and point cloud remained online. Restarting the relay restored RGB and health without restarting Gazebo or Motion. A separate Odometry relay probe made only `odom` stale with the other required sources online, then recovered after relay restart. Evidence is `docs/validation/evidence/gcs4/isolated_sensor_recovery_20261222.json`.
 - TF health is now an explicit required Gateway source. The Gateway checks `world -> camera_init` through its TF buffer and exposes `/tf` with the target frame and online state. An isolated probe using `GCS_TF_TARGET_FRAME=gcs4_missing_frame` returned `tf=false` and Gateway `ok=false` while camera, clock, odometry, Motion, and point cloud remained online. A normal `camera_init` probe returned `tf=true` and `ok=true`.
 - A continuous recording probe covered two consecutive T2→T1 KINEMATIC missions under one RGB recording session. Missions `gcs2_4c557ed8e84b4ac888184013dc4bee87` and `gcs2_2ed5577d125f45e4a2c3cf23f418e467` both completed, with 25 and 24 one-second health samples respectively. Recording stopped with HTTP `200` and produced a `6,926,848` byte MP4 asset. Evidence is `docs/validation/evidence/gcs4/two_mission_continuous_recording_20261222.json`.
+- The current requirement-by-requirement audit is captured in `docs/validation/evidence/gcs4/final_coverage_matrix_20261222.json`. It marks runtime profiles, exploration handover, repeated missions, composite pause/resume/record/report, isolated source recovery, archive restart, and idle stability as `PASS`; three complete demonstration recordings remain `NOT_RUN`, and the moving-recording workload remains `PARTIAL`.
 
 ## Risks and unresolved acceptance items
 

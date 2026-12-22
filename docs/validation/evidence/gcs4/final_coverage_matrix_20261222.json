@@ -1,0 +1,19 @@
+{
+  "generated_utc": "2026-12-22T16:00:00Z",
+  "scope": "GCS-4 KINEMATIC acceptance audit",
+  "status": "PARTIAL",
+  "items": [
+    {"id": "runtime_profiles", "status": "PASS", "evidence": ["lifecycle_health_gate_20261222.jsonl", "lifecycle_fixed_20261222_195701.jsonl"]},
+    {"id": "zone_a_exploration_handover", "status": "PASS", "evidence": ["zone_a_exploration_20261222_1341_handover_ready.json"]},
+    {"id": "zone_c_three_missions", "status": "PASS", "evidence": ["three_formal_zone_c_missions_20261222.json", "three_mission_load_20261222.json"]},
+    {"id": "pause_resume_record_report", "status": "PASS", "evidence": ["composite_mission_record_pause_resume_20261222.json"]},
+    {"id": "rgb_isolated_recovery", "status": "PASS", "evidence": ["isolated_sensor_recovery_20261222.json"]},
+    {"id": "odometry_isolated_recovery", "status": "PASS", "evidence": ["isolated_sensor_recovery_20261222.json"]},
+    {"id": "tf_health_failure_and_recovery", "status": "PASS", "evidence": ["isolated_sensor_recovery_20261222.json"]},
+    {"id": "gateway_archive_restart", "status": "PASS", "evidence": ["gateway_restart_archive_recovery_20261222.json"]},
+    {"id": "sixty_minute_idle_stability", "status": "PASS", "evidence": ["stability_60min_summary.json"]},
+    {"id": "three_complete_continuous_demonstration_recordings", "status": "NOT_RUN", "evidence": []},
+    {"id": "long_duration_moving_recording_workload", "status": "PARTIAL", "evidence": ["two_mission_continuous_recording_20261222.json"], "note": "Two missions and one continuous recording were run, but the requested long-duration workload was not completed."},
+    {"id": "px4_sitl_arm_offboard_real_flight", "status": "OUT_OF_SCOPE", "evidence": [], "note": "Explicitly excluded by the GCS-4 KINEMATIC safety boundary."}
+  ]
+}
