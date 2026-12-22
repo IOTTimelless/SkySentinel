@@ -1,3 +1,9 @@
+## GCS-4 统一运行入口基线（2026-12-22）
+
+- 新增 `config/runtime/zone_a_exploration.json` 和 `config/runtime/zone_c_inspection.json`，显式绑定场景、地图、Mission 配置、ROS Domain、Gazebo URI 和 Gateway 端口。
+- 新增 `scripts/skysentinel.sh` / `skysentinel_runtime.py`，提供 profile preflight、实例清单、Gateway/数据源 readiness、status 和只停止自身进程组的生命周期管理。
+- 记录当前完整系统启动边界。原 `scripts/bringup.sh` 仍是业务组合 Launch，不代表 Gazebo、Mapping、Navigation、Gateway 的完整编排。
+
 ## GCS-2 场景 B 与起降补充（2026-12-22）
 
 - 完成正式设备 T2、T1 的 KINEMATIC 多设备导航、实际到达和自主返航验证，感知识别结果保持 `NOT_RUN`。

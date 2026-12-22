@@ -1,0 +1,14 @@
+{
+  "profile": "zone_c_inspection",
+  "mode": "KINEMATIC",
+  "ros_domain_id": 204,
+  "gazebo_master_uri": "http://127.0.0.1:11604",
+  "gcs_port": 8769,
+  "map": "docs/validation/m2/tunnel.bt",
+  "mission_config": "drone_ws/src/sky_sentinel_mission/config/gcs2_zone_c_mission.yaml",
+  "spawn_world": [15.0, 18.5, 2.055],
+  "mission": true,
+  "exploration": false,
+  "expected_frame": "world",
+  "description": "Zone C industrial inspection. The tunnel map and mission manifest are bound together."
+}

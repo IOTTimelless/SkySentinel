@@ -1,0 +1,14 @@
+{
+  "profile": "zone_a_exploration",
+  "mode": "KINEMATIC",
+  "ros_domain_id": 205,
+  "gazebo_master_uri": "http://127.0.0.1:11605",
+  "gcs_port": 8770,
+  "map": "",
+  "mission_config": "",
+  "spawn_world": [4.0, 14.0, 1.505],
+  "mission": false,
+  "exploration": true,
+  "expected_frame": "world",
+  "description": "Zone A Mode A exploration with live mapping and map handover."
+}

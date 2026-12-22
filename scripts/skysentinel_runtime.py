@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Owned lifecycle entry point for SkySentinel KINEMATIC profiles."""
+from __future__ import annotations
+import argparse, json, os, signal, socket, subprocess, sys, time, urllib.request
+from pathlib import Path
+
+REQUIRED_SOURCES = ("clock", "motion", "odom", "camera")
+
+def read_profile(root: Path, name: str) -> dict:
+    path = root / "config" / "runtime" / f"{name}.json"
+    if not path.is_file(): raise SystemExit(f"profile not found: {path}")
+    try: data = json.loads(path.read_text())
+    except json.JSONDecodeError as exc: raise SystemExit(f"invalid profile JSON: {path}: {exc}")
+    if data.get("profile") != name or data.get("mode") != "KINEMATIC": raise SystemExit(f"profile {name} must declare matching KINEMATIC mode")
+    if bool(data.get("mission")) == bool(data.get("exploration")): raise SystemExit("profile must select exactly one of mission or exploration")
+    for key in ("ros_domain_id", "gcs_port", "gazebo_master_uri", "spawn_world"):
+        if key not in data: raise SystemExit(f"profile missing {key}: {path}")
+    for relative in (data.get("map", ""), data.get("mission_config", "")):
+        if relative and not (root / relative).is_file(): raise SystemExit(f"profile resource not found: {root / relative}")
+    return data
+
+def state_dir(root: Path) -> Path:
+    path = Path(os.environ.get("SKY_SENTINEL_RUNTIME_DIR", str(root / "logs" / "runtime")))
+    path.mkdir(parents=True, exist_ok=True); return path
+
+def manifest_path(root: Path) -> Path: return state_dir(root) / "instance.json"
+def load_manifest(root: Path):
+    path = manifest_path(root)
+    if not path.is_file(): return None
+    try: data = json.loads(path.read_text())
+    except json.JSONDecodeError: return None
+    return data if isinstance(data.get("pid"), int) else None
+
+def pid_alive(pid: int) -> bool:
+    try: os.kill(pid, 0); return True
+    except OSError: return False
+
+def port_free(port: int) -> bool:
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try: sock.bind(("127.0.0.1", port)); return True
+    except OSError: return False
+    finally: sock.close()
+
+def preflight(root: Path, profile: dict) -> int:
+    problems = []
+    underlay = Path(os.environ.get("SKY_SENTINEL_UNDERLAY_ROOT", "/workspace/mid360-uav-sim"))
+    if not (underlay / "drone_ws/install/setup.bash").is_file(): problems.append(f"underlay unavailable: {underlay}")
+    if not port_free(int(profile["gcs_port"])): problems.append(f"GCS port is occupied: {profile['gcs_port']}")
+    if not str(profile["gazebo_master_uri"]).startswith("http://127.0.0.1:"): problems.append("gazebo_master_uri must be loopback")
+    existing = load_manifest(root)
+    if existing and pid_alive(int(existing["pid"])): problems.append(f"owned instance already running: pid {existing['pid']}")
+    print(json.dumps({"profile": profile["profile"], "mode": profile["mode"], "problems": problems}, ensure_ascii=False, indent=2))
+    return 1 if problems else 0
+
+def gateway_ready(port: int):
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=2) as response: data = json.loads(response.read())
+        sources = data.get("sources", {}); fresh = all(name in sources for name in REQUIRED_SOURCES)
+        return bool(data.get("ok")) and fresh, data
+    except (OSError, ValueError, json.JSONDecodeError): return False, {}
+
+def start(root: Path, profile: dict) -> int:
+    if preflight(root, profile): return 2
+    runtime = state_dir(root); log_dir = runtime / f"{profile['profile']}_{time.strftime('%Y%m%d_%H%M%S')}"; log_dir.mkdir(parents=True, exist_ok=True)
+    env = os.environ.copy(); env.update({"ROS_DOMAIN_ID": str(profile["ros_domain_id"]), "ROS_LOCALHOST_ONLY": "1", "GAZEBO_MASTER_URI": profile["gazebo_master_uri"], "GCS_MODE": "KINEMATIC", "GCS_PORT": str(profile["gcs_port"]), "GCS_RUN_DIR": str(log_dir), "PYTHONUNBUFFERED": "1"})
+    command_parts = ["python3 scripts/gcs2_kinematic_start.py", "--log-dir", str(log_dir)]
+    if profile["mission"]: command_parts += ["--mission", "--mission-config", str(root / profile["mission_config"]), "--map", str(root / profile["map"])]
+    else: command_parts += ["--exploration"]
+    command_parts += ["--spawn-world", *[str(value) for value in profile["spawn_world"]]]
+    command = ["bash", "-lc", "source scripts/env.sh && exec " + " ".join(command_parts)]
+    output = (log_dir / "supervisor.log").open("w", encoding="utf-8")
+    proc = subprocess.Popen(command, cwd=root, env=env, stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
+    manifest = {"pid": proc.pid, "profile": profile["profile"], "mode": "KINEMATIC", "ros_domain_id": profile["ros_domain_id"], "gazebo_master_uri": profile["gazebo_master_uri"], "gcs_port": profile["gcs_port"], "log_dir": str(log_dir), "started_at": time.time(), "command": command}
+    manifest_path(root).write_text(json.dumps(manifest, indent=2) + "\n")
+    deadline = time.monotonic() + 60; ready = False; details = {}
+    while time.monotonic() < deadline and proc.poll() is None:
+        ready, details = gateway_ready(int(profile["gcs_port"]))
+        if ready: break
+        time.sleep(1)
+    manifest["state"] = "READY" if ready else "ERROR"; manifest["ready_at"] = time.time() if ready else None; manifest_path(root).write_text(json.dumps(manifest, indent=2) + "\n")
+    print(json.dumps({"state": manifest["state"], "pid": proc.pid, "profile": profile["profile"], "log_dir": str(log_dir), "gateway": details}, ensure_ascii=False))
+    if not ready: stop(root); return 1
+    return 0
+
+def status(root: Path) -> int:
+    manifest = load_manifest(root)
+    if not manifest: print(json.dumps({"state": "STOPPED"})); return 0
+    alive = pid_alive(int(manifest["pid"])); gateway_ok, details = gateway_ready(int(manifest.get("gcs_port", 0))) if alive else (False, {})
+    state = "READY" if alive and gateway_ok else "DEGRADED" if alive else "STOPPED"
+    print(json.dumps({**manifest, "state": state, "pid_alive": alive, "gateway": details}, ensure_ascii=False, indent=2)); return 0
+
+def stop(root: Path) -> int:
+    manifest = load_manifest(root)
+    if not manifest or not pid_alive(int(manifest["pid"])): manifest_path(root).unlink(missing_ok=True); print(json.dumps({"state": "STOPPED"})); return 0
+    pid = int(manifest["pid"])
+    try: os.killpg(pid, signal.SIGINT)
+    except ProcessLookupError: pass
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline and pid_alive(pid): time.sleep(.25)
+    if pid_alive(pid): os.killpg(pid, signal.SIGTERM)
+    manifest_path(root).unlink(missing_ok=True); print(json.dumps({"state": "STOPPED", "pid": pid})); return 0
+
+def main() -> int:
+    parser = argparse.ArgumentParser(); parser.add_argument("--repo-root", type=Path, required=True); parser.add_argument("command", choices=("preflight", "start", "status", "stop")); parser.add_argument("--profile", default="zone_c_inspection"); args = parser.parse_args(); root = args.repo_root.resolve()
+    if args.command in ("preflight", "start"): profile = read_profile(root, args.profile)
+    else: profile = None
+    return {"preflight": lambda: preflight(root, profile), "start": lambda: start(root, profile), "status": lambda: status(root), "stop": lambda: stop(root)}[args.command]()
+
+if __name__ == "__main__": raise SystemExit(main())
