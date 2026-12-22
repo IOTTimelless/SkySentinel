@@ -657,12 +657,19 @@ def module_health(data, services, ros_available=ROS):
    online = online and services.get(service, False)
   return {'status': 'online' if online else 'offline',
           'sources': items, 'service': service}
+ def combined_any(names, service=None):
+  items = [source(name) for name in names]
+  online = any(item['status'] == 'online' for item in items)
+  if service is not None:
+   online = online and services.get(service, False)
+  return {'status': 'online' if online else 'offline',
+          'sources': items, 'service': service}
  modules = {
   'gazebo': source('clock'),
   'mid360': source('pointcloud'),
   'fast_lio': combined(('odom', 'tf')),
   'navigation': combined(('map_slice',), 'plan_route'),
-  'mission': combined(('mission', 'mission_state'), 'mission_trigger'),
+  'mission': combined_any(('mission', 'mission_state'), 'mission_trigger'),
   'perception': combined(('camera', 'camera_info'), 'inspect_device'),
   'imu': {'status': 'unavailable', 'reason': 'no independent IMU topic observed by gateway'},
   'sse': {'status': 'online' if sse_clients else 'idle', 'clients': sse_clients},

@@ -26,6 +26,14 @@ class GatewayContractTest(unittest.TestCase):
   self.assertEqual(modules['perception']['status'], 'online')
   self.assertEqual(modules['imu']['status'], 'unavailable')
   self.assertEqual(modules['sse']['status'], 'idle')
+ def test_mission_health_accepts_state_source_before_first_summary(self):
+  from apps.ground_station.gateway.gateway import module_health
+  data = {'sources': {
+   'mission_state': {'online': True, 'topic': '/sky_sentinel/mission/state', 'age_s': 0.2},
+   'mission': {'online': False, 'topic': None, 'age_s': None},
+  }}
+  modules = module_health(data, {'mission_trigger': True}, ros_available=True)
+  self.assertEqual(modules['mission']['status'], 'online')
 
  def test_health_requires_fresh_required_sources_and_healthy_motion(self):
   from apps.ground_station.gateway.gateway import gateway_health
