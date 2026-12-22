@@ -52,6 +52,7 @@
 - TF health is now an explicit required Gateway source. The Gateway checks `world -> camera_init` through its TF buffer and exposes `/tf` with the target frame and online state. An isolated probe using `GCS_TF_TARGET_FRAME=gcs4_missing_frame` returned `tf=false` and Gateway `ok=false` while camera, clock, odometry, Motion, and point cloud remained online. A normal `camera_init` probe returned `tf=true` and `ok=true`.
 - A continuous recording probe covered two consecutive T2→T1 KINEMATIC missions under one RGB recording session. Missions `gcs2_4c557ed8e84b4ac888184013dc4bee87` and `gcs2_2ed5577d125f45e4a2c3cf23f418e467` both completed, with 25 and 24 one-second health samples respectively. Recording stopped with HTTP `200` and produced a `6,926,848` byte MP4 asset. Evidence is `docs/validation/evidence/gcs4/two_mission_continuous_recording_20261222.json`.
 - The current requirement-by-requirement audit is captured in `docs/validation/evidence/gcs4/final_coverage_matrix_20261222.json`. It marks runtime profiles, exploration handover, repeated missions, composite pause/resume/record/report, isolated source recovery, archive restart, and idle stability as `PASS`; three complete demonstration recordings remain `NOT_RUN`, and the moving-recording workload remains `PARTIAL`.
+- Commit `d7071d5` adds a source-backed `/api/health.modules` view for Gazebo clock, Mid-360 point cloud, FAST-LIO odometry/TF, Navigation, Mission, Perception, SSE clients, and ArchiveStore. The independent IMU source is explicitly reported as `unavailable` because the Gateway has no subscribed IMU topic. This improves diagnostics but does not replace the missing integrated workload or demonstration recordings.
 
 ## Risks and unresolved acceptance items
 
@@ -64,7 +65,7 @@ The earlier Zone A map handover failure is superseded by the latest browser-trig
 
 - A 60-minute integrated run combining idle monitoring, navigation, inspection, RGB recording, pause/resume, report generation, browser reconnect, and performance sampling is not evidenced.
 - The Zone A exploration recording and the Zone C anomaly/review/recovery recording are not available as complete continuous videos.
-- The current health contract does not expose independent Gazebo, Mid-360, IMU, FAST-LIO, Navigation, Mission, Perception, SSE, and ArchiveStore health fields with unified UI explanations.
+- The current health contract now exposes source-backed module fields for Gazebo, Mid-360, FAST-LIO, Navigation, Mission, Perception, SSE, and ArchiveStore. IMU remains explicitly `unavailable` because no independent IMU topic is observed by the Gateway, and the frontend UI has not yet been verified against a restarted Gateway carrying the new fields.
 - Underlay exit-code and dependency-chain evidence for `traj_server`, `waypoint_generator`, and `fuel_input_bridge` is missing.
 - Media-loss, archive-write failure, SQLite failure, partial-task recovery, and injected path-timeout evidence are incomplete.
 - A fresh git-archive checkout built all 10 Overlay packages and completed an isolated profile preflight, READY, status, and STOP run on dedicated ROS/Gazebo/HTTP identifiers. Evidence is docs/validation/evidence/gcs4/fresh_checkout_build_20261223.json.

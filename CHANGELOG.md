@@ -241,3 +241,7 @@
 - 新增 gcs2_kinematic_start.py --mission-config，使 Mission、Gateway 和任务清单使用同一配置，未关闭安全包络或绕过 Navigation。
 - 完成三轮 T2→T1 KINEMATIC 自动巡检，T1/T2 实际识别、媒体归档、SQLite 任务关联和 Gateway 重启恢复通过。
 - 记录 120 秒 RGB 静止采样和真实浏览器截图。回环链路的 /events 长连接、RGB 运动/录像专项采样及异常复核仍为 BLOCKED/NOT RUN，详见 docs/validation/GCS-3_R2_final_validation.md。
+
+## GCS-4 module health diagnostics (2026-12-23)
+
+- Gateway `/api/health` now exposes source-backed module status and explicit unavailable measurements, with regression coverage. Commit `d7071d5`.
