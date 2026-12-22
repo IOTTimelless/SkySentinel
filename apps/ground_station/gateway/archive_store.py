@@ -1,0 +1,219 @@
+"""Small, dependency-free persistent store for GCS-3 inspection evidence.
+
+The store is deliberately independent from rclpy so it can be tested and used by
+the HTTP gateway without making the browser or ROS nodes own archive semantics.
+"""
+from __future__ import annotations
+
+import hashlib
+import html
+import json
+import mimetypes
+import sqlite3
+import threading
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Mapping, Optional
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+
+
+class ArchiveStore:
+    """SQLite metadata plus content-addressed media files.
+
+    `record_id` values are caller supplied and unique, making retries idempotent.
+    Existing media is never overwritten with different bytes.
+    """
+
+    def __init__(self, root: str | Path):
+        self.root = Path(root).expanduser().resolve()
+        self.media_dir = self.root / "media"
+        self.report_dir = self.root / "reports"
+        self.media_dir.mkdir(parents=True, exist_ok=True)
+        self.report_dir.mkdir(parents=True, exist_ok=True)
+        self.db_path = self.root / "archive.sqlite3"
+        self._lock = threading.RLock()
+        self._db = sqlite3.connect(self.db_path, check_same_thread=False)
+        self._db.row_factory = sqlite3.Row
+        self._db.execute("PRAGMA journal_mode=WAL")
+        self._db.execute("PRAGMA foreign_keys=ON")
+        self._create_schema()
+
+    def _create_schema(self) -> None:
+        with self._db:
+            self._db.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS mission_records (
+                    mission_id TEXT PRIMARY KEY, started_utc TEXT NOT NULL,
+                    ended_utc TEXT, ros_start REAL, ros_end REAL,
+                    status TEXT NOT NULL, source_mode TEXT NOT NULL,
+                    metadata_json TEXT NOT NULL DEFAULT '{}'
+                );
+                CREATE TABLE IF NOT EXISTS inspection_records (
+                    inspection_id TEXT PRIMARY KEY, mission_id TEXT,
+                    device_id TEXT NOT NULL, device_type TEXT NOT NULL,
+                    started_utc TEXT NOT NULL, ended_utc TEXT,
+                    status TEXT NOT NULL, diagnostic_status TEXT,
+                    confidence REAL, result_json TEXT NOT NULL DEFAULT '{}',
+                    FOREIGN KEY(mission_id) REFERENCES mission_records(mission_id)
+                );
+                CREATE TABLE IF NOT EXISTS media_assets (
+                    asset_id TEXT PRIMARY KEY, mission_id TEXT,
+                    inspection_id TEXT, kind TEXT NOT NULL, path TEXT NOT NULL,
+                    sha256 TEXT NOT NULL, size_bytes INTEGER NOT NULL,
+                    mime_type TEXT NOT NULL, ros_time REAL, captured_utc TEXT NOT NULL,
+                    monotonic_ns INTEGER, frame_id TEXT, width INTEGER, height INTEGER,
+                    duration_sec REAL, metadata_json TEXT NOT NULL DEFAULT '{}',
+                    UNIQUE(sha256, kind),
+                    FOREIGN KEY(mission_id) REFERENCES mission_records(mission_id),
+                    FOREIGN KEY(inspection_id) REFERENCES inspection_records(inspection_id)
+                );
+                CREATE TABLE IF NOT EXISTS detection_results (
+                    result_id TEXT PRIMARY KEY, inspection_id TEXT NOT NULL,
+                    asset_id TEXT, detected_type TEXT NOT NULL, device_state TEXT NOT NULL,
+                    anomaly_type TEXT NOT NULL, confidence REAL NOT NULL,
+                    result_json TEXT NOT NULL, created_utc TEXT NOT NULL,
+                    FOREIGN KEY(inspection_id) REFERENCES inspection_records(inspection_id),
+                    FOREIGN KEY(asset_id) REFERENCES media_assets(asset_id)
+                );
+                CREATE TABLE IF NOT EXISTS review_records (
+                    review_id TEXT PRIMARY KEY, inspection_id TEXT NOT NULL,
+                    reviewer TEXT NOT NULL, decision TEXT NOT NULL, comment TEXT,
+                    created_utc TEXT NOT NULL, FOREIGN KEY(inspection_id) REFERENCES inspection_records(inspection_id)
+                );
+                CREATE TABLE IF NOT EXISTS event_records (
+                    event_id TEXT PRIMARY KEY, mission_id TEXT, inspection_id TEXT,
+                    event_type TEXT NOT NULL, event_utc TEXT NOT NULL,
+                    ros_time REAL, monotonic_ns INTEGER, payload_json TEXT NOT NULL,
+                    FOREIGN KEY(mission_id) REFERENCES mission_records(mission_id),
+                    FOREIGN KEY(inspection_id) REFERENCES inspection_records(inspection_id)
+                );
+                """
+            )
+
+    def close(self) -> None:
+        with self._lock:
+            self._db.close()
+
+    def upsert_mission(self, mission_id: str, *, status: str = "RUNNING", source_mode: str = "KINEMATIC", ros_time: Optional[float] = None, metadata: Optional[Mapping[str, Any]] = None) -> None:
+        with self._lock, self._db:
+            self._db.execute(
+                """INSERT INTO mission_records(mission_id,started_utc,ros_start,status,source_mode,metadata_json)
+                   VALUES(?,?,?,?,?,?) ON CONFLICT(mission_id) DO UPDATE SET status=excluded.status, metadata_json=excluded.metadata_json""",
+                (mission_id, utc_now(), ros_time, status, source_mode, json.dumps(metadata or {}, ensure_ascii=False)),
+            )
+
+    def finish_mission(self, mission_id: str, status: str, ros_time: Optional[float] = None) -> None:
+        with self._lock, self._db:
+            self._db.execute("UPDATE mission_records SET status=?,ended_utc=?,ros_end=? WHERE mission_id=?", (status, utc_now(), ros_time, mission_id))
+
+    def upsert_inspection(self, inspection_id: str, *, mission_id: Optional[str], device_id: str, device_type: str, status: str, result: Optional[Mapping[str, Any]] = None, diagnostic_status: str = "UNKNOWN", confidence: float = 0.0) -> None:
+        with self._lock, self._db:
+            self._db.execute(
+                """INSERT INTO inspection_records(inspection_id,mission_id,device_id,device_type,started_utc,status,diagnostic_status,confidence,result_json)
+                   VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(inspection_id) DO UPDATE SET status=excluded.status,ended_utc=excluded.ended_utc,diagnostic_status=excluded.diagnostic_status,confidence=excluded.confidence,result_json=excluded.result_json""",
+                (inspection_id, mission_id, device_id, device_type, utc_now(), status, diagnostic_status, float(confidence), json.dumps(result or {}, ensure_ascii=False)),
+            )
+            self._db.execute("UPDATE inspection_records SET ended_utc=? WHERE inspection_id=? AND status IN ('COMPLETED','FAILED','ANOMALY_DETECTED','REVIEWED')", (utc_now(), inspection_id))
+
+    def add_media(self, data: bytes, *, kind: str, mission_id: Optional[str] = None, inspection_id: Optional[str] = None, extension: str = ".bin", mime_type: Optional[str] = None, ros_time: Optional[float] = None, monotonic_ns: Optional[int] = None, frame_id: str = "", width: Optional[int] = None, height: Optional[int] = None, duration_sec: Optional[float] = None, metadata: Optional[Mapping[str, Any]] = None, asset_id: Optional[str] = None) -> dict[str, Any]:
+        digest = hashlib.sha256(data).hexdigest()
+        extension = extension if extension.startswith(".") else "." + extension
+        path = self.media_dir / f"{digest}{extension}"
+        with self._lock:
+            if path.exists() and path.read_bytes() != data:
+                raise IOError("content-addressed media collision")
+            if not path.exists():
+                path.write_bytes(data)
+            asset_id = asset_id or f"asset_{digest[:20]}"
+            mime_type = mime_type or mimetypes.guess_type(str(path))[0] or "application/octet-stream"
+            with self._db:
+                try:
+                    self._db.execute(
+                        """INSERT INTO media_assets(asset_id,mission_id,inspection_id,kind,path,sha256,size_bytes,mime_type,ros_time,captured_utc,monotonic_ns,frame_id,width,height,duration_sec,metadata_json)
+                           VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(asset_id) DO NOTHING""",
+                        (asset_id, mission_id, inspection_id, kind, str(path), digest, len(data), mime_type, ros_time, utc_now(), monotonic_ns, frame_id, width, height, duration_sec, json.dumps(metadata or {}, ensure_ascii=False)),
+                    )
+                except sqlite3.IntegrityError:
+                    existing = self._db.execute("SELECT asset_id FROM media_assets WHERE sha256=? AND kind=?", (digest, kind)).fetchone()
+                    if existing:
+                        asset_id = existing["asset_id"]
+                    else:
+                        raise
+        return {"asset_id": asset_id, "path": str(path), "sha256": digest, "size_bytes": len(data), "mime_type": mime_type}
+
+    def add_detection(self, inspection_id: str, result: Mapping[str, Any], asset_id: Optional[str] = None) -> str:
+        result_id = str(result.get("result_id") or f"result_{uuid.uuid4().hex}")
+        with self._lock, self._db:
+            self._db.execute(
+                "INSERT OR IGNORE INTO detection_results(result_id,inspection_id,asset_id,detected_type,device_state,anomaly_type,confidence,result_json,created_utc) VALUES(?,?,?,?,?,?,?,?,?)",
+                (result_id, inspection_id, asset_id, str(result.get("device_type", "unknown")), str(result.get("device_state", "UNKNOWN")), str(result.get("anomaly_type", "UNKNOWN")), float(result.get("confidence", 0.0)), json.dumps(dict(result), ensure_ascii=False), utc_now()),
+            )
+        return result_id
+
+    def add_review(self, inspection_id: str, reviewer: str, decision: str, comment: str = "") -> str:
+        review_id = f"review_{uuid.uuid4().hex}"
+        with self._lock, self._db:
+            self._db.execute("INSERT INTO review_records VALUES(?,?,?,?,?,?)", (review_id, inspection_id, reviewer, decision, comment, utc_now()))
+        return review_id
+
+    def add_event(self, event_type: str, payload: Mapping[str, Any], *, mission_id: Optional[str] = None, inspection_id: Optional[str] = None, ros_time: Optional[float] = None, monotonic_ns: Optional[int] = None) -> str:
+        event_id = f"event_{uuid.uuid4().hex}"
+        with self._lock, self._db:
+            self._db.execute("INSERT INTO event_records VALUES(?,?,?,?,?,?,?)", (event_id, mission_id, inspection_id, event_type, utc_now(), ros_time, monotonic_ns, json.dumps(dict(payload), ensure_ascii=False)))
+        return event_id
+
+    def list_missions(self) -> list[dict[str, Any]]:
+        with self._lock:
+            return [dict(row) for row in self._db.execute("SELECT * FROM mission_records ORDER BY started_utc DESC")]
+
+    def mission(self, mission_id: str) -> dict[str, Any]:
+        with self._lock:
+            mission = self._db.execute("SELECT * FROM mission_records WHERE mission_id=?", (mission_id,)).fetchone()
+            if not mission:
+                raise KeyError(mission_id)
+            inspections = [dict(row) for row in self._db.execute("SELECT * FROM inspection_records WHERE mission_id=? ORDER BY started_utc", (mission_id,))]
+            for item in inspections:
+                item["media"] = [dict(row) for row in self._db.execute("SELECT * FROM media_assets WHERE inspection_id=?", (item["inspection_id"],))]
+                item["detections"] = [dict(row) for row in self._db.execute("SELECT * FROM detection_results WHERE inspection_id=?", (item["inspection_id"],))]
+                item["reviews"] = [dict(row) for row in self._db.execute("SELECT * FROM review_records WHERE inspection_id=? ORDER BY created_utc", (item["inspection_id"],))]
+            result = dict(mission)
+            result["metadata"] = json.loads(result.pop("metadata_json") or "{}")
+            result["inspections"] = inspections
+            result["events"] = [dict(row) for row in self._db.execute("SELECT * FROM event_records WHERE mission_id=? ORDER BY event_utc", (mission_id,))]
+            return result
+
+    def integrity_scan(self) -> list[dict[str, Any]]:
+        issues = []
+        with self._lock:
+            for row in self._db.execute("SELECT asset_id,path,sha256,size_bytes FROM media_assets"):
+                path = Path(row["path"])
+                if not path.is_file():
+                    issues.append({"asset_id": row["asset_id"], "issue": "missing_file", "path": str(path)})
+                    continue
+                digest = hashlib.sha256(path.read_bytes()).hexdigest()
+                if digest != row["sha256"] or path.stat().st_size != row["size_bytes"]:
+                    issues.append({"asset_id": row["asset_id"], "issue": "hash_or_size_mismatch", "path": str(path)})
+        return issues
+
+    def media_path(self, asset_id: str) -> Path:
+        with self._lock:
+            row = self._db.execute("SELECT path FROM media_assets WHERE asset_id=?", (asset_id,)).fetchone()
+        if not row:
+            raise KeyError(asset_id)
+        path = Path(row["path"]).resolve()
+        if self.media_dir not in path.parents:
+            raise ValueError("media path escaped archive root")
+        return path
+
+    def write_report(self, mission_id: str) -> Path:
+        data = self.mission(mission_id)
+        safe = html.escape
+        rows = "".join(f"<tr><td>{safe(i['device_id'])}</td><td>{safe(i['device_type'])}</td><td>{safe(i['status'])}</td><td>{safe(i.get('diagnostic_status') or '')}</td><td>{float(i.get('confidence') or 0):.2f}</td></tr>" for i in data["inspections"])
+        out = self.report_dir / f"{mission_id}.html"
+        out.write_text(f"<!doctype html><meta charset='utf-8'><title>SkySentinel {safe(mission_id)}</title><h1>{safe(mission_id)}</h1><p>Status: {safe(data['status'])}</p><table><tr><th>Device</th><th>Type</th><th>Status</th><th>Diagnostic</th><th>Confidence</th></tr>{rows}</table>", encoding="utf-8")
+        (self.report_dir / f"{mission_id}.json").write_text(json.dumps(data, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
+        return out

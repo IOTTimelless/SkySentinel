@@ -26,15 +26,27 @@ try:
  from std_msgs.msg import String
  from sky_sentinel_msgs.msg import MotionStatus, MissionSummary, NavigationMapSlice
  from sky_sentinel_msgs.srv import ExecutePath, MotionCommand, TriggerMission, PlanRoute, ExplorationCommand
+ from sky_sentinel_msgs.srv import InspectDevice
  ROS=True
 except Exception:
  ROS=False
+try:
+ import cv2
+ import numpy as np
+except Exception:
+ cv2 = None
+ np = None
+try:
+ from .archive_store import ArchiveStore
+except ImportError:
+ from archive_store import ArchiveStore
 BaseNode = Node if ROS else object
 MODE = os.environ.get('GCS_MODE', 'OBSERVE_ONLY').upper()
 ROOT=Path(__file__).resolve().parents[1]; FRONTEND=ROOT/'frontend'; lock=threading.RLock()
 camera_frame = None
 state={'schema_version':'gcs.state.v1','gateway':{'mode':MODE,'source':'sky_sentinel_gcs_gateway','started_at':time.time()},'motion':None,'odom':None,'trajectory':[],'pointcloud':None,'camera':{'available':False},'mission':None,'mission_state':None,'exploration':None,'mission_targets':[],'health':{},'sources':{}}
 bridge = None
+archive = None
 def stamp(msg):
  h=getattr(msg,'header',None); s=getattr(h,'stamp',None)
  return float(s.sec)+float(s.nanosec)*1e-9 if s else None
@@ -66,6 +78,7 @@ class GatewayNode(BaseNode):
   self.mission_client = self.create_client(TriggerMission, '/sky_sentinel/mission/trigger')
   self.plan_client = self.create_client(PlanRoute, '/sky_sentinel/navigation/plan_route')
   self.explore_client = self.create_client(ExplorationCommand, '/sky_sentinel/mode_a/command')
+  self.inspect_client = self.create_client(InspectDevice, '/sky_sentinel/perception/inspect_device')
   self.create_subscription(MotionStatus,'/sky_sentinel/motion/status',self.motion,10)
   self.create_subscription(NavigationMapSlice, '/sky_sentinel/navigation/map_slice', self.map_slice, 1)
   self.create_subscription(Odometry,'/Odometry',self.odom,10)
@@ -85,6 +98,7 @@ class GatewayNode(BaseNode):
   self.commands = {}
   self.kinematic_cfg = cfg
   self.mission_future = None
+  self.recording = None
   self.home = None
   if configured_home := os.environ.get('GCS_HOME_WORLD'):
    coordinates = [float(value) for value in configured_home.split(',')]
@@ -94,6 +108,8 @@ class GatewayNode(BaseNode):
   with lock:
    state['gateway']['vertical_pad'] = MODE == 'KINEMATIC' and os.getenv('GCS_VERTICAL_PAD') == '1'
    state['gateway']['return_home_available'] = MODE == 'KINEMATIC' and self.home is not None
+  global archive
+  archive = ArchiveStore(os.getenv('GCS_ARCHIVE_DIR', str(ROOT.parent / 'logs' / 'gcs3_archive')))
  def map_slice(self, message):
   grid = message.grid
   width, height = grid.info.width, grid.info.height
@@ -435,6 +451,96 @@ class GatewayNode(BaseNode):
     disable.command = 'DISABLE_EXTERNAL_TRAJ'
     self._wait(self.command_client, disable)
    return result
+ def _camera_jpeg(self):
+  with lock:
+   source = state['sources'].get('camera')
+   meta = dict(state['camera'])
+   raw = camera_frame
+  if not raw or not source or time.monotonic() - source['received_monotonic'] >= 2:
+   raise ControlRejection('camera frame is missing or stale')
+  if cv2 is None or np is None:
+   raise ControlRejection('opencv is unavailable in Gateway runtime')
+  try:
+   channels = 3
+   arr = np.frombuffer(raw, dtype=np.uint8).reshape((int(meta['height']), int(meta['step'])))[:, :int(meta['width']) * channels]
+   bgr = arr.reshape((int(meta['height']), int(meta['width']), channels))
+   ok, encoded = cv2.imencode('.jpg', bgr, [int(cv2.IMWRITE_JPEG_QUALITY), 92])
+   if not ok:
+    raise ValueError('jpeg_encode_failed')
+   return bytes(encoded), meta, source
+  except (ValueError, TypeError) as exc:
+   raise ControlRejection(f'camera frame cannot be encoded: {exc}') from exc
+ def payload_record_start(self, payload):
+  if self.recording is not None:
+   raise ControlRejection('recording is already active')
+  if cv2 is None or np is None:
+   raise ControlRejection('opencv is unavailable in Gateway runtime')
+  with lock:
+   meta = dict(state['camera']); source = dict(state['sources'].get('camera') or {})
+  if not meta.get('available') or not source:
+   raise ControlRejection('camera frame is missing')
+  root = archive.root if archive else Path(os.getenv('GCS_ARCHIVE_DIR', str(ROOT.parent / 'logs' / 'gcs3_archive')))
+  tmp = root / 'recording.tmp.mp4'; tmp.parent.mkdir(parents=True, exist_ok=True)
+  writer = cv2.VideoWriter(str(tmp), cv2.VideoWriter_fourcc(*'mp4v'), float(payload.get('fps', 10.0)), (int(meta['width']), int(meta['height'])))
+  if not writer.isOpened():
+   raise ControlRejection('video_writer_unavailable')
+  stop = threading.Event()
+  def run():
+   last_seq = -1
+   while not stop.is_set():
+    with lock:
+     current = camera_frame; current_source = dict(state['sources'].get('camera') or {}); current_meta = dict(state['camera'])
+    seq = current_source.get('sequence', -1)
+    if current and seq != last_seq and current_meta.get('width') == meta.get('width') and current_meta.get('height') == meta.get('height'):
+     try:
+      arr = np.frombuffer(current, dtype=np.uint8).reshape((int(current_meta['height']), int(current_meta['step'])))[:, :int(current_meta['width'])*3]
+      writer.write(arr.reshape((int(current_meta['height']), int(current_meta['width']), 3))); last_seq = seq
+     except (ValueError, TypeError):
+      pass
+    time.sleep(0.02)
+   writer.release()
+  thread = threading.Thread(target=run, daemon=True); self.recording = {'stop': stop, 'thread': thread, 'path': tmp, 'started': time.monotonic(), 'meta': meta}; thread.start()
+  return {'recording': True, 'path': str(tmp), 'started_monotonic_ns': time.monotonic_ns()}
+ def payload_record_stop(self, payload):
+  if self.recording is None:
+   raise ControlRejection('recording is not active')
+  rec = self.recording; self.recording = None; rec['stop'].set(); rec['thread'].join(timeout=3.0)
+  if not rec['path'].is_file() or rec['path'].stat().st_size == 0:
+   raise ControlRejection('recording produced no media')
+  data = rec['path'].read_bytes(); rec['path'].unlink(missing_ok=True)
+  asset = archive.add_media(data, kind='video', mission_id=payload.get('mission_id'), extension='.mp4', mime_type='video/mp4', duration_sec=max(0.0, time.monotonic() - rec['started']), width=rec['meta'].get('width'), height=rec['meta'].get('height'), metadata={'source_topic': '/drone/camera/image_raw'})
+  archive.add_event('recording_stopped', {'asset_id': asset['asset_id']}, mission_id=payload.get('mission_id'), monotonic_ns=time.monotonic_ns())
+  return {'recording': False, 'asset': asset}
+ def payload_capture(self, payload):
+  if not isinstance(payload, dict):
+   raise ValueError('expected an object')
+  jpeg, meta, source = self._camera_jpeg()
+  mission_id = str(payload.get('mission_id') or '') or None
+  inspection_id = str(payload.get('inspection_id') or f"manual_{uuid.uuid4().hex}")
+  device_id = str(payload.get('device_id') or 'UNASSIGNED')
+  device_type = str(payload.get('device_type') or 'unknown')
+  if archive is None:
+   raise ControlRejection('archive store is unavailable')
+  asset = archive.add_media(jpeg, kind='raw_image', mission_id=mission_id, inspection_id=inspection_id, extension='.jpg', mime_type='image/jpeg', ros_time=source.get('ros_time'), monotonic_ns=int(source.get('received_monotonic', time.monotonic()) * 1e9), frame_id=source.get('frame_id',''), width=meta.get('width'), height=meta.get('height'), metadata={'source_topic': source.get('topic')})
+  archive.upsert_inspection(inspection_id, mission_id=mission_id, device_id=device_id, device_type=device_type, status='CAPTURED', result={'asset_id': asset['asset_id']})
+  archive.add_event('manual_capture', {'asset_id': asset['asset_id']}, mission_id=mission_id, inspection_id=inspection_id, ros_time=source.get('ros_time'), monotonic_ns=int(time.monotonic_ns()))
+  response = {'inspection_id': inspection_id, 'asset': asset, 'source': {'topic': source.get('topic'), 'ros_time': source.get('ros_time'), 'frame_id': source.get('frame_id')}}
+  if bool(payload.get('inspect')):
+   if not ROS or not self.inspect_client.wait_for_service(timeout_sec=1.0):
+    response['inspection'] = {'success': False, 'message': 'perception_service_unavailable'}
+   else:
+    request = InspectDevice.Request(); request.inspection_id = inspection_id; request.device_id = device_id; request.expected_device_type = device_type; request.save_artifacts = False; request.output_dir = ''
+    future = self.inspect_client.call_async(request); deadline = time.monotonic() + 8.0
+    while not future.done() and time.monotonic() < deadline: time.sleep(0.02)
+    if not future.done():
+     response['inspection'] = {'success': False, 'message': 'perception_timeout'}
+    else:
+     result = future.result(); msg = result.result
+     result_data = {'inspection_id': msg.inspection_id, 'device_id': msg.device_id, 'device_type': msg.device_type, 'detection_status': msg.detection_status, 'device_state': msg.device_state, 'anomaly_type': msg.anomaly_type, 'diagnostic_status': msg.diagnostic_status, 'confidence': float(msg.confidence), 'diagnostic_message': msg.diagnostic_message, 'image_timestamp_sec': float(msg.image_timestamp.sec) + float(msg.image_timestamp.nanosec) * 1e-9}
+     archive.upsert_inspection(inspection_id, mission_id=mission_id, device_id=device_id, device_type=device_type, status='ANOMALY_DETECTED' if msg.device_state == 'ABNORMAL' else 'COMPLETED' if result.success else 'FAILED', result=result_data, diagnostic_status=msg.diagnostic_status, confidence=msg.confidence)
+     archive.add_detection(inspection_id, result_data, asset['asset_id'])
+     response['inspection'] = {'success': bool(result.success), 'message': result.message, 'result': result_data}
+  return response
 def snapshot():
  with lock:
   data = deepcopy(state)
@@ -468,6 +574,18 @@ class Handler(BaseHTTPRequestHandler):
    data = snapshot()
    return self.send_json({'targets':data['mission_targets'],'source':data.get('mission_target_source')})
   if self.path=='/api/health': return self.send_json({'ok':True,'mode':MODE,'ros':ROS,'sources':snapshot()['sources']})
+  if self.path=='/api/archive/missions': return self.send_json({'missions': archive.list_missions() if archive else []})
+  if self.path.startswith('/api/archive/mission/'):
+   mission_id = self.path.rsplit('/', 1)[-1]
+   try: return self.send_json(archive.mission(mission_id))
+   except KeyError: return self.send_json({'error':'mission_not_found'}, 404)
+  if self.path=='/api/archive/integrity': return self.send_json({'issues': archive.integrity_scan() if archive else [{'issue':'archive_unavailable'}]})
+  if self.path.startswith('/api/archive/media/'):
+   try:
+    path = archive.media_path(self.path.rsplit('/', 1)[-1])
+    data = path.read_bytes(); self.send_response(200); self.send_header('Content-Type', 'application/octet-stream'); self.send_header('Content-Length', str(len(data))); self.end_headers(); self.wfile.write(data); return
+   except (KeyError, OSError, ValueError):
+    return self.send_json({'error':'media_not_found'}, 404)
   if self.path=='/api/camera/frame':
    with lock:
     source = state['sources'].get('camera')
@@ -506,7 +624,7 @@ class Handler(BaseHTTPRequestHandler):
   self.send_error(404)
  def do_POST(self):
   if not self.loopback_host(): return self.send_json({'error':'loopback Host required'}, 403)
-  if self.path not in ('/api/control/command','/api/control/path','/api/control/mission','/api/plan/path','/api/control/exploration'):
+  if self.path not in ('/api/control/command','/api/control/path','/api/control/mission','/api/plan/path','/api/control/exploration','/api/payload/capture','/api/payload/record/start','/api/payload/record/stop','/api/archive/review','/api/archive/report'):
    return self.send_json({'accepted':False,'error':'unknown control endpoint'},404)
   try:
    size = int(self.headers.get('Content-Length', '0'))
@@ -519,7 +637,22 @@ class Handler(BaseHTTPRequestHandler):
    if not isinstance(payload, dict):
     raise ValueError('expected a JSON object')
    if bridge is None: raise ControlRejection('gateway is not ready')
-   result = bridge.command(payload) if self.path == '/api/control/command' else bridge.path(payload) if self.path == '/api/control/path' else bridge.mission_control(payload) if self.path == '/api/control/mission' else bridge.plan_path(payload) if self.path == '/api/plan/path' else bridge.exploration_control(payload)
+   if self.path == '/api/payload/capture':
+    result = bridge.payload_capture(payload)
+   elif self.path == '/api/payload/record/start':
+    result = bridge.payload_record_start(payload)
+   elif self.path == '/api/payload/record/stop':
+    result = bridge.payload_record_stop(payload)
+   elif self.path == '/api/archive/review':
+    if archive is None or not payload.get('inspection_id') or not payload.get('reviewer') or not payload.get('decision'):
+     raise ValueError('inspection_id, reviewer and decision are required')
+    result = {'review_id': archive.add_review(payload['inspection_id'], payload['reviewer'], payload['decision'], str(payload.get('comment','')))}
+   elif self.path == '/api/archive/report':
+    if archive is None or not payload.get('mission_id'):
+     raise ValueError('mission_id is required')
+    result = {'report_path': str(archive.write_report(payload['mission_id']))}
+   else:
+    result = bridge.command(payload) if self.path == '/api/control/command' else bridge.path(payload) if self.path == '/api/control/path' else bridge.mission_control(payload) if self.path == '/api/control/mission' else bridge.plan_path(payload) if self.path == '/api/plan/path' else bridge.exploration_control(payload)
    return self.send_json(result, 202 if result.get('pending') else 200 if 'feasible' in result or result.get('accepted') else 409)
   except ControlRejection as exc:
    return self.send_json({'accepted':False,'error':str(exc)}, 409)

@@ -25,3 +25,9 @@
 4. 根项目 `LICENSE` 属于法律选择，需项目所有者确认后添加；第三方许可证清单在 `sky_sentinel_description/THIRD_PARTY_LICENSES.md` 中持续维护。
 
 GCS-2 探索地图采集已用 Gazebo 原始 Mid-360 数据验证。自动接管及接管后的实际导航仍待验收。
+
+## GCS-3 载荷与档案（进行中）
+
+- 已实现可独立测试的 SQLite 档案核心：任务、巡检、媒体、检测、人工复核和事件记录；媒体 SHA-256、幂等写入、完整性扫描以及 HTML/JSON 报告。
+- Gateway 已增加真实相机帧拍照、MP4 录像、识别调用、档案查询和复核 HTTP 接口；默认仍为 loopback，未创建任何 `/fmu/in/*` 发布者。
+- **NOT RUN**：本轮尚未在连续 Gazebo 运行中完成 GCS-3 的 60 秒相机/录像、T1/T2 视觉识别、断流恢复和 Gateway 重启恢复验收。

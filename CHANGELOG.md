@@ -6,6 +6,12 @@
 
 # 更新记录
 
+## GCS-3 载荷与档案基础（2026-12-22）
+
+- 新增 `apps/ground_station/gateway/archive_store.py`：SQLite 任务/巡检/媒体/检测/复核/事件记录，SHA-256 内容寻址、幂等归档、完整性扫描和 HTML/JSON 报告。
+- Gateway 增加真实 RGB 拍照、连续帧 MP4 录像、已有 Perception 服务调用、档案查询及人工复核接口；接口只读真实相机，不绕过 Motion 控制权。
+- 新增 `docs/validation/GCS-3_capability_audit.md`，明确 T1/T2 模型、感知链路、时间域和尚未实测的实时验收边界。
+
 - GCS-2 接入实测 Mode A 探索、Mid-360 地图交接及认证航线执行。Navigation 只在 Motion 独占悬停并验证地图净空后开放规划。
 
 - 在 Mapping launch 增加可选 Mid-360 射线建图，保留原传感器时间和坐标系，生成真实三态 OctoMap 快照。

@@ -92,3 +92,7 @@ flowchart TB
 ### GCS 探索地图交接
 
 在 GCS 的 KINEMATIC A 区探索实例中，Mode A 报告符合条件的终态后，Navigation 从实时 Mid-360 OctoMap 查找可安全切换的悬停位置。Exploration 请求 Motion 释放外部轨迹。Navigation 确认 Mode A 发布者退出且收到新鲜的独占悬停反馈后，重新采集快照，检查版本、坐标系及包络净空，再开放路线规划。参见 [GCS-2 验收](../validation/GCS-2_acceptance_report.md)。
+
+### GCS-3 载荷与档案边界
+
+GCS-3 在 `apps/ground_station/gateway/archive_store.py` 提供 SQLite + 内容寻址媒体档案。Gateway 从真实 `/drone/camera/image_raw` 读取新鲜帧，拍照或录像后写入 `MissionRecord`、`InspectionRecord`、`MediaAsset`、`DetectionResult`、`ReviewRecord` 和 `EventRecord`。Gateway 可调用既有 `/sky_sentinel/perception/inspect_device`，但不把期望设备 ID 当作检测结果，也不将 Ground Truth 送入推理。载荷接口与 Motion 控制隔离；当前实时 Gazebo 录像、断流恢复和重启恢复仍需按 GCS-3 报告重新实测。

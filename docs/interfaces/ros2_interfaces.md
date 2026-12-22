@@ -43,3 +43,20 @@ This document summarizes the active typed ROS 2 contracts connecting **Mission**
 Mapping 的 `enable_live_octomap:=true` 启动选项从 `/livox/lidar/pointcloud` 保留带源时间和坐标的有效 Mid-360 射线，发布到 `/sky_sentinel/mapping/sensor_rays`。OctoMap 在 `camera_init` 构建三态地图。`/sky_sentinel/mapping/save_snapshot`（`std_srvs/srv/Trigger`）返回 `快照路径|SHA-256`。运动学运行已有固定 TF 时应设置 `enable_world_anchor:=false`。
 
 GCS-2 探索实例通过 `/sky_sentinel/navigation/map_handover`（`std_msgs/msg/String`）反馈交接状态、探索终止原因、净空和地图版本。控制请求及 Motion 反馈继续使用正式的类型化服务和消息。
+
+## 4. GCS-3 Payload and Archive HTTP API
+
+这些是本地 loopback Gateway 接口，不是 ROS 控制接口。拍照/录像只读取真实相机帧，不发布 `/fmu/in/*`，也不绕过 Motion。
+
+| HTTP endpoint | Method | 语义 |
+|---|---|---|
+| `/api/payload/capture` | POST | 保存当前新鲜 RGB 帧；`inspect:true` 时调用已有 `InspectDevice` 服务 |
+| `/api/payload/record/start` | POST | 以真实连续相机帧启动本地 MP4 记录 |
+| `/api/payload/record/stop` | POST | 停止记录并保存带 SHA-256 的媒体资产 |
+| `/api/archive/missions` | GET | 查询 SQLite 任务档案 |
+| `/api/archive/mission/<id>` | GET | 查询任务、巡检、媒体、检测、复核和事件 |
+| `/api/archive/media/<asset_id>` | GET | 读取已校验的媒体文件 |
+| `/api/archive/review` | POST | 写入人工复核记录 |
+| `/api/archive/report` | POST | 生成 HTML 和 JSON 报告 |
+
+档案记录同时保留 ROS 仿真时间、UTC 和单调接收时间；媒体按内容哈希寻址，重复请求不会产生重复文件。

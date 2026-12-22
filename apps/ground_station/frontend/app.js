@@ -33,7 +33,7 @@ function flight() {
     ["RESUME", "恢复", "Resume"], ["CANCEL_PATH", "取消航线", "Cancel route"], ["LAND", "降落", "Land"],
   ])}</div><div class="flight-grid"><div class="stack">${mapCard()}</div><div class="stack">
     ${card(T("实时状态", "Live status"), '<div id="motion" class="mono"></div>')}
-    ${card(T("载荷 · RGB", "Payload · RGB"), '<canvas id="rgb-frame" class="camera-frame" hidden></canvas><div id="camera-empty" class="empty">RGB · N/A</div>')}
+    ${card(T("载荷 · RGB", "Payload · RGB"), '<canvas id="rgb-frame" class="camera-frame" hidden></canvas><div id="camera-empty" class="empty">RGB · N/A</div><div class="actions"><button id="capture-frame">拍照归档 / Capture</button></div><p id="payload-result" class="caption"></p>')}
     <details class="card"><summary class="card-body">${T('系统诊断', 'Diagnostics')}</summary><div id="sources" class="card-body"></div></details>
     </div></div>`;
 }
@@ -55,7 +55,7 @@ function archive() {
     ${card(T("任务状态", "Mission status"), '<pre id="mission"></pre>' + controls("mission", [
       ["START", "启动多设备任务", "Start mission"], ["PAUSE", "暂停", "Pause"],
       ["RESUME", "恢复", "Resume"], ["CANCEL", "取消", "Cancel"],
-    ]))}</div>`;
+    ]))}${card(T("历史档案", "Archive"), '<div id="archive-list">N/A</div>')}</div>`;
 }
 
 function render() {
@@ -102,6 +102,11 @@ function render() {
     };
   }
   if (S.page === "archive") drawTargets();
+  if (byId("capture-frame")) byId("capture-frame").onclick = () => submit("/api/payload/capture", {device_id: "UNASSIGNED", inspect: true}, result => {
+    const box = byId("payload-result");
+    if (box) box.textContent = result.inspection ? `${result.asset?.asset_id || "capture"} · ${result.inspection.result?.diagnostic_status || result.inspection.message}` : result.error || "capture failed";
+  });
+  if (S.page === "archive") loadArchive();
   for (const kind of ["command", "explore", "mission"]) {
     app.querySelectorAll(`[data-${kind}]`).forEach(button => button.onclick = () => {
       const endpoint = {command: "command", explore: "exploration", mission: "mission"}[kind];
@@ -112,6 +117,16 @@ function render() {
     });
   }
   update();
+}
+
+async function loadArchive() {
+  const box = byId("archive-list");
+  if (!box) return;
+  try {
+    const response = await fetch("/api/archive/missions", {signal: AbortSignal.timeout(1500)});
+    const data = await response.json();
+    box.innerHTML = (data.missions || []).map(m => `<div class="target-row"><b>${m.mission_id}</b> · ${m.status} · ${m.started_utc}</div>`).join("") || "N/A";
+  } catch { box.textContent = "N/A"; }
 }
 
 function addWaypoint(pose) {
