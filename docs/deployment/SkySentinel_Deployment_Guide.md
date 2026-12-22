@@ -23,7 +23,7 @@ python3 scripts/gcs2_loopback.py --port 18765 --gateway-port 8769
 
 Open `http://127.0.0.1:18765/` in a browser. The proxy binds only to host loopback and does not expose ROS or the Gateway outside the machine. Historical GCS2/GCS3 instances are not adopted or stopped by this entry point.
 
-The browser and Gateway were verified with a real KINEMATIC instance. The current GCS-4 evidence remains `PARTIAL / IN PROGRESS` because isolated RGB-only and TF/localization fault injections, three continuous demonstration recordings, and a longer moving-and-recording workload remain outstanding.
+The browser and Gateway were verified with a real KINEMATIC instance. The current GCS-4 evidence remains `PARTIAL / IN PROGRESS` because the integrated 60-minute workload and complete A/B/C continuous demonstration recordings remain outstanding.
 
 ## Verified environment and dependency boundary
 
