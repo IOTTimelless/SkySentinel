@@ -97,8 +97,8 @@
     {
       "id": "demo_C_recovery_review_recording",
       "status": "NOT_RUN",
-      "evidence": [],
-      "note": "Anomaly, review, Gateway recovery, history query, and report evidence exists in separate artifacts, but no single continuous recording covers the complete C demonstration."
+      "evidence": ["gcs4_demo_c_attempt_20261222.json"],
+      "note": "Anomaly, review, Gateway recovery, history query, and report evidence exists in separate artifacts, but no single continuous recording covers the complete C demonstration. An isolated KINEMATIC browser attempt returned ERR_CONNECTION_REFUSED on the new host port and remains a failed access attempt."
     },
     {
       "id": "px4_sitl_arm_offboard_real_flight",

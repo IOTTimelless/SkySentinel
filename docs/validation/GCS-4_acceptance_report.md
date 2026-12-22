@@ -95,3 +95,9 @@ The unified runtime entry point previously validated each profile's `archive_dir
 Commit 3cbaa82 changed ArchiveStore media persistence to write each content-addressed asset to a temporary .partial path, flush it, atomically replace the final path, and only then insert SQLite metadata. A deterministic write/replace failure injection removes the temporary file and leaves both the final media path and media metadata absent. Evidence is docs/validation/evidence/gcs4/storage_atomic_write_20261223.json. The full affected GCS and mission regression command reports 31 passed.
 
 This closes the partial-file consistency defect at the application layer. It does not claim a physical disk-full, read-only mount, or power-loss test, so the production filesystem outage item remains open.
+
+## 2026-12-22 isolated Demo C browser attempt
+
+An isolated `gcs4_demo_c` KINEMATIC runtime was started on ROS Domain `220`, Gazebo `127.0.0.1:11630`, and Gateway port `8820`. The Gateway returned a real HTML response through a host loopback proxy on port `18820`, but the Codex In-app Browser could not open that new port and reported `ERR_CONNECTION_REFUSED`. This is an environment access failure, not a browser acceptance pass. The attempt is recorded in `docs/validation/evidence/gcs4/gcs4_demo_c_attempt_20261222.json`.
+
+The previously submitted browser mission `gcs2_0dd4579adb3a4ccc859daaacd1862098` reached terminal `FAILED` and is retained as regression evidence. T2 was rejected with `endpoint outside safe volume`; T1 was aborted by `path_timeout:45.0s`; the mission returned home. No safety boundary was relaxed.

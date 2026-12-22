@@ -1,0 +1,34 @@
+{
+  "generated_utc": "2026-12-22T20:16:00Z",
+  "git_head": "474d657",
+  "profile": "gcs4_demo_c",
+  "mode": "KINEMATIC",
+  "ros_domain_id": 220,
+  "gazebo_master_uri": "http://127.0.0.1:11630",
+  "gateway_port": 8820,
+  "runtime_pid": 424968,
+  "gateway_health": {
+    "result": "PASS",
+    "source": "docker exec curl http://127.0.0.1:8820/health",
+    "summary": "Gateway returned HTML service response through the isolated runtime and the runtime process was alive."
+  },
+  "host_proxy": {
+    "port": 18820,
+    "curl_result": "PASS",
+    "curl_observed": "Formal GCS HTML was returned from the isolated Gateway.",
+    "browser_result": "FAIL",
+    "browser_observed": "Codex In-app Browser reported ERR_CONNECTION_REFUSED when opening http://127.0.0.1:18820/. The temporary proxy exited after the browser connection attempt."
+  },
+  "mission_failure": {
+    "mission_id": "gcs2_0dd4579adb3a4ccc859daaacd1862098",
+    "source": "GET http://127.0.0.1:18812/api/archive/mission/gcs2_0dd4579adb3a4ccc859daaacd1862098",
+    "status": "FAILED",
+    "ended_utc": "2026-12-22T20:12:43.170+00:00",
+    "outcomes": {
+      "T2": "navigation_failed: navigation_rejected:endpoint outside safe volume",
+      "T1": "navigation_failed: motion_aborted:path_timeout:45.0s"
+    },
+    "returned_home": true
+  },
+  "acceptance_effect": "This attempt does not satisfy a real browser Demo C recording. GCS-4 remains PARTIAL. The failed mission is retained as regression evidence."
+}
