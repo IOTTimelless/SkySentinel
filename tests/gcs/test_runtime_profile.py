@@ -9,6 +9,7 @@ assert _runtime_spec and _runtime_spec.loader
 _runtime_spec.loader.exec_module(_runtime)
 manifest_required_service_names = _runtime.manifest_required_service_names
 runtime_environment = _runtime.runtime_environment
+writable_directory_probe = _runtime.writable_directory_probe
 
 
 class RuntimeProfileTests(unittest.TestCase):
@@ -38,3 +39,15 @@ class RuntimeProfileTests(unittest.TestCase):
         self.assertEqual(env['GCS_EVIDENCE_DIR'], str((root / 'evidence').resolve()))
         self.assertTrue((root / 'archive').is_dir())
         self.assertTrue((root / 'evidence').is_dir())
+
+    def test_writable_directory_probe_rejects_regular_file(self):
+        root = pathlib.Path('/tmp/skysentinel-runtime-profile-file-test')
+        root.mkdir(parents=True, exist_ok=True)
+        target = root / 'archive'
+        target.write_text('occupied')
+        self.assertIn('not a directory', writable_directory_probe(target))
+
+    def test_writable_directory_probe_uses_real_write(self):
+        root = pathlib.Path('/tmp/skysentinel-runtime-profile-write-test')
+        root.mkdir(parents=True, exist_ok=True)
+        self.assertIsNone(writable_directory_probe(root))

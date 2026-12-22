@@ -81,6 +81,30 @@ def port_free(port: int) -> bool:
     except OSError: return False
     finally: sock.close()
 
+def writable_directory_probe(directory: Path) -> str | None:
+    """Return a concrete preflight error when a directory cannot be used.
+
+    ``os.access`` is insufficient when the runtime runs as root or when a
+    mount has changed underneath the process.  Creating and removing a small
+    probe gives the startup gate the same filesystem operation that the
+    archive and evidence writers will need.
+    """
+    if not directory.exists():
+        return f"directory does not exist: {directory}"
+    if not directory.is_dir():
+        return f"path is not a directory: {directory}"
+    probe = directory / f".skysentinel_write_probe_{os.getpid()}"
+    try:
+        probe.write_bytes(b"probe")
+        probe.unlink()
+    except OSError as exc:
+        try:
+            probe.unlink(missing_ok=True)
+        except OSError:
+            pass
+        return f"directory is not writable: {directory}: {exc}"
+    return None
+
 def preflight(root: Path, profile: dict) -> int:
     problems = []
     underlay = Path(os.environ.get("SKY_SENTINEL_UNDERLAY_ROOT", "/workspace/mid360-uav-sim"))
@@ -90,8 +114,14 @@ def preflight(root: Path, profile: dict) -> int:
     if shutil.disk_usage(root).free < 2 * 1024 * 1024 * 1024: problems.append("less than 2 GiB free in repository filesystem")
     for relative in (profile["archive_dir"], profile["evidence_dir"]):
         directory = root / relative
-        directory.mkdir(parents=True, exist_ok=True)
-        if not os.access(directory, os.W_OK): problems.append(f"directory is not writable: {directory}")
+        try:
+            directory.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            problems.append(f"cannot prepare directory: {directory}: {exc}")
+            continue
+        problem = writable_directory_probe(directory)
+        if problem:
+            problems.append(problem)
     for directory in (root / "logs", root / "apps" / "logs"):
         if directory.exists() and not os.access(directory, os.W_OK): problems.append(f"directory is not writable: {directory}")
     if not port_free(int(profile["gcs_port"])): problems.append(f"GCS port is occupied: {profile['gcs_port']}")
