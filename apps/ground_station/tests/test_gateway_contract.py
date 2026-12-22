@@ -70,6 +70,15 @@ class GatewayContractTest(unittest.TestCase):
   self.assertEqual(modules['archive_store']['status'], 'offline')
   self.assertIn('database is locked', modules['archive_store']['reason'])
 
+ def test_module_health_reports_archive_initialization_failure(self):
+  from apps.ground_station.gateway.gateway import module_health
+  with patch('apps.ground_station.gateway.gateway.archive', None), patch(
+   'apps.ground_station.gateway.gateway.archive_error', 'NotADirectoryError: archive root is a file'
+  ):
+   modules = module_health({'sources': {}}, {}, ros_available=True)
+  self.assertEqual(modules['archive_store']['status'], 'offline')
+  self.assertIn('NotADirectoryError', modules['archive_store']['reason'])
+
  def test_schema_is_versioned_and_read_only_surface_exists(self):
   schema=json.loads((ROOT/'contracts/gcs_state.schema.json').read_text())
   self.assertEqual(schema['properties']['schema_version']['const'],'gcs.state.v1')

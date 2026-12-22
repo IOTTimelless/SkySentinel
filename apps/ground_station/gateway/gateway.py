@@ -49,6 +49,7 @@ camera_frame = None
 state={'schema_version':'gcs.state.v1','gateway':{'mode':MODE,'source':'sky_sentinel_gcs_gateway','started_at':time.time()},'motion':None,'odom':None,'trajectory':[],'pointcloud':None,'camera':{'available':False},'mission':None,'mission_state':None,'exploration':None,'mission_targets':[],'health':{},'sources':{}}
 bridge = None
 archive = None
+archive_error = None
 sse_clients = 0
 def stamp(msg):
  h=getattr(msg,'header',None); s=getattr(h,'stamp',None)
@@ -113,8 +114,15 @@ class GatewayNode(BaseNode):
   with lock:
    state['gateway']['vertical_pad'] = MODE == 'KINEMATIC' and os.getenv('GCS_VERTICAL_PAD') == '1'
    state['gateway']['return_home_available'] = MODE == 'KINEMATIC' and self.home is not None
-  global archive
-  archive = ArchiveStore(os.getenv('GCS_ARCHIVE_DIR', str(ROOT.parent / 'logs' / 'gcs3_archive')))
+  global archive, archive_error
+  archive_root = os.getenv('GCS_ARCHIVE_DIR', str(ROOT.parent / 'logs' / 'gcs3_archive'))
+  try:
+   archive = ArchiveStore(archive_root)
+   archive_error = None
+  except (OSError, sqlite3.Error, ValueError) as exc:
+   archive = None
+   archive_error = f'{type(exc).__name__}: {exc}'
+   self.get_logger().error(f'archive store unavailable at {archive_root}: {archive_error}')
  def map_slice(self, message):
   grid = message.grid
   width, height = grid.info.width, grid.info.height
@@ -551,6 +559,8 @@ class GatewayNode(BaseNode):
   thread = threading.Thread(target=run, daemon=True); self.recording = {'stop': stop, 'thread': thread, 'path': tmp, 'started': time.monotonic(), 'meta': meta}; thread.start()
   return {'recording': True, 'path': str(tmp), 'started_monotonic_ns': time.monotonic_ns()}
  def payload_record_stop(self, payload):
+  if archive is None:
+   raise ControlRejection('archive store is unavailable')
   if self.recording is None:
    raise ControlRejection('recording is not active')
   rec = self.recording; self.recording = None; rec['stop'].set(); rec['thread'].join(timeout=3.0)
@@ -673,7 +683,7 @@ def module_health(data, services, ros_available=ROS):
   'perception': combined(('camera', 'camera_info'), 'inspect_device'),
   'imu': {'status': 'unavailable', 'reason': 'no independent IMU topic observed by gateway'},
   'sse': {'status': 'online' if sse_clients else 'idle', 'clients': sse_clients},
-  'archive_store': {'status': 'offline', 'reason': 'archive unavailable'},
+  'archive_store': {'status': 'offline', 'reason': archive_error or 'archive unavailable'},
  }
  if archive is not None:
   try:

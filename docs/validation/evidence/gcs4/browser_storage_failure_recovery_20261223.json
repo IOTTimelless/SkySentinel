@@ -1,0 +1,46 @@
+{
+  "captured_utc": "2026-12-22T19:11:10Z",
+  "scope": "real browser archive initialization failure and recovery on isolated KINEMATIC Gateway",
+  "runtime": {
+    "ros_domain_id": 204,
+    "gateway_container_port": 8898,
+    "host_browser_proxy": "http://127.0.0.1:18898/",
+    "browser_tab": "26",
+    "mode": "KINEMATIC",
+    "control_boundary": "No PX4, ARM, Offboard, /fmu/in/*, or real vehicle control"
+  },
+  "fault_injection": {
+    "archive_path": "/tmp/gcs4_archive_fault_file",
+    "path_type": "regular_file",
+    "gateway_behavior": "Gateway stayed online for ROS monitoring instead of exiting",
+    "health_archive_store": {
+      "status": "offline",
+      "reason_contains": "NotADirectoryError"
+    },
+    "browser_observation": {
+      "connection": "KINEMATIC",
+      "diagnostics": "archive_store · offline · NotADirectoryError: [Errno 20] Not a directory: /tmp/gcs4_archive_fault_file/media",
+      "other_runtime_data": "world point cloud, READY_HOVER pose, RGB, and source ages remained visible"
+    }
+  },
+  "recovery": {
+    "archive_path": "/tmp/gcs4_browser_archive",
+    "gateway_restart": "same ROS domain and HTTP port, writable archive directory",
+    "health_http": {
+      "ok": true,
+      "archive_store": {
+        "status": "online",
+        "issues": []
+      }
+    },
+    "browser_observation": {
+      "connection": "KINEMATIC",
+      "diagnostics": "archive_store · online",
+      "runtime_state": "READY_HOVER · SUCCEEDED · world pose 15.00, 18.50, 2.06 m",
+      "rgb": "visible",
+      "pointcloud": "visible"
+    }
+  },
+  "result": "PASS",
+  "limitations": "This validates browser-visible archive initialization failure and recovery. It does not simulate a mid-write filesystem failure while an archive transaction is active."
+}
