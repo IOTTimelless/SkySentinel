@@ -2,7 +2,7 @@
 
 ## Status
 
-**PARTIAL / IN PROGRESS.** Source audit, KINEMATIC profiles, owned lifecycle, browser-submitted T2-to-T1 missions, Zone A exploration and map handover, isolated RGB/odometry/TF recovery, archive recovery, and continuous recording load are verified. GCS-4 is still not PASS because the final coverage matrix contains outstanding demonstration and long-duration items.
+**PARTIAL / IN PROGRESS.** Source audit, KINEMATIC profiles, owned lifecycle, browser-submitted T2-to-T1 missions, Zone A exploration and map handover, isolated RGB/odometry/TF recovery, archive recovery, and three independent continuous Zone C demonstration recordings are verified. GCS-4 is still not PASS because the long-duration moving-recording workload remains partial and PX4 SITL or physical flight is outside this acceptance boundary.
 
 ## Completed
 
@@ -55,4 +55,4 @@
 
 ## Risks and unresolved acceptance items
 
-The earlier Zone A map handover failure is superseded by the latest browser-triggered run, which reached `READY` and passed a post-handover KINEMATIC navigation leg. ArchiveStore recovery is covered by both a focused persistence test and a live Gateway restart. Repeated completed missions, a pause/resume/record/report run, and a two-mission continuous recording run are now evidenced. The Gateway response-status and late-message crash paths are fixed. Isolated RGB, odometry, and TF health failure behavior is verified. Three complete continuous demonstration recordings and the final feature coverage matrix remain outstanding. PX4 SITL, ARM, Offboard, and real flight remain blocked.
+The earlier Zone A map handover failure is superseded by the latest browser-triggered run, which reached `READY` and passed a post-handover KINEMATIC navigation leg. ArchiveStore recovery is covered by both a focused persistence test and a live Gateway restart. Repeated completed missions, a pause/resume/record/report run, two-mission continuous recording, and three independent continuous Zone C demonstration recordings are now evidenced. The Gateway response-status and late-message crash paths are fixed. Isolated RGB, odometry, and TF health failure behavior is verified. The requested long-duration moving-recording workload remains partial. PX4 SITL, ARM, Offboard, and real flight remain blocked.

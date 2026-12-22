@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-12-22T16:00:00Z",
+  "generated_utc": "2026-12-22T16:10:00Z",
   "scope": "GCS-4 KINEMATIC acceptance audit",
   "status": "PARTIAL",
   "items": [
@@ -12,7 +12,7 @@
     {"id": "tf_health_failure_and_recovery", "status": "PASS", "evidence": ["isolated_sensor_recovery_20261222.json"]},
     {"id": "gateway_archive_restart", "status": "PASS", "evidence": ["gateway_restart_archive_recovery_20261222.json"]},
     {"id": "sixty_minute_idle_stability", "status": "PASS", "evidence": ["stability_60min_summary.json"]},
-    {"id": "three_complete_continuous_demonstration_recordings", "status": "NOT_RUN", "evidence": []},
+    {"id": "three_complete_continuous_demonstration_recordings", "status": "PASS", "evidence": ["three_continuous_demo_recordings_20261222.json"], "note": "Three independent continuous Zone C KINEMATIC recordings completed T2-to-T1 missions. Each mission reached COMPLETED, produced T2/T1 inspection records, and stopped recording to a verified MP4 asset. Archive integrity returned no issues."},
     {"id": "long_duration_moving_recording_workload", "status": "PARTIAL", "evidence": ["two_mission_continuous_recording_20261222.json"], "note": "Two missions and one continuous recording were run, but the requested long-duration workload was not completed."},
     {"id": "px4_sitl_arm_offboard_real_flight", "status": "OUT_OF_SCOPE", "evidence": [], "note": "Explicitly excluded by the GCS-4 KINEMATIC safety boundary."}
   ]

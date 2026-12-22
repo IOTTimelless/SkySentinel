@@ -1,0 +1,1279 @@
+{
+  "generated_utc": "2026-12-22T15:53:01Z",
+  "mode": "KINEMATIC",
+  "scene": "Zone C",
+  "results": [
+    {
+      "index": 1,
+      "started_utc": "2026-12-22T15:51:36Z",
+      "record_start": {
+        "http": 200,
+        "response": {
+          "recording": true,
+          "path": "/workspace/SkySentinel/apps/logs/gcs3_archive/recording.tmp.mp4",
+          "started_monotonic_ns": 46548545330035
+        }
+      },
+      "mission_start": {
+        "http": 202,
+        "response": {
+          "pending": true,
+          "request_id": "demo-2ad95f731d8e4413b6b8732dfb3b496b",
+          "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+          "message": "Mission request sent; waiting for robot response"
+        }
+      },
+      "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+      "samples": [
+        {
+          "t": 1797954696.8485312,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954697.969296,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954699.0621383,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954700.1633334,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954701.2859735,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954702.390368,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+          "motion": "READY_HOVER",
+          "camera": true
+        },
+        {
+          "t": 1797954703.4758697,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954704.5862825,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954705.6847875,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954706.7761886,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954707.8714366,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954709.0028687,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954710.0979,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+          "motion": "READY_HOVER",
+          "camera": true
+        },
+        {
+          "t": 1797954711.203859,
+          "http": 200,
+          "state": "RETURNING",
+          "active": true,
+          "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954712.3067625,
+          "http": 200,
+          "state": "RETURNING",
+          "active": true,
+          "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954713.4250789,
+          "http": 200,
+          "state": "RETURNING",
+          "active": true,
+          "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954714.5197177,
+          "http": 200,
+          "state": "RETURNING",
+          "active": true,
+          "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954715.609262,
+          "http": 200,
+          "state": "RETURNING",
+          "active": true,
+          "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954716.7104583,
+          "http": 200,
+          "state": "RETURNING",
+          "active": true,
+          "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954717.8037834,
+          "http": 200,
+          "state": "RETURNING",
+          "active": true,
+          "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954718.9018555,
+          "http": 200,
+          "state": "RETURNING",
+          "active": true,
+          "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954719.9965923,
+          "http": 200,
+          "state": "RETURNING",
+          "active": true,
+          "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954721.1053498,
+          "http": 200,
+          "state": "RETURNING",
+          "active": true,
+          "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954722.2339208,
+          "http": 200,
+          "state": "COMPLETED",
+          "active": false,
+          "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+          "motion": "READY_HOVER",
+          "camera": true
+        }
+      ],
+      "record_stop": {
+        "http": 200,
+        "response": {
+          "recording": false,
+          "asset": {
+            "asset_id": "asset_7d141aa0374059c67a14",
+            "path": "/workspace/SkySentinel/apps/logs/gcs3_archive/media/7d141aa0374059c67a147799fc854f45797641cbce69f4d729edb6b3c24e2a53.mp4",
+            "sha256": "7d141aa0374059c67a147799fc854f45797641cbce69f4d729edb6b3c24e2a53",
+            "size_bytes": 2214896,
+            "mime_type": "video/mp4"
+          }
+        }
+      },
+      "archive_http": 200,
+      "archive": {
+        "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+        "started_utc": "2026-12-22T15:51:36.694+00:00",
+        "ended_utc": "2026-12-22T15:52:01.661+00:00",
+        "ros_start": 4784.4,
+        "ros_end": 4809.2,
+        "status": "COMPLETED",
+        "source_mode": "KINEMATIC",
+        "metadata": {
+          "target_ids": [
+            "T2",
+            "T1"
+          ],
+          "manifest": "/workspace/SkySentinel/logs/runtime/gcs4_gateway_current/gcs2_ce4c184e353b44cc98f18a8b3fa2b322.yaml"
+        },
+        "inspections": [
+          {
+            "inspection_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322_T2_try0",
+            "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+            "device_id": "T2",
+            "device_type": "valve",
+            "started_utc": "2026-12-22T15:51:42.545+00:00",
+            "ended_utc": "2026-12-22T15:51:42.545+00:00",
+            "status": "COMPLETED",
+            "diagnostic_status": "NORMAL",
+            "confidence": 0.9459999799728394,
+            "result_json": "{\"inspection_id\": \"gcs2_ce4c184e353b44cc98f18a8b3fa2b322_T2_try0\", \"device_id\": \"T2\", \"device_type\": \"valve\", \"detection_status\": \"DETECTED\", \"device_state\": \"NORMAL\", \"anomaly_type\": \"NONE\", \"diagnostic_status\": \"NORMAL\", \"confidence\": 0.9459999799728394, \"diagnostic_message\": \"valve appears normal (no_leak_below_wheel(leak_px=0)).\", \"image_timestamp_sec\": 4790.133}",
+            "media": [
+              {
+                "asset_id": "asset_0e31780e4bcf3b282dc4",
+                "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+                "inspection_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322_T2_try0",
+                "kind": "raw_image",
+                "path": "/workspace/SkySentinel/apps/logs/gcs3_archive/media/0e31780e4bcf3b282dc4ff7a580cda36c8a953f3bc22cb6b27feceebb9813ad8.jpg",
+                "sha256": "0e31780e4bcf3b282dc4ff7a580cda36c8a953f3bc22cb6b27feceebb9813ad8",
+                "size_bytes": 75988,
+                "mime_type": "image/jpeg",
+                "ros_time": 4790.133,
+                "captured_utc": "2026-12-22T15:51:42.565+00:00",
+                "monotonic_ns": null,
+                "frame_id": "camera_link",
+                "width": null,
+                "height": null,
+                "duration_sec": null,
+                "metadata_json": "{}"
+              },
+              {
+                "asset_id": "asset_48e5c7ee7821eacac2bd",
+                "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+                "inspection_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322_T2_try0",
+                "kind": "annotated_image",
+                "path": "/workspace/SkySentinel/apps/logs/gcs3_archive/media/48e5c7ee7821eacac2bdbebc7bab72107ce6fe4765c3f4c2798d3d5534a76b73.jpg",
+                "sha256": "48e5c7ee7821eacac2bdbebc7bab72107ce6fe4765c3f4c2798d3d5534a76b73",
+                "size_bytes": 88627,
+                "mime_type": "image/jpeg",
+                "ros_time": 4790.133,
+                "captured_utc": "2026-12-22T15:51:42.566+00:00",
+                "monotonic_ns": null,
+                "frame_id": "camera_link",
+                "width": null,
+                "height": null,
+                "duration_sec": null,
+                "metadata_json": "{\"source\": \"sky_sentinel_perception\"}"
+              }
+            ],
+            "detections": [
+              {
+                "result_id": "result_dca34669a633235fa277",
+                "inspection_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322_T2_try0",
+                "asset_id": "asset_0e31780e4bcf3b282dc4",
+                "detected_type": "valve",
+                "device_state": "NORMAL",
+                "anomaly_type": "NONE",
+                "confidence": 0.9459999799728394,
+                "result_json": "{\"inspection_id\": \"gcs2_ce4c184e353b44cc98f18a8b3fa2b322_T2_try0\", \"device_id\": \"T2\", \"device_type\": \"valve\", \"detection_status\": \"DETECTED\", \"device_state\": \"NORMAL\", \"anomaly_type\": \"NONE\", \"diagnostic_status\": \"NORMAL\", \"confidence\": 0.9459999799728394, \"diagnostic_message\": \"valve appears normal (no_leak_below_wheel(leak_px=0)).\", \"image_timestamp_sec\": 4790.133}",
+                "created_utc": "2026-12-22T15:51:42.566+00:00"
+              }
+            ],
+            "reviews": []
+          },
+          {
+            "inspection_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322_T1_try0",
+            "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+            "device_id": "T1",
+            "device_type": "valve",
+            "started_utc": "2026-12-22T15:51:50.707+00:00",
+            "ended_utc": "2026-12-22T15:51:50.707+00:00",
+            "status": "COMPLETED",
+            "diagnostic_status": "NORMAL",
+            "confidence": 0.9459999799728394,
+            "result_json": "{\"inspection_id\": \"gcs2_ce4c184e353b44cc98f18a8b3fa2b322_T1_try0\", \"device_id\": \"T1\", \"device_type\": \"valve\", \"detection_status\": \"DETECTED\", \"device_state\": \"NORMAL\", \"anomaly_type\": \"NONE\", \"diagnostic_status\": \"NORMAL\", \"confidence\": 0.9459999799728394, \"diagnostic_message\": \"valve appears normal (no_leak_below_wheel(leak_px=0)).\", \"image_timestamp_sec\": 4798.242}",
+            "media": [
+              {
+                "asset_id": "asset_8c9f3ebe513fa59289d4",
+                "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+                "inspection_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322_T1_try0",
+                "kind": "annotated_image",
+                "path": "/workspace/SkySentinel/apps/logs/gcs3_archive/media/8c9f3ebe513fa59289d47a4846c62014ce880fd1894002157a309da7afe83838.jpg",
+                "sha256": "8c9f3ebe513fa59289d47a4846c62014ce880fd1894002157a309da7afe83838",
+                "size_bytes": 112107,
+                "mime_type": "image/jpeg",
+                "ros_time": 4798.242,
+                "captured_utc": "2026-12-22T15:51:50.732+00:00",
+                "monotonic_ns": null,
+                "frame_id": "camera_link",
+                "width": null,
+                "height": null,
+                "duration_sec": null,
+                "metadata_json": "{\"source\": \"sky_sentinel_perception\"}"
+              },
+              {
+                "asset_id": "asset_9727f53ab41669f624d2",
+                "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+                "inspection_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322_T1_try0",
+                "kind": "raw_image",
+                "path": "/workspace/SkySentinel/apps/logs/gcs3_archive/media/9727f53ab41669f624d2e835cbce0124d42bfd7912cbf239f46d91d2ce09ce1d.jpg",
+                "sha256": "9727f53ab41669f624d2e835cbce0124d42bfd7912cbf239f46d91d2ce09ce1d",
+                "size_bytes": 89437,
+                "mime_type": "image/jpeg",
+                "ros_time": 4798.242,
+                "captured_utc": "2026-12-22T15:51:50.731+00:00",
+                "monotonic_ns": null,
+                "frame_id": "camera_link",
+                "width": null,
+                "height": null,
+                "duration_sec": null,
+                "metadata_json": "{}"
+              }
+            ],
+            "detections": [
+              {
+                "result_id": "result_67840ca2c2694f1a498d",
+                "inspection_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322_T1_try0",
+                "asset_id": "asset_9727f53ab41669f624d2",
+                "detected_type": "valve",
+                "device_state": "NORMAL",
+                "anomaly_type": "NONE",
+                "confidence": 0.9459999799728394,
+                "result_json": "{\"inspection_id\": \"gcs2_ce4c184e353b44cc98f18a8b3fa2b322_T1_try0\", \"device_id\": \"T1\", \"device_type\": \"valve\", \"detection_status\": \"DETECTED\", \"device_state\": \"NORMAL\", \"anomaly_type\": \"NONE\", \"diagnostic_status\": \"NORMAL\", \"confidence\": 0.9459999799728394, \"diagnostic_message\": \"valve appears normal (no_leak_below_wheel(leak_px=0)).\", \"image_timestamp_sec\": 4798.242}",
+                "created_utc": "2026-12-22T15:51:50.733+00:00"
+              }
+            ],
+            "reviews": []
+          }
+        ],
+        "events": [
+          {
+            "event_id": "event_dafcd52f5896454a99e42f0cfd1140f6",
+            "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+            "inspection_id": null,
+            "event_type": "recording_stopped",
+            "event_utc": "2026-12-22T15:52:02.367+00:00",
+            "ros_time": null,
+            "monotonic_ns": 46574348527662,
+            "payload_json": "{\"asset_id\": \"asset_7d141aa0374059c67a14\"}"
+          }
+        ]
+      },
+      "report": {
+        "http": 200,
+        "response": {
+          "report_path": "/workspace/SkySentinel/apps/logs/gcs3_archive/reports/gcs2_ce4c184e353b44cc98f18a8b3fa2b322.html",
+          "html_url": "/api/archive/report/gcs2_ce4c184e353b44cc98f18a8b3fa2b322.html",
+          "json_url": "/api/archive/report/gcs2_ce4c184e353b44cc98f18a8b3fa2b322.json"
+        }
+      },
+      "ended_utc": "2026-12-22T15:52:02Z"
+    },
+    {
+      "index": 2,
+      "started_utc": "2026-12-22T15:52:04Z",
+      "record_start": {
+        "http": 200,
+        "response": {
+          "recording": true,
+          "path": "/workspace/SkySentinel/apps/logs/gcs3_archive/recording.tmp.mp4",
+          "started_monotonic_ns": 46576628761059
+        }
+      },
+      "mission_start": {
+        "http": 202,
+        "response": {
+          "pending": true,
+          "request_id": "demo-ba404035abbd482093f65a54d6affe8d",
+          "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+          "message": "Mission request sent; waiting for robot response"
+        }
+      },
+      "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+      "samples": [
+        {
+          "t": 1797954724.8998413,
+          "http": 200,
+          "state": "COMPLETED",
+          "active": false,
+          "mission_id": "gcs2_ce4c184e353b44cc98f18a8b3fa2b322",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954726.0084887,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954727.1193242,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954728.21599,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954729.3177578,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954730.4055073,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+          "motion": "READY_HOVER",
+          "camera": true
+        },
+        {
+          "t": 1797954731.506289,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954732.5993767,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954733.704774,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954734.8122985,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954735.9034054,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954737.0263526,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954738.1228287,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+          "motion": "READY_HOVER",
+          "camera": true
+        },
+        {
+          "t": 1797954739.2116597,
+          "http": 200,
+          "state": "RETURNING",
+          "active": true,
+          "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954740.3135006,
+          "http": 200,
+          "state": "RETURNING",
+          "active": true,
+          "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954741.4006677,
+          "http": 200,
+          "state": "RETURNING",
+          "active": true,
+          "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954742.4981663,
+          "http": 200,
+          "state": "RETURNING",
+          "active": true,
+          "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954743.5836673,
+          "http": 200,
+          "state": "RETURNING",
+          "active": true,
+          "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954744.6953278,
+          "http": 200,
+          "state": "RETURNING",
+          "active": true,
+          "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954745.7857144,
+          "http": 200,
+          "state": "RETURNING",
+          "active": true,
+          "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954746.8861487,
+          "http": 200,
+          "state": "RETURNING",
+          "active": true,
+          "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954747.9853954,
+          "http": 200,
+          "state": "RETURNING",
+          "active": true,
+          "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954749.0861132,
+          "http": 200,
+          "state": "RETURNING",
+          "active": true,
+          "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954750.1937838,
+          "http": 200,
+          "state": "COMPLETED",
+          "active": false,
+          "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+          "motion": "READY_HOVER",
+          "camera": true
+        }
+      ],
+      "record_stop": {
+        "http": 200,
+        "response": {
+          "recording": false,
+          "asset": {
+            "asset_id": "asset_dc27fb88a03553aed5ef",
+            "path": "/workspace/SkySentinel/apps/logs/gcs3_archive/media/dc27fb88a03553aed5ef91854a4e0fc4c1bb0b945be3a6a0bd64b35e87e2a3ed.mp4",
+            "sha256": "dc27fb88a03553aed5ef91854a4e0fc4c1bb0b945be3a6a0bd64b35e87e2a3ed",
+            "size_bytes": 2144569,
+            "mime_type": "video/mp4"
+          }
+        }
+      },
+      "archive_http": 200,
+      "archive": {
+        "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+        "started_utc": "2026-12-22T15:52:04.762+00:00",
+        "ended_utc": "2026-12-22T15:52:29.688+00:00",
+        "ros_start": 4812.3,
+        "ros_end": 4837.1,
+        "status": "COMPLETED",
+        "source_mode": "KINEMATIC",
+        "metadata": {
+          "target_ids": [
+            "T2",
+            "T1"
+          ],
+          "manifest": "/workspace/SkySentinel/logs/runtime/gcs4_gateway_current/gcs2_bc587094ed744634b200c94cd1575aaa.yaml"
+        },
+        "inspections": [
+          {
+            "inspection_id": "gcs2_bc587094ed744634b200c94cd1575aaa_T2_try0",
+            "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+            "device_id": "T2",
+            "device_type": "valve",
+            "started_utc": "2026-12-22T15:52:10.631+00:00",
+            "ended_utc": "2026-12-22T15:52:10.631+00:00",
+            "status": "COMPLETED",
+            "diagnostic_status": "NORMAL",
+            "confidence": 0.9459999799728394,
+            "result_json": "{\"inspection_id\": \"gcs2_bc587094ed744634b200c94cd1575aaa_T2_try0\", \"device_id\": \"T2\", \"device_type\": \"valve\", \"detection_status\": \"DETECTED\", \"device_state\": \"NORMAL\", \"anomaly_type\": \"NONE\", \"diagnostic_status\": \"NORMAL\", \"confidence\": 0.9459999799728394, \"diagnostic_message\": \"valve appears normal (no_leak_below_wheel(leak_px=0)).\", \"image_timestamp_sec\": 4818.073}",
+            "media": [
+              {
+                "asset_id": "asset_0e31780e4bcf3b282dc4",
+                "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+                "inspection_id": "gcs2_bc587094ed744634b200c94cd1575aaa_T2_try0",
+                "kind": "raw_image",
+                "path": "/workspace/SkySentinel/apps/logs/gcs3_archive/media/0e31780e4bcf3b282dc4ff7a580cda36c8a953f3bc22cb6b27feceebb9813ad8.jpg",
+                "sha256": "0e31780e4bcf3b282dc4ff7a580cda36c8a953f3bc22cb6b27feceebb9813ad8",
+                "size_bytes": 75988,
+                "mime_type": "image/jpeg",
+                "ros_time": 4818.073,
+                "captured_utc": "2026-12-22T15:52:10.633+00:00",
+                "monotonic_ns": null,
+                "frame_id": "camera_link",
+                "width": null,
+                "height": null,
+                "duration_sec": null,
+                "metadata_json": "{}"
+              },
+              {
+                "asset_id": "asset_48e5c7ee7821eacac2bd",
+                "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+                "inspection_id": "gcs2_bc587094ed744634b200c94cd1575aaa_T2_try0",
+                "kind": "annotated_image",
+                "path": "/workspace/SkySentinel/apps/logs/gcs3_archive/media/48e5c7ee7821eacac2bdbebc7bab72107ce6fe4765c3f4c2798d3d5534a76b73.jpg",
+                "sha256": "48e5c7ee7821eacac2bdbebc7bab72107ce6fe4765c3f4c2798d3d5534a76b73",
+                "size_bytes": 88627,
+                "mime_type": "image/jpeg",
+                "ros_time": 4818.073,
+                "captured_utc": "2026-12-22T15:52:10.634+00:00",
+                "monotonic_ns": null,
+                "frame_id": "camera_link",
+                "width": null,
+                "height": null,
+                "duration_sec": null,
+                "metadata_json": "{\"source\": \"sky_sentinel_perception\"}"
+              }
+            ],
+            "detections": [
+              {
+                "result_id": "result_695a40ce7e347861188f",
+                "inspection_id": "gcs2_bc587094ed744634b200c94cd1575aaa_T2_try0",
+                "asset_id": "asset_0e31780e4bcf3b282dc4",
+                "detected_type": "valve",
+                "device_state": "NORMAL",
+                "anomaly_type": "NONE",
+                "confidence": 0.9459999799728394,
+                "result_json": "{\"inspection_id\": \"gcs2_bc587094ed744634b200c94cd1575aaa_T2_try0\", \"device_id\": \"T2\", \"device_type\": \"valve\", \"detection_status\": \"DETECTED\", \"device_state\": \"NORMAL\", \"anomaly_type\": \"NONE\", \"diagnostic_status\": \"NORMAL\", \"confidence\": 0.9459999799728394, \"diagnostic_message\": \"valve appears normal (no_leak_below_wheel(leak_px=0)).\", \"image_timestamp_sec\": 4818.073}",
+                "created_utc": "2026-12-22T15:52:10.635+00:00"
+              }
+            ],
+            "reviews": []
+          },
+          {
+            "inspection_id": "gcs2_bc587094ed744634b200c94cd1575aaa_T1_try0",
+            "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+            "device_id": "T1",
+            "device_type": "valve",
+            "started_utc": "2026-12-22T15:52:18.719+00:00",
+            "ended_utc": "2026-12-22T15:52:18.719+00:00",
+            "status": "COMPLETED",
+            "diagnostic_status": "NORMAL",
+            "confidence": 0.9459999799728394,
+            "result_json": "{\"inspection_id\": \"gcs2_bc587094ed744634b200c94cd1575aaa_T1_try0\", \"device_id\": \"T1\", \"device_type\": \"valve\", \"detection_status\": \"DETECTED\", \"device_state\": \"NORMAL\", \"anomaly_type\": \"NONE\", \"diagnostic_status\": \"NORMAL\", \"confidence\": 0.9459999799728394, \"diagnostic_message\": \"valve appears normal (no_leak_below_wheel(leak_px=0)).\", \"image_timestamp_sec\": 4826.073}",
+            "media": [
+              {
+                "asset_id": "asset_8c9f3ebe513fa59289d4",
+                "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+                "inspection_id": "gcs2_bc587094ed744634b200c94cd1575aaa_T1_try0",
+                "kind": "annotated_image",
+                "path": "/workspace/SkySentinel/apps/logs/gcs3_archive/media/8c9f3ebe513fa59289d47a4846c62014ce880fd1894002157a309da7afe83838.jpg",
+                "sha256": "8c9f3ebe513fa59289d47a4846c62014ce880fd1894002157a309da7afe83838",
+                "size_bytes": 112107,
+                "mime_type": "image/jpeg",
+                "ros_time": 4826.073,
+                "captured_utc": "2026-12-22T15:52:18.739+00:00",
+                "monotonic_ns": null,
+                "frame_id": "camera_link",
+                "width": null,
+                "height": null,
+                "duration_sec": null,
+                "metadata_json": "{\"source\": \"sky_sentinel_perception\"}"
+              },
+              {
+                "asset_id": "asset_9727f53ab41669f624d2",
+                "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+                "inspection_id": "gcs2_bc587094ed744634b200c94cd1575aaa_T1_try0",
+                "kind": "raw_image",
+                "path": "/workspace/SkySentinel/apps/logs/gcs3_archive/media/9727f53ab41669f624d2e835cbce0124d42bfd7912cbf239f46d91d2ce09ce1d.jpg",
+                "sha256": "9727f53ab41669f624d2e835cbce0124d42bfd7912cbf239f46d91d2ce09ce1d",
+                "size_bytes": 89437,
+                "mime_type": "image/jpeg",
+                "ros_time": 4826.073,
+                "captured_utc": "2026-12-22T15:52:18.738+00:00",
+                "monotonic_ns": null,
+                "frame_id": "camera_link",
+                "width": null,
+                "height": null,
+                "duration_sec": null,
+                "metadata_json": "{}"
+              }
+            ],
+            "detections": [
+              {
+                "result_id": "result_af52d5fdc9a8bc611203",
+                "inspection_id": "gcs2_bc587094ed744634b200c94cd1575aaa_T1_try0",
+                "asset_id": "asset_9727f53ab41669f624d2",
+                "detected_type": "valve",
+                "device_state": "NORMAL",
+                "anomaly_type": "NONE",
+                "confidence": 0.9459999799728394,
+                "result_json": "{\"inspection_id\": \"gcs2_bc587094ed744634b200c94cd1575aaa_T1_try0\", \"device_id\": \"T1\", \"device_type\": \"valve\", \"detection_status\": \"DETECTED\", \"device_state\": \"NORMAL\", \"anomaly_type\": \"NONE\", \"diagnostic_status\": \"NORMAL\", \"confidence\": 0.9459999799728394, \"diagnostic_message\": \"valve appears normal (no_leak_below_wheel(leak_px=0)).\", \"image_timestamp_sec\": 4826.073}",
+                "created_utc": "2026-12-22T15:52:18.740+00:00"
+              }
+            ],
+            "reviews": []
+          }
+        ],
+        "events": [
+          {
+            "event_id": "event_b722375c21984573b6387b57dd0eb4ee",
+            "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+            "inspection_id": null,
+            "event_type": "recording_stopped",
+            "event_utc": "2026-12-22T15:52:30.303+00:00",
+            "ros_time": null,
+            "monotonic_ns": 46602284606306,
+            "payload_json": "{\"asset_id\": \"asset_dc27fb88a03553aed5ef\"}"
+          }
+        ]
+      },
+      "report": {
+        "http": 200,
+        "response": {
+          "report_path": "/workspace/SkySentinel/apps/logs/gcs3_archive/reports/gcs2_bc587094ed744634b200c94cd1575aaa.html",
+          "html_url": "/api/archive/report/gcs2_bc587094ed744634b200c94cd1575aaa.html",
+          "json_url": "/api/archive/report/gcs2_bc587094ed744634b200c94cd1575aaa.json"
+        }
+      },
+      "ended_utc": "2026-12-22T15:52:30Z"
+    },
+    {
+      "index": 3,
+      "started_utc": "2026-12-22T15:52:32Z",
+      "record_start": {
+        "http": 200,
+        "response": {
+          "recording": true,
+          "path": "/workspace/SkySentinel/apps/logs/gcs3_archive/recording.tmp.mp4",
+          "started_monotonic_ns": 46604569794935
+        }
+      },
+      "mission_start": {
+        "http": 202,
+        "response": {
+          "pending": true,
+          "request_id": "demo-12f50670b871476886a634568e21b371",
+          "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+          "message": "Mission request sent; waiting for robot response"
+        }
+      },
+      "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+      "samples": [
+        {
+          "t": 1797954752.8365986,
+          "http": 200,
+          "state": "COMPLETED",
+          "active": false,
+          "mission_id": "gcs2_bc587094ed744634b200c94cd1575aaa",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954753.9386802,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954755.0292535,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954756.127292,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954757.2238233,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954758.3199031,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+          "motion": "READY_HOVER",
+          "camera": true
+        },
+        {
+          "t": 1797954759.4062371,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954760.5147471,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954761.6190457,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954762.719128,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954763.8204653,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954764.9338853,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954766.031467,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954767.1231184,
+          "http": 200,
+          "state": "INSPECTING",
+          "active": true,
+          "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954768.2196436,
+          "http": 200,
+          "state": "RETURNING",
+          "active": true,
+          "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954769.3171592,
+          "http": 200,
+          "state": "RETURNING",
+          "active": true,
+          "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954770.405639,
+          "http": 200,
+          "state": "RETURNING",
+          "active": true,
+          "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954771.5130353,
+          "http": 200,
+          "state": "RETURNING",
+          "active": true,
+          "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954772.612362,
+          "http": 200,
+          "state": "RETURNING",
+          "active": true,
+          "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954773.7165124,
+          "http": 200,
+          "state": "RETURNING",
+          "active": true,
+          "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954774.8093994,
+          "http": 200,
+          "state": "RETURNING",
+          "active": true,
+          "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954775.9140856,
+          "http": 200,
+          "state": "RETURNING",
+          "active": true,
+          "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954777.0133479,
+          "http": 200,
+          "state": "RETURNING",
+          "active": true,
+          "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+          "motion": "EXECUTING_PATH",
+          "camera": true
+        },
+        {
+          "t": 1797954778.1032088,
+          "http": 200,
+          "state": "RETURNING",
+          "active": true,
+          "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+          "motion": "READY_HOVER",
+          "camera": true
+        },
+        {
+          "t": 1797954779.20172,
+          "http": 200,
+          "state": "COMPLETED",
+          "active": false,
+          "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+          "motion": "READY_HOVER",
+          "camera": true
+        }
+      ],
+      "record_stop": {
+        "http": 200,
+        "response": {
+          "recording": false,
+          "asset": {
+            "asset_id": "asset_2c7bd79736a0f3647904",
+            "path": "/workspace/SkySentinel/apps/logs/gcs3_archive/media/2c7bd79736a0f3647904d0788a05c3be132442ce6559af7d93ceefee5e1712a6.mp4",
+            "sha256": "2c7bd79736a0f3647904d0788a05c3be132442ce6559af7d93ceefee5e1712a6",
+            "size_bytes": 3107999,
+            "mime_type": "video/mp4"
+          }
+        }
+      },
+      "archive_http": 200,
+      "archive": {
+        "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+        "started_utc": "2026-12-22T15:52:32.701+00:00",
+        "ended_utc": "2026-12-22T15:52:57.826+00:00",
+        "ros_start": 4840.1,
+        "ros_end": 4865.1,
+        "status": "COMPLETED",
+        "source_mode": "KINEMATIC",
+        "metadata": {
+          "target_ids": [
+            "T2",
+            "T1"
+          ],
+          "manifest": "/workspace/SkySentinel/logs/runtime/gcs4_gateway_current/gcs2_213e524a881343d3bf593fa341235d16.yaml"
+        },
+        "inspections": [
+          {
+            "inspection_id": "gcs2_213e524a881343d3bf593fa341235d16_T2_try0",
+            "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+            "device_id": "T2",
+            "device_type": "valve",
+            "started_utc": "2026-12-22T15:52:38.695+00:00",
+            "ended_utc": "2026-12-22T15:52:38.695+00:00",
+            "status": "COMPLETED",
+            "diagnostic_status": "NORMAL",
+            "confidence": 0.9459999799728394,
+            "result_json": "{\"inspection_id\": \"gcs2_213e524a881343d3bf593fa341235d16_T2_try0\", \"device_id\": \"T2\", \"device_type\": \"valve\", \"detection_status\": \"DETECTED\", \"device_state\": \"NORMAL\", \"anomaly_type\": \"NONE\", \"diagnostic_status\": \"NORMAL\", \"confidence\": 0.9459999799728394, \"diagnostic_message\": \"valve appears normal (no_leak_below_wheel(leak_px=0)).\", \"image_timestamp_sec\": 4845.965}",
+            "media": [
+              {
+                "asset_id": "asset_0e31780e4bcf3b282dc4",
+                "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+                "inspection_id": "gcs2_213e524a881343d3bf593fa341235d16_T2_try0",
+                "kind": "raw_image",
+                "path": "/workspace/SkySentinel/apps/logs/gcs3_archive/media/0e31780e4bcf3b282dc4ff7a580cda36c8a953f3bc22cb6b27feceebb9813ad8.jpg",
+                "sha256": "0e31780e4bcf3b282dc4ff7a580cda36c8a953f3bc22cb6b27feceebb9813ad8",
+                "size_bytes": 75988,
+                "mime_type": "image/jpeg",
+                "ros_time": 4845.965,
+                "captured_utc": "2026-12-22T15:52:38.715+00:00",
+                "monotonic_ns": null,
+                "frame_id": "camera_link",
+                "width": null,
+                "height": null,
+                "duration_sec": null,
+                "metadata_json": "{}"
+              },
+              {
+                "asset_id": "asset_48e5c7ee7821eacac2bd",
+                "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+                "inspection_id": "gcs2_213e524a881343d3bf593fa341235d16_T2_try0",
+                "kind": "annotated_image",
+                "path": "/workspace/SkySentinel/apps/logs/gcs3_archive/media/48e5c7ee7821eacac2bdbebc7bab72107ce6fe4765c3f4c2798d3d5534a76b73.jpg",
+                "sha256": "48e5c7ee7821eacac2bdbebc7bab72107ce6fe4765c3f4c2798d3d5534a76b73",
+                "size_bytes": 88627,
+                "mime_type": "image/jpeg",
+                "ros_time": 4845.965,
+                "captured_utc": "2026-12-22T15:52:38.716+00:00",
+                "monotonic_ns": null,
+                "frame_id": "camera_link",
+                "width": null,
+                "height": null,
+                "duration_sec": null,
+                "metadata_json": "{\"source\": \"sky_sentinel_perception\"}"
+              }
+            ],
+            "detections": [
+              {
+                "result_id": "result_c9b1b3a246636abea2f5",
+                "inspection_id": "gcs2_213e524a881343d3bf593fa341235d16_T2_try0",
+                "asset_id": "asset_0e31780e4bcf3b282dc4",
+                "detected_type": "valve",
+                "device_state": "NORMAL",
+                "anomaly_type": "NONE",
+                "confidence": 0.9459999799728394,
+                "result_json": "{\"inspection_id\": \"gcs2_213e524a881343d3bf593fa341235d16_T2_try0\", \"device_id\": \"T2\", \"device_type\": \"valve\", \"detection_status\": \"DETECTED\", \"device_state\": \"NORMAL\", \"anomaly_type\": \"NONE\", \"diagnostic_status\": \"NORMAL\", \"confidence\": 0.9459999799728394, \"diagnostic_message\": \"valve appears normal (no_leak_below_wheel(leak_px=0)).\", \"image_timestamp_sec\": 4845.965}",
+                "created_utc": "2026-12-22T15:52:38.716+00:00"
+              }
+            ],
+            "reviews": []
+          },
+          {
+            "inspection_id": "gcs2_213e524a881343d3bf593fa341235d16_T1_try0",
+            "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+            "device_id": "T1",
+            "device_type": "valve",
+            "started_utc": "2026-12-22T15:52:46.816+00:00",
+            "ended_utc": "2026-12-22T15:52:46.817+00:00",
+            "status": "COMPLETED",
+            "diagnostic_status": "NORMAL",
+            "confidence": 0.9459999799728394,
+            "result_json": "{\"inspection_id\": \"gcs2_213e524a881343d3bf593fa341235d16_T1_try0\", \"device_id\": \"T1\", \"device_type\": \"valve\", \"detection_status\": \"DETECTED\", \"device_state\": \"NORMAL\", \"anomaly_type\": \"NONE\", \"diagnostic_status\": \"NORMAL\", \"confidence\": 0.9459999799728394, \"diagnostic_message\": \"valve appears normal (no_leak_below_wheel(leak_px=0)).\", \"image_timestamp_sec\": 4854.009}",
+            "media": [
+              {
+                "asset_id": "asset_8c9f3ebe513fa59289d4",
+                "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+                "inspection_id": "gcs2_213e524a881343d3bf593fa341235d16_T1_try0",
+                "kind": "annotated_image",
+                "path": "/workspace/SkySentinel/apps/logs/gcs3_archive/media/8c9f3ebe513fa59289d47a4846c62014ce880fd1894002157a309da7afe83838.jpg",
+                "sha256": "8c9f3ebe513fa59289d47a4846c62014ce880fd1894002157a309da7afe83838",
+                "size_bytes": 112107,
+                "mime_type": "image/jpeg",
+                "ros_time": 4854.009,
+                "captured_utc": "2026-12-22T15:52:46.820+00:00",
+                "monotonic_ns": null,
+                "frame_id": "camera_link",
+                "width": null,
+                "height": null,
+                "duration_sec": null,
+                "metadata_json": "{\"source\": \"sky_sentinel_perception\"}"
+              },
+              {
+                "asset_id": "asset_9727f53ab41669f624d2",
+                "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+                "inspection_id": "gcs2_213e524a881343d3bf593fa341235d16_T1_try0",
+                "kind": "raw_image",
+                "path": "/workspace/SkySentinel/apps/logs/gcs3_archive/media/9727f53ab41669f624d2e835cbce0124d42bfd7912cbf239f46d91d2ce09ce1d.jpg",
+                "sha256": "9727f53ab41669f624d2e835cbce0124d42bfd7912cbf239f46d91d2ce09ce1d",
+                "size_bytes": 89437,
+                "mime_type": "image/jpeg",
+                "ros_time": 4854.009,
+                "captured_utc": "2026-12-22T15:52:46.817+00:00",
+                "monotonic_ns": null,
+                "frame_id": "camera_link",
+                "width": null,
+                "height": null,
+                "duration_sec": null,
+                "metadata_json": "{}"
+              }
+            ],
+            "detections": [
+              {
+                "result_id": "result_0c444f6856df1d2a8bf9",
+                "inspection_id": "gcs2_213e524a881343d3bf593fa341235d16_T1_try0",
+                "asset_id": "asset_9727f53ab41669f624d2",
+                "detected_type": "valve",
+                "device_state": "NORMAL",
+                "anomaly_type": "NONE",
+                "confidence": 0.9459999799728394,
+                "result_json": "{\"inspection_id\": \"gcs2_213e524a881343d3bf593fa341235d16_T1_try0\", \"device_id\": \"T1\", \"device_type\": \"valve\", \"detection_status\": \"DETECTED\", \"device_state\": \"NORMAL\", \"anomaly_type\": \"NONE\", \"diagnostic_status\": \"NORMAL\", \"confidence\": 0.9459999799728394, \"diagnostic_message\": \"valve appears normal (no_leak_below_wheel(leak_px=0)).\", \"image_timestamp_sec\": 4854.009}",
+                "created_utc": "2026-12-22T15:52:46.824+00:00"
+              }
+            ],
+            "reviews": []
+          }
+        ],
+        "events": [
+          {
+            "event_id": "event_64fb86a35e4f44c687cf2f6fc4530721",
+            "mission_id": "gcs2_213e524a881343d3bf593fa341235d16",
+            "inspection_id": null,
+            "event_type": "recording_stopped",
+            "event_utc": "2026-12-22T15:52:59.331+00:00",
+            "ros_time": null,
+            "monotonic_ns": 46631309442253,
+            "payload_json": "{\"asset_id\": \"asset_2c7bd79736a0f3647904\"}"
+          }
+        ]
+      },
+      "report": {
+        "http": 200,
+        "response": {
+          "report_path": "/workspace/SkySentinel/apps/logs/gcs3_archive/reports/gcs2_213e524a881343d3bf593fa341235d16.html",
+          "html_url": "/api/archive/report/gcs2_213e524a881343d3bf593fa341235d16.html",
+          "json_url": "/api/archive/report/gcs2_213e524a881343d3bf593fa341235d16.json"
+        }
+      },
+      "ended_utc": "2026-12-22T15:52:59Z"
+    }
+  ]
+}
