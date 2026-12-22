@@ -1,7 +1,7 @@
 const app = document.getElementById("app");
 const S = {
   page: "flight", lang: "zh", online: false, data: {}, targets: [],
-  selected: new Set(), waypoints: [], plan: null, activeRoute: null, view: "2D", busy: false, notice: "", recording: false,
+  selected: new Set(), waypoints: [], plan: null, activeRoute: null, view: "2D", busy: false, notice: "", recording: false, health: null,
 };
 const T = (zh, en) => S.lang === "zh" ? zh : en;
 const byId = id => document.getElementById(id);
@@ -34,7 +34,7 @@ function flight() {
   ])}</div><div class="flight-grid"><div class="stack">${mapCard()}</div><div class="stack">
     ${card(T("实时状态", "Live status"), '<div id="motion" class="mono"></div>')}
     ${card(T("载荷 · RGB", "Payload · RGB"), '<canvas id="rgb-frame" class="camera-frame" hidden></canvas><div id="camera-empty" class="empty">RGB · N/A</div><div class="actions"><button id="capture-frame">拍照归档 / Capture</button><button id="record-start">开始录像 / Record</button><button id="record-stop" disabled>停止录像 / Stop</button></div><p id="payload-result" class="caption"></p>')}
-    <details class="card"><summary class="card-body">${T('系统诊断', 'Diagnostics')}</summary><div id="sources" class="card-body"></div></details>
+    <details class="card"><summary class="card-body">${T('系统诊断', 'Diagnostics')}</summary><div id="health-reasons" class="card-body"></div><div id="sources" class="card-body"></div></details>
     </div></div>`;
 }
 function planner() {
@@ -314,6 +314,7 @@ function update() {
   if (byId("motion")) byId("motion").textContent = motion
     ? `${motion.motion_state} · ${motion.goal_status || "–"} · ${xyz(motion.world_pose)} m · ${xyz(motion.velocity)} m/s · REV ${motion.active_path_revision} · ${motion.active_waypoint_index}/${motion.total_waypoints}`
     : "N/A";
+  if (byId("health-reasons")) { const health = S.health; byId("health-reasons").textContent = health ? `${health.ok ? 'OK' : 'DEGRADED'} · ${(health.reasons || []).join(', ') || 'all required sources and services ready'}` : 'health unavailable'; }
   if (byId("sources")) byId("sources").textContent = Object.entries(S.data.sources || {}).map(([key, source]) =>
     `${key} · ${source.topic} · ${source.online ? fmt(source.age_s) + "s" : "stale"}`).join("\n");
   if (byId("mission")) {
@@ -407,6 +408,15 @@ async function cameraTick() {
 
 render();
 cameraTick();
+async function healthTick() {
+  try {
+    const response = await fetch("/api/health", {signal: AbortSignal.timeout(1200)});
+    S.health = await response.json();
+  } catch { S.health = {ok: false, reasons: ["gateway:offline"]}; }
+  update();
+  setTimeout(healthTick, 1000);
+}
+healthTick();
 const stream = new EventSource("/events");
 let streamDeadline;
 function markOffline() {

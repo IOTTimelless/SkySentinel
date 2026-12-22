@@ -666,7 +666,15 @@ class Handler(BaseHTTPRequestHandler):
    return self.send_json({'targets':data['mission_targets'],'source':data.get('mission_target_source')})
   if self.path=='/api/health':
    data = snapshot()
-   return self.send_json({'ok':gateway_health(data),'mode':MODE,'ros':ROS,'sources':data['sources']})
+   services = {}
+   if bridge is not None:
+    for name, client in (('motion_command', bridge.command_client), ('execute_path', bridge.path_client), ('plan_route', bridge.plan_client), ('mission_trigger', bridge.mission_client), ('exploration_command', bridge.explore_client), ('inspect_device', bridge.inspect_client)):
+     services[name] = bool(client.service_is_ready())
+   required_sources = {key: bool((data.get('sources', {}).get(key) or {}).get('online')) for key in HEALTH_REQUIRED_SOURCES}
+   reasons = [f'source:{key}' for key, online in required_sources.items() if not online]
+   reasons.extend(f'service:{key}' for key, online in services.items() if not online)
+   if not (data.get('motion') or {}).get('health_ok', False): reasons.append('motion:health_ok=false')
+   return self.send_json({'ok':gateway_health(data) and not reasons,'mode':MODE,'ros':ROS,'sources':data['sources'],'required_sources':required_sources,'services':services,'reasons':reasons})
   if self.path=='/api/archive/missions': return self.send_json({'missions': archive.list_missions() if archive else []})
   if self.path.startswith('/api/archive/mission/'):
    mission_id = self.path.rsplit('/', 1)[-1]
