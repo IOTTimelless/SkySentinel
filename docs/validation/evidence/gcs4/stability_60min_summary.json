@@ -1,0 +1,23 @@
+{
+  "source_log": "logs/runtime/zone_c_inspection_20261222_121155/stability_60min.jsonl",
+  "samples": 359,
+  "duration_s": 3591.7,
+  "health_ok_samples": 359,
+  "rgb_ok_samples": 359,
+  "source_complete_samples": 359,
+  "motion_states": [
+    "READY_HOVER"
+  ],
+  "first_position": {
+    "x": 11.0,
+    "y": 4.5,
+    "z": 2.0
+  },
+  "last_position": {
+    "x": 11.0,
+    "y": 4.5,
+    "z": 2.0
+  },
+  "profile": "zone_c_inspection",
+  "mode": "KINEMATIC"
+}
