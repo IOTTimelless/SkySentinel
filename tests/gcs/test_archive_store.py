@@ -34,11 +34,17 @@ class ArchiveStoreTests(unittest.TestCase):
             store.upsert_mission("m2")
             store.upsert_inspection("i1", mission_id="m1", device_id="T1", device_type="valve", status="CAPTURED")
             store.upsert_inspection("i2", mission_id="m2", device_id="T1", device_type="valve", status="CAPTURED")
-            first = store.add_media(b"same frame", kind="raw_image", mission_id="m1", inspection_id="i1", extension="jpg")
-            second = store.add_media(b"same frame", kind="raw_image", mission_id="m2", inspection_id="i2", extension="jpg")
+            first = store.add_media(b"same frame", kind="raw_image", mission_id="m1", inspection_id="i1", extension="jpg", ros_time=1.0, frame_id="camera_1")
+            second = store.add_media(b"same frame", kind="raw_image", mission_id="m2", inspection_id="i2", extension="jpg", ros_time=2.0, frame_id="camera_2")
             self.assertEqual(first["asset_id"], second["asset_id"])
-            self.assertEqual(len(store.mission("m1")["inspections"][0]["media"]), 1)
-            self.assertEqual(len(store.mission("m2")["inspections"][0]["media"]), 1)
+            first_media = store.mission("m1")["inspections"][0]["media"][0]
+            second_media = store.mission("m2")["inspections"][0]["media"][0]
+            self.assertEqual(first_media["inspection_id"], "i1")
+            self.assertEqual(second_media["inspection_id"], "i2")
+            self.assertEqual(first_media["ros_time"], 1.0)
+            self.assertEqual(second_media["ros_time"], 2.0)
+            self.assertEqual(first_media["frame_id"], "camera_1")
+            self.assertEqual(second_media["frame_id"], "camera_2")
             store.close()
 
 

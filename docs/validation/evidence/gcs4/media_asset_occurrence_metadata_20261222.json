@@ -1,0 +1,54 @@
+{
+  "recorded_utc": "2026-12-22T14:55:42.643819+00:00",
+  "gateway_port": 8770,
+  "mission_id": "gcs2_9a1adc4953014199bab00b67ce6ec888",
+  "status": "COMPLETED",
+  "inspections": [
+    {
+      "inspection_id": "gcs2_9a1adc4953014199bab00b67ce6ec888_T2_try0",
+      "device_id": "T2",
+      "status": "COMPLETED",
+      "media": [
+        {
+          "asset_id": "asset_0e31780e4bcf3b282dc4",
+          "inspection_id": "gcs2_9a1adc4953014199bab00b67ce6ec888_T2_try0",
+          "ros_time": 1339.925,
+          "captured_utc": "2026-12-22T14:53:53.696+00:00",
+          "frame_id": "camera_link"
+        },
+        {
+          "asset_id": "asset_48e5c7ee7821eacac2bd",
+          "inspection_id": "gcs2_9a1adc4953014199bab00b67ce6ec888_T2_try0",
+          "ros_time": 1339.925,
+          "captured_utc": "2026-12-22T14:53:53.697+00:00",
+          "frame_id": "camera_link"
+        }
+      ]
+    },
+    {
+      "inspection_id": "gcs2_9a1adc4953014199bab00b67ce6ec888_T1_try0",
+      "device_id": "T1",
+      "status": "COMPLETED",
+      "media": [
+        {
+          "asset_id": "asset_8c9f3ebe513fa59289d4",
+          "inspection_id": "gcs2_9a1adc4953014199bab00b67ce6ec888_T1_try0",
+          "ros_time": 1348.058,
+          "captured_utc": "2026-12-22T14:54:01.831+00:00",
+          "frame_id": "camera_link"
+        },
+        {
+          "asset_id": "asset_9727f53ab41669f624d2",
+          "inspection_id": "gcs2_9a1adc4953014199bab00b67ce6ec888_T1_try0",
+          "ros_time": 1348.058,
+          "captured_utc": "2026-12-22T14:54:01.830+00:00",
+          "frame_id": "camera_link"
+        }
+      ]
+    }
+  ],
+  "integrity": {
+    "issues": []
+  },
+  "result": "PASS"
+}

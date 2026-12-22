@@ -74,6 +74,8 @@ class ArchiveStore:
                 );
                 CREATE TABLE IF NOT EXISTS media_asset_links (
                     asset_id TEXT NOT NULL, mission_id TEXT, inspection_id TEXT,
+                    captured_utc TEXT, ros_time REAL, monotonic_ns INTEGER, frame_id TEXT,
+                    width INTEGER, height INTEGER, duration_sec REAL, metadata_json TEXT,
                     PRIMARY KEY(asset_id, mission_id, inspection_id),
                     FOREIGN KEY(asset_id) REFERENCES media_assets(asset_id),
                     FOREIGN KEY(mission_id) REFERENCES mission_records(mission_id),
@@ -101,6 +103,15 @@ class ArchiveStore:
                 );
                 """
             )
+            columns = {row[1] for row in self._db.execute("PRAGMA table_info(media_asset_links)")}
+            for name, definition in (
+                ("captured_utc", "TEXT"), ("ros_time", "REAL"),
+                ("monotonic_ns", "INTEGER"), ("frame_id", "TEXT"),
+                ("width", "INTEGER"), ("height", "INTEGER"),
+                ("duration_sec", "REAL"), ("metadata_json", "TEXT"),
+            ):
+                if name not in columns:
+                    self._db.execute(f"ALTER TABLE media_asset_links ADD COLUMN {name} {definition}")
 
     def close(self) -> None:
         with self._lock:
@@ -153,11 +164,12 @@ class ArchiveStore:
             asset_id = asset_id or f"asset_{digest[:20]}"
             mime_type = mime_type or mimetypes.guess_type(str(path))[0] or "application/octet-stream"
             with self._db:
+                captured_utc = utc_now()
                 try:
                     self._db.execute(
                         """INSERT INTO media_assets(asset_id,mission_id,inspection_id,kind,path,sha256,size_bytes,mime_type,ros_time,captured_utc,monotonic_ns,frame_id,width,height,duration_sec,metadata_json)
                            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(asset_id) DO NOTHING""",
-                        (asset_id, mission_id, inspection_id, kind, str(path), digest, len(data), mime_type, ros_time, utc_now(), monotonic_ns, frame_id, width, height, duration_sec, json.dumps(metadata or {}, ensure_ascii=False)),
+                        (asset_id, mission_id, inspection_id, kind, str(path), digest, len(data), mime_type, ros_time, captured_utc, monotonic_ns, frame_id, width, height, duration_sec, json.dumps(metadata or {}, ensure_ascii=False)),
                     )
                 except sqlite3.IntegrityError:
                     existing = self._db.execute("SELECT asset_id FROM media_assets WHERE sha256=? AND kind=?", (digest, kind)).fetchone()
@@ -167,8 +179,8 @@ class ArchiveStore:
                         raise
                 if mission_id is not None or inspection_id is not None:
                     self._db.execute(
-                        "INSERT OR IGNORE INTO media_asset_links(asset_id,mission_id,inspection_id) VALUES(?,?,?)",
-                        (asset_id, mission_id, inspection_id),
+                        "INSERT OR IGNORE INTO media_asset_links(asset_id,mission_id,inspection_id,captured_utc,ros_time,monotonic_ns,frame_id,width,height,duration_sec,metadata_json) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                        (asset_id, mission_id, inspection_id, captured_utc, ros_time, monotonic_ns, frame_id, width, height, duration_sec, json.dumps(metadata or {}, ensure_ascii=False)),
                     )
         return {"asset_id": asset_id, "path": str(path), "sha256": digest, "size_bytes": len(data), "mime_type": mime_type}
 
@@ -218,12 +230,32 @@ class ArchiveStore:
                 raise KeyError(mission_id)
             inspections = [dict(row) for row in self._db.execute("SELECT * FROM inspection_records WHERE mission_id=? ORDER BY started_utc", (mission_id,))]
             for item in inspections:
-                item["media"] = [dict(row) for row in self._db.execute(
-                    "SELECT DISTINCT media_assets.* FROM media_assets "
+                media_rows = [dict(row) for row in self._db.execute(
+                    "SELECT DISTINCT media_assets.*, media_asset_links.captured_utc AS link_captured_utc, "
+                    "media_asset_links.ros_time AS link_ros_time, media_asset_links.monotonic_ns AS link_monotonic_ns, "
+                    "media_asset_links.frame_id AS link_frame_id, media_asset_links.width AS link_width, "
+                    "media_asset_links.height AS link_height, media_asset_links.duration_sec AS link_duration_sec, "
+                    "media_asset_links.metadata_json AS link_metadata_json FROM media_assets "
                     "LEFT JOIN media_asset_links ON media_asset_links.asset_id=media_assets.asset_id "
                     "WHERE media_assets.inspection_id=? OR media_asset_links.inspection_id=?",
                     (item["inspection_id"], item["inspection_id"]),
                 )]
+                for media in media_rows:
+                    if media.get("link_captured_utc") is not None:
+                        media["mission_id"] = mission_id
+                        media["inspection_id"] = item["inspection_id"]
+                        media["captured_utc"] = media.pop("link_captured_utc")
+                        media["ros_time"] = media.pop("link_ros_time")
+                        media["monotonic_ns"] = media.pop("link_monotonic_ns")
+                        media["frame_id"] = media.pop("link_frame_id")
+                        media["width"] = media.pop("link_width")
+                        media["height"] = media.pop("link_height")
+                        media["duration_sec"] = media.pop("link_duration_sec")
+                        media["metadata_json"] = media.pop("link_metadata_json") or media["metadata_json"]
+                    else:
+                        for key in ("link_captured_utc", "link_ros_time", "link_monotonic_ns", "link_frame_id", "link_width", "link_height", "link_duration_sec", "link_metadata_json"):
+                            media.pop(key, None)
+                item["media"] = media_rows
                 item["detections"] = [dict(row) for row in self._db.execute("SELECT * FROM detection_results WHERE inspection_id=?", (item["inspection_id"],))]
                 item["reviews"] = [dict(row) for row in self._db.execute("SELECT * FROM review_records WHERE inspection_id=? ORDER BY created_utc", (item["inspection_id"],))]
             result = dict(mission)
