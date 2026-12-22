@@ -266,10 +266,11 @@ function update() {
   app.querySelectorAll("[data-command], [data-explore], [data-mission]").forEach(button => {
     const command = button.dataset.command;
     const allowed = {
-      TAKEOFF: ["LANDED"], PAUSE: ["EXECUTING_PATH"], RESUME: ["PAUSED"],
+      TAKEOFF: ["LANDED"], LAND: ["READY_HOVER"], PAUSE: ["EXECUTING_PATH"], RESUME: ["PAUSED"],
       CANCEL_PATH: ["EXECUTING_PATH", "PAUSED"],
     }[command];
     button.disabled = !ready || Boolean(allowed && !allowed.includes(motion?.motion_state))
+      || (["TAKEOFF", "LAND"].includes(command) && !S.data.gateway?.vertical_pad)
       || (button.dataset.mission === "START" && !S.selected.size);
   });
   if (byId("plan-path")) byId("plan-path").disabled = !ready || motion?.motion_state !== "READY_HOVER"

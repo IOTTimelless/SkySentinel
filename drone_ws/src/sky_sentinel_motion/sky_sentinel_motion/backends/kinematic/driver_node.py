@@ -83,6 +83,7 @@ class GazeboKinematicDriver(Node):
         self.declare_parameter("max_speed_mps", 1.0)
         self.declare_parameter("min_z_cam", 0.6)
         self.declare_parameter("max_z_cam", 3.0)
+        self.declare_parameter("vertical_policy", "legacy")
         self.declare_parameter("lidar_topic", "/livox/lidar/pointcloud")
 
         self.entity_name = str(self.get_parameter("entity_name").value)
@@ -128,7 +129,11 @@ class GazeboKinematicDriver(Node):
             default_yaw_rate_radps=1.2,
             max_lead_distance_m=1.0,
         )
-        self._motion_state = "READY_HOVER"
+        self._vertical_policy = str(self.get_parameter("vertical_policy").value)
+        if self._vertical_policy not in ("legacy", "disabled", "a_zone_pad"):
+            raise ValueError("invalid kinematic vertical policy")
+        self._vertical_deadline = None
+        self._motion_state = "LANDED" if self._vertical_policy == "a_zone_pad" else "READY_HOVER"
         self._state_detail = "kinematic ready"
         self._external_traj_enabled = bool(self.get_parameter("external_trajectory_enabled").value)
         self._enforce_external_ownership = bool(self.get_parameter("enforce_external_ownership").value)
@@ -155,10 +160,10 @@ class GazeboKinematicDriver(Node):
         return MotionFeedback(
             backend=MotionBackendMode.KINEMATIC.value,
             state=self._motion_state,
-            armed=bool(self._armed),
-            offboard_active=bool(self._offboard),
-            landed=bool(self._landed),
-            ekf_ev_active=True,
+            armed=False,
+            offboard_active=False,
+            landed=self._motion_state == "LANDED",
+            ekf_ev_active=False,
             position_world_enu=(wx, wy, wz),
             yaw_rad=wyaw,
             velocity_world_enu=(float(self.vel_cam[0]), float(self.vel_cam[1]), float(self.vel_cam[2])),
@@ -192,6 +197,14 @@ class GazeboKinematicDriver(Node):
             resp.motion_state = self._motion_state
             resp.message = "external trajectory owns Motion"
             return resp
+        if cmd in ("TAKEOFF", "LAND") and self._vertical_policy != "legacy":
+            return self._start_pad_motion(cmd, cur_w, resp)
+        if self._vertical_deadline is not None and cmd not in ("HOVER", "ABORT"):
+            resp.motion_state = self._motion_state
+            resp.message = "vertical motion in progress"
+            return resp
+        if cmd in ("HOVER", "ABORT"):
+            self._vertical_deadline = None
         if cmd == "TAKEOFF":
             target_z = float(req.target_z_world) if req.target_z_world > 0.3 else 1.5
             cx, cy, cz = self._world_to_cam(cur_w[0], cur_w[1], target_z)
@@ -270,10 +283,40 @@ class GazeboKinematicDriver(Node):
         resp.message = self._state_detail
         return resp
 
+    def _start_pad_motion(self, command, pose, response):
+        response.motion_state = self._motion_state
+        if self._vertical_policy != "a_zone_pad":
+            response.message = "vertical motion requires the A-zone pad profile"
+            return response
+        x, y, z, yaw = pose
+        if (math.hypot(x - 4.0, y - 14.0) > 0.05 or not 0.054 <= z <= 1.001
+                or self.count_publishers("/planning/pos_cmd") != 0 or not self.set_state_cli.service_is_ready()):
+            response.message = "outside the certified pad or Gazebo ownership unavailable"
+            return response
+        expected_state = "LANDED" if command == "TAKEOFF" else "READY_HOVER"
+        if self._motion_state != expected_state:
+            response.message = f"{command} requires {expected_state}"
+            return response
+        goal_height = 1.0 if command == "TAKEOFF" else 0.055
+        self.tracker.cancel(pose, reason=command.lower())
+        self.target_cam = list(self._world_to_cam(x, y, goal_height))
+        self.target_yaw = yaw
+        self._motion_state = "TAKING_OFF" if command == "TAKEOFF" else "LANDING"
+        self._vertical_deadline = time.monotonic() + 12.0
+        self._state_detail = f"moving vertically to world Z={goal_height:.3f} m"
+        response.accepted = True
+        response.motion_state = self._motion_state
+        response.message = self._state_detail
+        return response
+
     def _handle_execute_path(self, req: ExecutePath.Request, resp: ExecutePath.Response) -> ExecutePath.Response:
         if self._enforce_external_ownership and self._external_traj_enabled:
             resp.active_revision = self.tracker.active_revision
             resp.message = "external trajectory owns Motion"
+            return resp
+        if self._vertical_policy == "a_zone_pad":
+            resp.active_revision = self.tracker.active_revision
+            resp.message = "the vertical pad profile only permits pad commands"
             return resp
         frame = str(req.frame_id or "world").strip()
         wps: list[tuple[float, float, float, float]] = []
@@ -354,11 +397,36 @@ class GazeboKinematicDriver(Node):
             elif tick.goal_status == "ABORTED":
                 self._motion_state = "ABORTED"
 
+        vertical = self._vertical_deadline is not None
+        if vertical:
+            future = self._pending_future
+            if (now_wall >= self._vertical_deadline or not self.set_state_cli.service_is_ready()
+                    or self.count_publishers("/planning/pos_cmd") != 0):
+                self._vertical_deadline = None
+                self.target_cam = list(self.pos_cam)
+                self._motion_state = "ABORTED"
+                self._state_detail = "vertical motion lost Gazebo service, exclusivity or deadline"
+            elif math.dist(self.pos_cam, self.target_cam) < 0.0001 and future is not None and future.done():
+                try:
+                    result = future.result()
+                except Exception as exc:  # keep a failed Gazebo service from killing the driver
+                    result = None
+                    self.get_logger().error("vertical Gazebo request failed: %s", exc)
+                self._vertical_deadline = None
+                if result is not None and result.success:
+                    self._motion_state = "LANDED" if self._motion_state == "LANDING" else "READY_HOVER"
+                    self._state_detail = f"Gazebo accepted pad pose, world Z={self._world_pose()[2]:.3f} m"
+                else:
+                    self._motion_state = "ABORTED"
+                    self._state_detail = "Gazebo rejected the vertical terminal pose"
+
         dx = self.target_cam[0] - self.pos_cam[0]
         dy = self.target_cam[1] - self.pos_cam[1]
         dz = self.target_cam[2] - self.pos_cam[2]
         dist = math.sqrt(dx * dx + dy * dy + dz * dz)
-        max_step = self.max_speed_mps * dt
+        max_step = (min(self.max_speed_mps, 0.20) if vertical else self.max_speed_mps) * dt
+        if vertical and self._pending_future is not None and not self._pending_future.done():
+            max_step = 0.0
 
         if dist > 1e-4:
             scale = min(1.0, max_step / dist)
@@ -420,11 +488,11 @@ class GazeboKinematicDriver(Node):
         st.backend_mode = "KINEMATIC"
         st.motion_state = self._motion_state
         st.abort_phase = "NONE"
-        st.armed = self._motion_state != "LANDED"
-        st.offboard_active = self._motion_state != "LANDED"
+        st.armed = False
+        st.offboard_active = False
         st.landed = self._motion_state == "LANDED"
         st.failsafe = False
-        st.ekf_ev_active = True
+        st.ekf_ev_active = False
         st.health_ok = True
         wx, wy, wz = self.anchor.camera_init_to_world(*self.pos_cam)
         st.world_pose.position.x = wx

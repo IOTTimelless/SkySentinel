@@ -52,11 +52,12 @@ class GatewayNode(BaseNode):
   if not ROS:
    raise RuntimeError('rclpy and SkySentinel ROS message packages are unavailable; run inside the verified ROS 2 environment')
   super().__init__('sky_sentinel_gcs_gateway')
-  cfg=ROOT.parent/'..'/'drone_ws'/'src'/'sky_sentinel_mission'/'config'/'inspection_mission_default.yaml'
-  cfg=cfg.resolve()
+  default_cfg=ROOT.parent/'..'/'drone_ws'/'src'/'sky_sentinel_mission'/'config'/'inspection_mission_default.yaml'
+  cfg=Path(os.getenv('GCS_MISSION_MANIFEST', str(default_cfg))).resolve()
   if yaml and cfg.is_file():
    try:
     data=yaml.safe_load(cfg.read_text()) or {}
+    state['mission_target_source']=cfg.name
     state['mission_targets']=[{k:item.get(k) for k in ('device_id','device_type','world_position','observation_pose','priority')} for item in data.get('targets',[])]
    except Exception as exc: self.get_logger().warning(f'failed to load mission targets: {exc}')
   self.policy = ControlPolicy(MODE)
@@ -91,6 +92,7 @@ class GatewayNode(BaseNode):
     raise ValueError('GCS_HOME_WORLD must contain finite x,y,z,yaw')
    self.home = dict(zip(('x', 'y', 'z', 'yaw'), coordinates))
   with lock:
+   state['gateway']['vertical_pad'] = MODE == 'KINEMATIC' and os.getenv('GCS_VERTICAL_PAD') == '1'
    state['gateway']['return_home_available'] = MODE == 'KINEMATIC' and self.home is not None
  def map_slice(self, message):
   grid = message.grid
@@ -215,7 +217,9 @@ class GatewayNode(BaseNode):
     raise ValueError('request_id is required')
    if request_id in self.commands:
     raise ControlRejection('duplicate command request')
-   expected = {'TAKEOFF': {'LANDED'}, 'PAUSE': {'EXECUTING_PATH'}, 'RESUME': {'PAUSED'},
+   if decision.command in ('TAKEOFF', 'LAND') and not snapshot()['gateway']['vertical_pad']:
+    raise ControlRejection('vertical motion is only available in the A-zone pad profile')
+   expected = {'TAKEOFF': {'LANDED'}, 'LAND': {'READY_HOVER'}, 'PAUSE': {'EXECUTING_PATH'}, 'RESUME': {'PAUSED'},
                'CANCEL_PATH': {'EXECUTING_PATH', 'PAUSED'}}
    current = status['motion_state']
    if current == 'EXTERNAL_TRAJ' or current not in expected.get(decision.command, {current}):
@@ -224,7 +228,7 @@ class GatewayNode(BaseNode):
     raise ControlRejection('command history limit reached; restart Gateway for a new session')
    req = MotionCommand.Request()
    req.command = decision.command
-   req.target_z_world = 1.5
+   req.target_z_world = 1.0
    req.reason = 'GCS-2 ' + request_id
    self.commands[request_id] = decision.command
    self.pending_plan = None
@@ -460,7 +464,9 @@ class Handler(BaseHTTPRequestHandler):
  def do_GET(self):
   if not self.loopback_host(): return self.send_json({'error':'loopback Host required'}, 403)
   if self.path=='/api/state': return self.send_json(snapshot())
-  if self.path=='/api/mission/targets': return self.send_json({'targets':snapshot().get('mission_targets',[]),'source':'sky_sentinel_mission/config/inspection_mission_default.yaml'})
+  if self.path=='/api/mission/targets':
+   data = snapshot()
+   return self.send_json({'targets':data['mission_targets'],'source':data.get('mission_target_source')})
   if self.path=='/api/health': return self.send_json({'ok':True,'mode':MODE,'ros':ROS,'sources':snapshot()['sources']})
   if self.path=='/api/camera/frame':
    with lock:

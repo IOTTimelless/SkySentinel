@@ -26,28 +26,38 @@ def main() -> int:
     ap.add_argument('--log-dir', default='')
     ap.add_argument('--no-gateway', action='store_true')
     ap.add_argument('--mission', action='store_true', help='start formal perception and inspection mission nodes')
+    ap.add_argument('--mission-navigation-only', metavar='MANIFEST',
+                    help='visit and return from configured devices without running perception')
     ap.add_argument('--exploration', action='store_true', help='explore the M3 A-zone profile and hand off its map to Navigation')
+    ap.add_argument('--vertical-pad', action='store_true', help='start on the A-zone kinematic ascent/descent pad')
     ap.add_argument('--map', default='', help='optional OctoMap snapshot for Navigation route planning')
     ap.add_argument('--spawn-world', type=float, nargs=3, default=(4.0, 14.0, 1.505),
                     metavar=('X', 'Y', 'Z'))
     args = ap.parse_args()
-    if args.mission and not args.map:
+    if args.mission and args.mission_navigation_only:
+        ap.error('choose inspection or navigation-only mission')
+    mission_enabled = args.mission or bool(args.mission_navigation_only)
+    if args.mission_navigation_only and not Path(args.mission_navigation_only).is_file():
+        ap.error('mission manifest must be an existing file')
+    if args.vertical_pad and (mission_enabled or args.exploration or args.map):
+        ap.error('--vertical-pad is a dedicated A-zone profile')
+    if mission_enabled and not args.map:
         ap.error('--mission requires --map')
-    if args.exploration and (args.mission or args.map):
+    if args.exploration and (mission_enabled or args.map):
         ap.error('--exploration uses an isolated Mode A graph; omit --map and --mission')
     if not os.environ.get('ROS_DOMAIN_ID') or os.environ.get('ROS_LOCALHOST_ONLY') != '1':
         ap.error('set an isolated ROS_DOMAIN_ID and ROS_LOCALHOST_ONLY=1')
     if not os.environ.get('GAZEBO_MASTER_URI', '').startswith('http://127.0.0.1:'):
         ap.error('set GAZEBO_MASTER_URI to a dedicated loopback port')
     signal.signal(signal.SIGTERM, lambda *_: signal.raise_signal(signal.SIGINT))
-    x, y, z = args.spawn_world
+    x, y, z = (4.0, 14.0, 0.055) if args.vertical_pad else args.spawn_world
     stamp = time.strftime('%Y%m%d_%H%M%S')
     log_dir = Path(args.log_dir) if args.log_dir else ROOT / 'logs' / f'gcs2_kinematic_{stamp}'
     log_dir.mkdir(parents=True, exist_ok=True)
     sup = ProcessGroupSupervisor(log_dir)
     temp = Path(tempfile.mkdtemp(prefix='skysentinel-gcs2-'))
     try:
-        world = render_kinematic_world(temp / 'world.world')
+        world = render_kinematic_world(temp / 'world.world', inspection_assets=mission_enabled)
         sdf = render_kinematic_iris_sdf(temp / 'iris_mid360.sdf')
         sup.spawn('gzserver', ['gzserver', '--verbose', '-s', 'libgazebo_ros_init.so', '-s', 'libgazebo_ros_factory.so', str(world)])
         spawn = subprocess.run(
@@ -63,6 +73,7 @@ def main() -> int:
             'ros2', 'run', 'sky_sentinel_motion', 'kinematic_driver_node', '--ros-args',
             '-p', 'use_sim_time:=true', '-p', 'external_trajectory_enabled:=false',
             '-p', 'enforce_external_ownership:=true',
+            '-p', 'vertical_policy:=' + ('a_zone_pad' if args.vertical_pad else 'disabled'),
             '-p', f'initial_x_cam:={x - 4.0}', '-p', f'initial_y_cam:={y - 14.0}',
             '-p', f'initial_hover_z_cam:={z - 0.055}',
         ])
@@ -93,14 +104,20 @@ def main() -> int:
             sup.spawn('mode_a_exploration', explorer)
         if args.mission:
             sup.spawn('perception', ['ros2', 'launch', 'sky_sentinel_perception', 'perception.launch.py', 'use_sim_time:=true'])
-            mission_cmd = ['ros2', 'launch', 'sky_sentinel_mission', 'inspection_mission.launch.py', 'use_sim_time:=true', 'auto_start:=false', 'auto_takeoff:=false', 'auto_land:=true', 'require_navigation:=true', f'output_dir:={log_dir.resolve() / "mission"}']
-            if args.map:
-                mission_cmd.append(f'map_bt_path:={args.map}')
+        if mission_enabled:
+            mission_cmd = ['ros2', 'launch', 'sky_sentinel_mission', 'inspection_mission.launch.py', 'use_sim_time:=true', 'auto_start:=false', 'auto_takeoff:=false', 'auto_land:=false', 'require_navigation:=true', f'output_dir:={log_dir.resolve() / "mission"}']
+            mission_cmd.append(f'map_bt_path:={args.map}')
+            if args.mission_navigation_only:
+                mission_cmd.extend(('navigation_only:=true',
+                                    f'mission_config:={Path(args.mission_navigation_only).resolve()}'))
             sup.spawn('inspection_mission', mission_cmd)
         if not args.no_gateway:
             env = os.environ.copy()
             env.setdefault('GCS_MODE', 'OBSERVE_ONLY')
             env['GCS_RUN_DIR'] = str(log_dir.resolve())
+            if args.mission_navigation_only:
+                env['GCS_MISSION_MANIFEST'] = str(Path(args.mission_navigation_only).resolve())
+            env['GCS_VERTICAL_PAD'] = '1' if args.vertical_pad else '0'
             env['GCS_HOME_WORLD'] = f'{x},{y},{z},0'
             sup.spawn('gateway', [str(ROOT / 'apps/ground_station/run_gateway.sh')], env=env)
         print(f'GCS-2 KINEMATIC runtime ready; logs: {log_dir}')

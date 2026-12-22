@@ -78,6 +78,7 @@ class InspectionMissionNode(Node):
         self.declare_parameter('auto_land', True)
         self.declare_parameter('map_bt_path', '')
         self.declare_parameter('require_navigation', False)
+        self.declare_parameter('navigation_only', False)
         self.declare_parameter('auto_start', False)
         self.declare_parameter('cruise_speed_mps', 2.0)
         self.declare_parameter('origin_x', 4.0)
@@ -96,6 +97,9 @@ class InspectionMissionNode(Node):
         self._auto_land = bool(self.get_parameter('auto_land').value)
         self._navigator = None
         self._require_navigation = bool(self.get_parameter('require_navigation').value)
+        self._navigation_only = bool(self.get_parameter('navigation_only').value)
+        if self._navigation_only and (not self._require_navigation or self._auto_takeoff or self._auto_land):
+            raise ValueError('navigation_only requires certified routes and forbids automatic takeoff and landing')
         map_bt = str(self.get_parameter('map_bt_path').value).strip()
         if map_bt and Path(map_bt).is_file():
             try:
@@ -111,6 +115,7 @@ class InspectionMissionNode(Node):
         self._cb_group = ReentrantCallbackGroup()
         self._current_pose: Optional[Tuple[float, float, float, float]] = None
         self._latest_motion_status: Optional[MotionStatus] = None
+        self._motion_received_at = 0.0
         self._path_revision: int = 0
         self._mission_state = 'IDLE'
         self._active_scheduler: Optional[InspectionScheduler] = None
@@ -153,12 +158,22 @@ class InspectionMissionNode(Node):
         yaw = math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
         with self._lock:
             self._latest_motion_status = msg
+            self._motion_received_at = time.monotonic()
             if abs(p.x) + abs(p.y) + abs(p.z) > 1e-4:
                 self._current_pose = (float(p.x), float(p.y), float(p.z), float(yaw))
 
     def latest_motion_status(self) -> Optional[MotionStatus]:
         with self._lock:
             return self._latest_motion_status
+
+    def _kinematic_motion(self) -> Optional[MotionStatus]:
+        with self._lock:
+            motion = self._latest_motion_status
+            if (motion is not None and time.monotonic() - self._motion_received_at < 1.0
+                    and motion.backend_mode == 'KINEMATIC' and motion.header.frame_id == 'world'
+                    and motion.health_ok and not motion.failsafe):
+                return motion
+        return None
 
     def call_motion_command(self, command: str, target_z: float = 0.0, reason: str = '', timeout_s: float = 15.0) -> Tuple[bool, str]:
         if not self._motion_cmd_client.wait_for_service(timeout_sec=5.0):
@@ -210,11 +225,16 @@ class InspectionMissionNode(Node):
         if start_pose is None:
             return False, 'no_pose_feedback'
 
+        if self._navigation_only and self._kinematic_motion() is None:
+            return False, 'stale_or_unhealthy_kinematic_motion'
         pts: List[Tuple[float, float, float, float]] = []
         if self._require_navigation and self._navigator is None:
             return False, 'no_certified_navigation_map'
         if self._navigator is not None and (self._require_navigation or not waypoints):
-            planned = self._navigator.plan_world_route(goal_id, start_pose[:3], final_pose[:3], final_pose[3])
+            options = {'simplify_min_dist_m': 0.0} if self._navigation_only else {}
+            planned = self._navigator.plan_world_route(
+                goal_id, start_pose[:3], final_pose[:3], final_pose[3], **options
+            )
             if planned.feasible and planned.waypoints_world:
                 pts = planned.waypoints_world
             elif self._require_navigation:
@@ -277,7 +297,10 @@ class InspectionMissionNode(Node):
             if self._active_scheduler and self._active_scheduler.cancelled:
                 self.call_motion_command('CANCEL_PATH', reason='mission_cancelled')
                 return False, 'mission_cancelled'
-            st = self.latest_motion_status()
+            st = self._kinematic_motion() if self._navigation_only else self.latest_motion_status()
+            if st is None and self._navigation_only:
+                self.call_motion_command('CANCEL_PATH', reason='stale_or_unhealthy_kinematic_motion')
+                return False, 'stale_or_unhealthy_kinematic_motion'
             if st is not None and int(st.active_path_revision) > rev:
                 return False, 'path_replaced_by_another_request'
             if st is not None and int(st.active_path_revision) == rev:
@@ -485,6 +508,7 @@ class InspectionMissionNode(Node):
             align_fn=align_fn,
             perceive_fn=perc_fn,
             is_cancelled_fn=lambda: scheduler.cancelled,
+            navigation_only=self._navigation_only,
         )
         engine = InspectionMissionEngine(
             scheduler=scheduler,
@@ -536,7 +560,8 @@ class InspectionMissionNode(Node):
     def _publish_state(self):
         scheduler = self._active_scheduler
         report = self._last_report
-        payload = {'state': self._mission_state, 'active': self._mission_active}
+        payload = {'state': self._mission_state, 'active': self._mission_active,
+                   'navigation_only': self._navigation_only}
         if scheduler is not None:
             payload['mission_id'] = scheduler.mission_id
             payload['remaining'] = [target.device_id for target in scheduler.remaining_targets()]
@@ -582,6 +607,12 @@ class InspectionMissionNode(Node):
             response.current_state = self._mission_state
             return response
         if cmd == 'START':
+            if self._navigation_only:
+                motion = self._kinematic_motion()
+                if motion is None or motion.motion_state != 'READY_HOVER':
+                    response.message = 'navigation_only_requires_healthy_kinematic_hover'
+                    response.current_state = self._mission_state
+                    return response
             if self._require_navigation and self._navigator is None:
                 response.message = 'no_certified_navigation_map'
                 response.current_state = self._mission_state

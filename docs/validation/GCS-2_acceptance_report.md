@@ -156,3 +156,33 @@ Build evidence: container skysentinel-dev restarted without replacement; full co
 - C3 录像 `logs/gcs2_handoff/run_c3/exploration_handover.mp4` 为 **20.25 秒**，SHA-256 为 `b0cf470527f1820bb14ae4ce9038d8c1f7ea3f9ce93ff7994e35008594410a9d`。同目录保存截图、ROS 与浏览器证据、快照和进程日志。
 - C2 和 C3 的 Underlay `traj_server` 与 `waypoint_generator` 退出时发生段错误，C3 的 `fuel_input_bridge` 也记录了退出异常。C3 仅在检测到发布者退出及 Motion 健康悬停后才接受地图。启动栈干净退出仍需独立处理。
 - 在现有只读 Underlay 上重建 Mapping、Exploration、Navigation，选定 GCS、Mapping、M1、M2、M2-R1、M3、M5 和 Phase 1/2 回归 **56/56 通过**。取消与交接的异常分支经源码检查，未单独进行连续 Gazebo 注入。
+
+### 2026-12-22 场景 B 与 A 区起降复验补充
+
+本次补充使用新的隔离 ROS domain 和 Gazebo master，仍只启动 KINEMATIC 后端，没有启动 PX4、没有发布 `/fmu/in/*`，Underlay 保持只读。
+
+#### 场景 B：正式设备导航
+
+- 采用 `drone_ws/src/sky_sentinel_mission/config/gcs2_zone_c_mission.yaml` 中的正式设备 `T2`、`T1`。T2 高度按当前六层地图能力落到最高支持层 `world Z=2.305 m`，T1 为 `Z=2.100 m`。设备模型由同一 Gazebo world renderer 注入，浏览器没有接收 Ground Truth 作为识别输入。
+- 独立 `GetEntityState` 确认 `inspection_T1`、`inspection_T2` 均存在于本次场景。预检记录 `logs/gcs2_handoff/run_b2/independent-preflight.log`，三段路径长度为 `1.960 m`、`2.612 m`、`3.810 m`，地图净空分别为 `0.785 m`、`0.417 m`、`0.467 m`。与正式设备碰撞 AABB 复核的保守净空分别为 `2.591 m`、`0.486 m`、`0.486 m`。
+- 浏览器通过正式 Mission 接口选择 T2、T1，Mission 报告 `COMPLETED`，两台设备均以 Motion 实际反馈记录 `ARRIVED`，随后自主返航并经独立 Gazebo 查询回到 home。任务耗时 `24.17 s`。录像为 `logs/gcs2_handoff/run_b2/device_navigation.mp4`，截图为 `device_selection.png` 和 `mission_terminal.png`。
+- 该场景验收的是导航和运动闭环。感知识别、图像归档和设备状态判断明确记录为 `NOT_RUN`，不能把 `ARRIVED` 解释成识别成功。历史 T3/T4 在旧快照中的不可达失败记录仍保留。
+
+因此，多设备导航项从此前的 BLOCKED 修正为 **PASS（导航范围）**，完整巡检载荷仍属于 GCS-3。
+
+#### A 区：受控起飞、悬停、降落
+
+- 新增独立 `--vertical-pad` 运行模式，限制在 `(4,14)` A 区起降点和 `world Z=0.055 m` 地板参考，未加载地图、探索或 Mission。Gateway 以 `KINEMATIC` 模式运行，浏览器实际点击 `TAKEOFF`、`HOVER`、`LAND`。
+- 浏览器和 ROS 状态序列均为 `LANDED → TAKING_OFF → READY_HOVER → LANDING → LANDED`。实时反馈最高高度为 `world Z=1.000 m`，终态高度为 `Z=0.055 m`，速度在终态为零。证据位于 `logs/gcs2_handoff/run_vertical/browser_states.jsonl`、`landed.png`、`hover.png` 和 `landed_final.png`。
+- 独立几何检查确认 A 区垂直段最近的非地板碰撞几何下界为 `2.9 m`，按 `0.6 m` 球形包络计算的保守净空下界为 `2.3 m`。该模式拒绝路径执行，起降仅允许在认证 pad 状态和 Gazebo service 可用时执行。
+- 起降模式不代表 PX4 解锁、Offboard 或动力学飞行验收。PX4 SITL 运动仍为 `NOT RUN`。
+
+#### 当前结论修正
+
+| 验收项 | 当前状态 | 边界 |
+| --- | --- | --- |
+| 多设备巡检导航 | **PASS（KINEMATIC 导航范围）** | T2、T1 实际到达并返航，感知识别 `NOT_RUN` |
+| 起飞/悬停/降落 | **PASS（A 区 KINEMATIC pad）** | 浏览器命令和状态终态已验证，PX4 SITL `NOT RUN` |
+| 全部 GCS-2 | **PARTIAL / 未进入 GCS-3 前的完整载荷验收** | 地图选点、探索交接、航点和设备导航通过，动态浏览器重规划、传感器断流注入和 PX4 动力学仍未在本轮补验 |
+
+本次补充构建在 `skysentinel-dev` 中完成。Motion、Mapping、Exploration、Navigation、Mission 相关包成功构建，之前缺失的 `sky_sentinel_description` 和 `sky_sentinel_perception` 依赖也在同一隔离 install 中补齐。垂直终态 Gazebo service future 增加异常捕获，服务失败时进入 `ABORTED`，避免异常传播退出 Motion 节点。

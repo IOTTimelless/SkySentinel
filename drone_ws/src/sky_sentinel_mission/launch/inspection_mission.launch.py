@@ -22,6 +22,7 @@ def generate_launch_description():
         DeclareLaunchArgument('auto_land', default_value='true'),
         DeclareLaunchArgument('map_bt_path', default_value=''),
         DeclareLaunchArgument('require_navigation', default_value='false'),
+        DeclareLaunchArgument('navigation_only', default_value='false'),
         Node(
             package='sky_sentinel_mission',
             executable='inspection_mission_node',
@@ -37,6 +38,7 @@ def generate_launch_description():
                 'auto_land': LaunchConfiguration('auto_land'),
                 'map_bt_path': LaunchConfiguration('map_bt_path'),
                 'require_navigation': LaunchConfiguration('require_navigation'),
+                'navigation_only': LaunchConfiguration('navigation_only'),
             }],
         ),
     ])

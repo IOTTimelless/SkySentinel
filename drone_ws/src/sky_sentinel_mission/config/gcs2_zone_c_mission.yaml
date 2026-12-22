@@ -1,0 +1,16 @@
+# Observation XY, device coordinates and yaw are from inspection_mission_default.yaml.
+# T2 altitude uses the highest certified layer (2.25 m in camera_init).
+mission_id: gcs2_zone_c
+home_pose: [15.0, 18.5, 2.055, 0.0]
+cruise_speed_mps: 0.4
+targets:
+  - device_id: T2
+    device_type: valve
+    world_position: [15.5, 23.5, 1.75]
+    observation_pose: [15.5, 20.0, 2.305, 1.5707963267948966]
+    priority: 2
+  - device_id: T1
+    device_type: valve
+    world_position: [12.0, 23.0, 1.35]
+    observation_pose: [14.9, 22.22, 2.1, 2.8788452629871832]
+    priority: 2

@@ -32,6 +32,8 @@ class DeviceInspectionExecutor:
         perceive_fn: Callable[[str, InspectionTargetSpec, Tuple[float, float, float, float]], PerceptionSnapshot],
         is_cancelled_fn: Callable[[], bool] = lambda: False,
         clock_fn: Callable[[], float] = time.monotonic,
+        *,
+        navigation_only: bool = False,
     ) -> None:
         self.planner = planner
         self.navigate_fn = navigate_fn
@@ -39,6 +41,7 @@ class DeviceInspectionExecutor:
         self.perceive_fn = perceive_fn
         self.is_cancelled_fn = is_cancelled_fn
         self.clock_fn = clock_fn
+        self.navigation_only = navigation_only
 
     def execute(self, mission_id: str, target: InspectionTargetSpec) -> DeviceInspectionOutcome:
         t0 = self.clock_fn()
@@ -54,7 +57,7 @@ class DeviceInspectionExecutor:
             nominal_pose[0],
             nominal_pose[1],
             nominal_pose[2],
-            nominal_pose[3] + target.initial_yaw_offset_rad,
+            nominal_pose[3] if self.navigation_only else nominal_pose[3] + target.initial_yaw_offset_rad,
         )
 
         if self.is_cancelled_fn():
@@ -96,6 +99,15 @@ class DeviceInspectionExecutor:
             )
 
         transition(DeviceLifecycleState.ARRIVED)
+        if self.navigation_only:
+            return DeviceInspectionOutcome(
+                device_id=target.device_id,
+                device_type=target.device_type,
+                lifecycle_state=DeviceLifecycleState.ARRIVED,
+                observation_pose=arrival_pose,
+                duration_sec=self.clock_fn() - t0,
+                state_history=history,
+            )
 
         # 2. ALIGNING + CAPTURING + PERCEIVING + EVALUATING with bounded retries
         retry_poses = self.planner.retry_adjustments(target, target.retry_limit)
@@ -285,17 +297,18 @@ class InspectionMissionEngine:
             self.events.append({'event': 'return_home', 'ok': returned_home, 'msg': msg, 't': self.clock_fn()})
 
         outcomes = self.scheduler.ordered_outcomes()
-        inspected = sum(
-            r.lifecycle_state in (DeviceLifecycleState.COMPLETED, DeviceLifecycleState.ANOMALY_DETECTED)
-            for r in outcomes
+        successful_states = (
+            (DeviceLifecycleState.ARRIVED,) if self.executor.navigation_only
+            else (DeviceLifecycleState.COMPLETED, DeviceLifecycleState.ANOMALY_DETECTED)
         )
+        succeeded = sum(r.lifecycle_state in successful_states for r in outcomes)
         if self.scheduler.cancelled:
             mission_state = 'ABORTED'
-        elif strict_outcomes and (not returned_home or not inspected):
+        elif strict_outcomes and (not returned_home or not succeeded):
             mission_state = 'FAILED'
-        elif strict_outcomes and (inspected < len(outcomes) or self.scheduler.remaining_targets()):
+        elif strict_outcomes and (succeeded < len(outcomes) or self.scheduler.remaining_targets()):
             mission_state = 'PARTIAL'
-        elif outcomes and not inspected and not returned_home:
+        elif outcomes and not succeeded and not returned_home:
             mission_state = 'ABORTED'
         else:
             mission_state = 'COMPLETED'
@@ -308,6 +321,7 @@ class InspectionMissionEngine:
             returned_home=returned_home,
             records=outcomes,
             events=self.events,
+            navigation_only=self.executor.navigation_only,
         )
         artifacts = None
         if self.report_dir is not None:

@@ -1,3 +1,9 @@
+## GCS-2 场景 B 与起降补充（2026-12-22）
+
+- 完成正式设备 T2、T1 的 KINEMATIC 多设备导航、实际到达和自主返航验证，感知识别结果保持 `NOT_RUN`。
+- 完成 A 区 `--vertical-pad` 浏览器 TAKEOFF/HOVER/LAND 闭环，状态序列为 `LANDED → TAKING_OFF → READY_HOVER → LANDING → LANDED`，PX4 SITL 仍未运行。
+- 为垂直 Gazebo service 回执增加异常捕获，服务失败时进入 `ABORTED`，不让异常退出 Motion 节点。
+
 # 更新记录
 
 - GCS-2 接入实测 Mode A 探索、Mid-360 地图交接及认证航线执行。Navigation 只在 Motion 独占悬停并验证地图净空后开放规划。

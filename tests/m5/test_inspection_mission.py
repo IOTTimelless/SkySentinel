@@ -195,3 +195,23 @@ def test_engine_pause_waits_and_resumes_without_early_return_home():
     assert len(visited) == 2
     # Must NOT return home early during pause; home is only called after both targets finish.
     assert home_calls == [2]
+
+
+def test_navigation_only_records_arrival_without_inspection():
+    def unexpected(*_args):
+        raise AssertionError('device navigation must not call perception or alignment')
+
+    target = _make_targets()[0]
+    scheduler = InspectionScheduler('gcs_zone_c', [target])
+    executor = DeviceInspectionExecutor(
+        ObservationPlanner(), lambda *_: (True, 'arrived_verified'),
+        unexpected, unexpected, navigation_only=True,
+    )
+    engine = InspectionMissionEngine(scheduler, executor, lambda _: (True, 'returned'))
+    report, _ = engine.run(resume_checkpoint=False, strict_outcomes=True)
+    assert report.mission_state == 'COMPLETED'
+    assert report.returned_home
+    assert report.records[0].lifecycle_state == DeviceLifecycleState.ARRIVED
+    assert report.records[0].detection_status == 'NOT_RUN'
+    assert report.to_dict()['arrived_devices'] == 1
+    assert report.completed_devices == 0

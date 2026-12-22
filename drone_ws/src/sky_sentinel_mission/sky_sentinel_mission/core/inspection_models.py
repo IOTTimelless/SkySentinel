@@ -125,6 +125,7 @@ class InspectionMissionReport:
     returned_home: bool
     records: List[DeviceInspectionOutcome] = field(default_factory=list)
     events: List[Dict[str, Any]] = field(default_factory=list)
+    navigation_only: bool = False
 
     @property
     def total_devices(self) -> int:
@@ -172,6 +173,8 @@ class InspectionMissionReport:
             'inspection_duration_sec': round(self.inspection_duration, 2),
             'home_pose': list(self.home_pose),
             'returned_home': self.returned_home,
+            'navigation_only': self.navigation_only,
+            'arrived_devices': sum('ARRIVED' in r.state_history for r in self.records),
             'total_devices': self.total_devices,
             'completed_devices': self.completed_devices,
             'abnormal_devices': self.abnormal_devices,

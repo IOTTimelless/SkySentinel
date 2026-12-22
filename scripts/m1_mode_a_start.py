@@ -51,7 +51,7 @@ def find_conflicting_processes() -> list[str]:
     return found
 
 
-def render_kinematic_world(dest: Path) -> Path:
+def render_kinematic_world(dest: Path, *, inspection_assets: bool = False) -> Path:
     """Render SkySentinel tunnel world with gazebo_ros_state enabled (no PX4)."""
     pkg_dir = PROJECT / "drone_ws/src/sky_sentinel_world"
     raw = WORLD_SRC.read_text()
@@ -60,6 +60,17 @@ def render_kinematic_world(dest: Path) -> Path:
     world = tree.getroot().find("./world")
     if world is None:
         raise RuntimeError("Missing <world> element in tunnel world file")
+    if inspection_assets:
+        import yaml
+
+        sys.path.insert(0, str(pkg_dir / "scripts"))
+        try:
+            from device_state import build_model
+        finally:
+            sys.path.pop(0)
+        devices = yaml.safe_load((pkg_dir / "config" / "inspection_targets.yaml").read_text())["devices"]
+        for device in devices:
+            world.append(build_model(device, "normal").find("model"))
     # Inject gazebo_ros_state so /set_entity_state is available for kinematic sensor motion.
     has_state = any(
         p.get("filename") == "libgazebo_ros_state.so" for p in world.findall("plugin")
