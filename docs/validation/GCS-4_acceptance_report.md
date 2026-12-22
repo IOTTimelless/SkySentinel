@@ -2,7 +2,7 @@
 
 ## Status
 
-**PARTIAL / IN PROGRESS.** Source audit, KINEMATIC profiles, owned lifecycle, browser-submitted T2-to-T1 missions, Zone A exploration and map handover, isolated RGB/odometry/TF recovery, archive recovery, and Zone C inspection recording evidence is verified. GCS-4 remains `PARTIAL` because the required 60-minute integrated workload and the complete Zone A and recovery/review demonstration recordings are not complete. PX4 SITL and physical flight remain outside this acceptance boundary.
+**PARTIAL / IN PROGRESS.** Source audit, KINEMATIC profiles, owned lifecycle, browser-submitted T2-to-T1 missions, Zone A exploration and map handover, isolated RGB/odometry/TF recovery, archive recovery, Zone C inspection recording evidence, and the 60-minute integrated moving workload are verified. GCS-4 remains `PARTIAL` because the complete Zone A and recovery/review demonstration recordings and browser-level storage outage recovery are not complete. PX4 SITL and physical flight remain outside this acceptance boundary.
 
 ## Completed
 
@@ -68,7 +68,6 @@ The earlier Zone A map handover failure is superseded by the latest browser-trig
 
 ## Outstanding acceptance items
 
-- A 60-minute integrated run combining idle monitoring, navigation, inspection, RGB recording, pause/resume, report generation, browser reconnect, and performance sampling is not evidenced.
 - The Zone A exploration recording and the Zone C anomaly/review/recovery recording are not available as complete continuous videos.
 - The current health contract now exposes source-backed module fields for Gazebo, Mid-360, FAST-LIO, Navigation, Mission, Perception, SSE, and ArchiveStore. IMU remains explicitly `unavailable` because no independent IMU topic is observed by the Gateway, and the frontend UI has not yet been verified against a restarted Gateway carrying the new fields.
 - The health gate now selects required services by profile. Mission profiles do not fail readiness when Mode A is not launched, while the full service inventory remains visible for diagnostics. Existing formal instances may still run older Gateway code until restarted.
