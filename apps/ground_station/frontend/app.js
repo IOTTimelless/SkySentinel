@@ -33,7 +33,7 @@ function flight() {
     ["RESUME", "恢复", "Resume"], ["CANCEL_PATH", "取消航线", "Cancel route"], ["LAND", "降落", "Land"],
   ])}</div><div class="flight-grid"><div class="stack">${mapCard()}</div><div class="stack">
     ${card(T("实时状态", "Live status"), '<div id="motion" class="mono"></div>')}
-    ${card(T("载荷 · RGB", "Payload · RGB"), '<canvas id="rgb-frame" class="camera-frame" hidden></canvas><div id="camera-empty" class="empty">RGB · N/A</div><div class="actions"><button id="capture-frame">拍照归档 / Capture</button></div><p id="payload-result" class="caption"></p>')}
+    ${card(T("载荷 · RGB", "Payload · RGB"), '<canvas id="rgb-frame" class="camera-frame" hidden></canvas><div id="camera-empty" class="empty">RGB · N/A</div><div class="actions"><button id="capture-frame">拍照归档 / Capture</button><button id="record-start">开始录像 / Record</button><button id="record-stop" disabled>停止录像 / Stop</button></div><p id="payload-result" class="caption"></p>')}
     <details class="card"><summary class="card-body">${T('系统诊断', 'Diagnostics')}</summary><div id="sources" class="card-body"></div></details>
     </div></div>`;
 }
@@ -105,6 +105,12 @@ function render() {
   if (byId("capture-frame")) byId("capture-frame").onclick = () => submit("/api/payload/capture", {device_id: "UNASSIGNED", inspect: true}, result => {
     const box = byId("payload-result");
     if (box) box.textContent = result.inspection ? `${result.asset?.asset_id || "capture"} · ${result.inspection.result?.diagnostic_status || result.inspection.message}` : result.error || "capture failed";
+  });
+  if (byId("record-start")) byId("record-start").onclick = () => submit("/api/payload/record/start", {}, result => {
+    if (result.recording) { byId("record-start").disabled = true; byId("record-stop").disabled = false; }
+  });
+  if (byId("record-stop")) byId("record-stop").onclick = () => submit("/api/payload/record/stop", {}, result => {
+    if (!result.recording) { byId("record-start").disabled = false; byId("record-stop").disabled = true; }
   });
   if (S.page === "archive") loadArchive();
   for (const kind of ["command", "explore", "mission"]) {
