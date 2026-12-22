@@ -38,8 +38,10 @@ GCS-3-R1 当前为 **BLOCKED**。载荷采集、媒体归档、结果失败语�
 | 浏览器创建 T2→T1 自动任务 | IMPLEMENTED_AND_VERIFIED | Mission `gcs2_93a9f99a1d074e178fbda2d8429b3b27`，T2/T1 完成并返航。 |
 | 历史档案浏览 | IMPLEMENTED_AND_VERIFIED | 浏览器读取任务详情，T2/T1 显示 `COMPLETED · NORMAL · 0.95`。 |
 | 运动期间 RGB 专项采样 | IMPLEMENTED_NOT_VERIFIED | 已保存状态采样，但当前证据不足以证明完整 120 秒运动协议。 |
-| 录像期间 RGB 专项采样 | BLOCKED | 录像停止时旧归档目录已被清理，Gateway 找不到 MP4，未将失败写成通过。 |
-| 真实异常识别 | NOT_RUN | 本轮真实 T1/T2 结果均为 NORMAL，没有合格 ABNORMAL 图像样本。 |
-| 浏览器人工复核 | NOT_RUN | 无真实异常记录可复核。 |
+| 录像期间 RGB 专项采样 | IMPLEMENTED_AND_VERIFIED | 浏览器开始/停止录像闭环，`sse_recording_120s_summary.json` 记录 120.10 s、467 events、最大间隔 0.523 s；SQLite 最新 MP4 duration 140.19 s、3,009,652 bytes。 |
+| 真实异常识别 | IMPLEMENTED_AND_VERIFIED | `gcs2_f039ee354b2e4786948c123ee1410cdf` 和 `gcs2_a08c9752113a418183831a9d2361d920` 的 T2 为 `ABNORMAL/VALVE_LEAK`，真实 RGB 证据 `leak_blue_px=2522, blobs=2`。 |
+| 浏览器人工复核 | IMPLEMENTED_AND_VERIFIED | 浏览器提交 T2 `ACCEPT`，review `review_c556235a14c24dca8093015191f52a70`，Gateway 重启后仍可查询。 |
+| 浏览器报告查看/导出 | IMPLEMENTED_AND_VERIFIED | 成功任务详情点击“生成巡检报告”后出现 HTML/JSON 链接，报告路由可由浏览器访问。 |
+| Mission 级标注图归档修复 | IMPLEMENTED_NOT_VERIFIED | Gateway 已归档 `annotated_image_path` 的实现，但修复后尚未完成成功自动任务以补充运行证据。 |
 
-R3 仍不能关闭 GCS-3。R3 的 SSE、浏览器断开恢复和浏览器自动任务已通过，但录像归档专项和真实异常/人工复核仍是必要缺口。
+R3 仍不能关闭 GCS-3。SSE、浏览器断开恢复、录像专项、真实异常识别、人工复核和报告入口已有证据。剩余必要缺口是修复后自动任务的标注图运行证据，以及独立运动期间 120 秒 RGB CSV。一次修复后自动任务复验出现 `endpoint outside safe volume`，失败记录已保留。
