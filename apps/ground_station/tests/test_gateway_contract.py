@@ -6,7 +6,7 @@ class GatewayContractTest(unittest.TestCase):
  def test_health_requires_fresh_required_sources_and_healthy_motion(self):
   from apps.ground_station.gateway.gateway import gateway_health
   healthy = {
-   'sources': {name: {'online': True} for name in ('clock', 'motion', 'odom', 'camera', 'camera_info', 'pointcloud')},
+   'sources': {name: {'online': True} for name in ('clock', 'motion', 'odom', 'camera', 'camera_info', 'pointcloud', 'tf')},
    'motion': {'health_ok': True},
   }
   self.assertTrue(gateway_health(healthy, ros_available=True))
@@ -29,6 +29,8 @@ class GatewayContractTest(unittest.TestCase):
   self.assertIn("/sky_sentinel/mission/state",source)
   self.assertIn("'PARTIAL'",source)
   self.assertIn('sqlite3.IntegrityError',source)
+  self.assertIn('GCS_TF_TARGET_FRAME',source)
+  self.assertIn("'tf'",source)
  def test_frontend_has_three_workspaces_and_no_control_topic(self):
   source=(ROOT/'frontend/app.js').read_text()
   for name in ('飞行台','任务规划','巡检档案'):

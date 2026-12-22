@@ -43,7 +43,7 @@ except ImportError:
 BaseNode = Node if ROS else object
 MODE = os.environ.get('GCS_MODE', 'OBSERVE_ONLY').upper()
 ROOT=Path(__file__).resolve().parents[1]; FRONTEND=ROOT/'frontend'; lock=threading.RLock()
-HEALTH_REQUIRED_SOURCES = ('clock', 'motion', 'odom', 'camera', 'camera_info', 'pointcloud')
+HEALTH_REQUIRED_SOURCES = ('clock', 'motion', 'odom', 'camera', 'camera_info', 'pointcloud', 'tf')
 camera_frame = None
 state={'schema_version':'gcs.state.v1','gateway':{'mode':MODE,'source':'sky_sentinel_gcs_gateway','started_at':time.time()},'motion':None,'odom':None,'trajectory':[],'pointcloud':None,'camera':{'available':False},'mission':None,'mission_state':None,'exploration':None,'mission_targets':[],'health':{},'sources':{}}
 bridge = None
@@ -85,6 +85,7 @@ class GatewayNode(BaseNode):
   self.create_subscription(Odometry,'/Odometry',self.odom,10)
   self.tf_buffer = Buffer()
   self.tf_listener = TransformListener(self.tf_buffer, self)
+  self.tf_target_frame = os.getenv('GCS_TF_TARGET_FRAME', 'camera_init')
   self.last_cloud = 0.0
   self.create_subscription(PointCloud2, '/cloud_registered', self.cloud, qos_profile_sensor_data)
   self.create_subscription(Image,'/drone/camera/image_raw',self.image,qos_profile_sensor_data)
@@ -603,6 +604,19 @@ def snapshot():
   data = deepcopy(state)
   active_bridge = globals().get('bridge')
   data['recording'] = bool(active_bridge is not None and active_bridge.recording is not None)
+ if active_bridge is not None and ROS:
+  tf_source = {'topic': '/tf', 'type': 'tf2_msgs/msg/TFMessage',
+               'frame_id': active_bridge.tf_target_frame, 'ros_time': None,
+               'received_at': time.time(), 'received_monotonic': time.monotonic(),
+               'sequence': 1}
+  try:
+   active_bridge.tf_buffer.lookup_transform('world', active_bridge.tf_target_frame, Time())
+   tf_source['online'] = True
+  except (TransformException, RuntimeError):
+   tf_source['online'] = False
+   if not tf_source['online']:
+    tf_source['received_monotonic'] -= 10.0
+  data['sources']['tf'] = tf_source
  now = time.monotonic()
  for key, source in data['sources'].items():
   source['age_s'] = now - source.pop('received_monotonic')

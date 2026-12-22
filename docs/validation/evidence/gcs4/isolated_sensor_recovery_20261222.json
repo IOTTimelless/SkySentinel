@@ -15,5 +15,11 @@
     "relay_stopped": {"ok": false, "camera": true, "clock": true, "odom": false, "motion": true, "pointcloud": true},
     "relay_restarted": {"ok": true, "camera": true, "clock": true, "odom": true, "motion": true, "pointcloud": true}
   },
-  "interpretation": "The isolated source loss caused the Gateway health gate to become false while independent sources remained online. Restarting the relay restored the source and health without restarting Gazebo or Motion."
+  "tf_fault": {
+    "gateway_port": 8773,
+    "target_frame": "gcs4_missing_frame",
+    "result": {"ok": false, "tf": false, "camera": true, "clock": true, "odom": true, "motion": true, "pointcloud": true},
+    "recovery_probe": {"gateway_port": 8774, "target_frame": "camera_init", "ok": true, "tf": true}
+  },
+  "interpretation": "The isolated source loss caused the Gateway health gate to become false while independent sources remained online. Restarting the relay restored the source and health without restarting Gazebo or Motion. A missing TF target frame independently made the TF health source false and the Gateway unhealthy."
 }
