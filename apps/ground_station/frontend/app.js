@@ -25,7 +25,7 @@ function mapCard(pick = false) {
     <button id="view">2D / 3D</button><span id="map-label" class="mono"></span></div>
     <div class="map-viewport ${pick ? 'pick' : ''}">
       <canvas id="waypoint-map" aria-label="${T('世界坐标点云地图', 'World frame point cloud')}"></canvas>
-    </div><p class="caption">${T('橙：点云 · 青：规划 · 绿：运动反馈', 'Amber: cloud · Cyan: plan · Green: feedback')}</p>`);
+    </div><p class="caption">${T('橙：点云 · 红：占据切片 · 青：规划 · 绿：运动反馈', 'Amber: cloud · Red: occupied slice · Cyan: plan · Green: feedback')}</p>`);
 }
 function flight() {
   return `<div class="flight-control">${controls("command", [
@@ -188,6 +188,21 @@ function drawMap() {
   ctx.clearRect(0, 0, w, h);
   const cloud = S.data.pointcloud;
   const motion = S.data.motion;
+  const map = S.data.map_slice;
+  if (map) {
+    const [ox, oy, z] = map.origin;
+    const cell = map.resolution;
+    ctx.fillStyle = "#a34b5b99";
+    for (const index of map.occupied) {
+      const x = ox + (index % map.width) * cell, y = oy + Math.floor(index / map.width) * cell;
+      ctx.beginPath();
+      ctx.moveTo(...project(x, y, z));
+      ctx.lineTo(...project(x + cell, y, z));
+      ctx.lineTo(...project(x + cell, y + cell, z));
+      ctx.lineTo(...project(x, y + cell, z));
+      ctx.fill();
+    }
+  }
   ctx.fillStyle = "#d39f5a";
   for (const point of cloud?.points ?? []) {
     const [x, y] = project(...point);
@@ -219,7 +234,11 @@ function drawMap() {
     const [x, y] = project(p.x, p.y, p.z);
     ctx.fillRect(x - 3, y - 3, 6, 6);
   }
-  byId("map-label").textContent = `${S.view} · world · ${cloud?.display_frame ? cloud.count + " pts" : "N/A"}${route ? " · " + route.map_version.slice(0, 12) + " · REV " + (route.revision ?? route.path_revision) : ""}`;
+  const mapVersion = map?.map_version ?? route?.map_version;
+  byId("map-label").textContent = `${S.view} · world · ${cloud?.display_frame ? cloud.count + " pts" : "N/A"}`
+    + (mapVersion ? ` · ${mapVersion.slice(0, 12)}` : "")
+    + (map ? ` · Z ${fmt(map.origin[2])} m` : "")
+    + (route ? ` · REV ${route.revision ?? route.path_revision}` : "");
 }
 
 function update() {

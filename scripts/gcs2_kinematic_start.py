@@ -50,12 +50,11 @@ def main() -> int:
         world = render_kinematic_world(temp / 'world.world')
         sdf = render_kinematic_iris_sdf(temp / 'iris_mid360.sdf')
         sup.spawn('gzserver', ['gzserver', '--verbose', '-s', 'libgazebo_ros_init.so', '-s', 'libgazebo_ros_factory.so', str(world)])
-        deadline = time.monotonic() + 40
-        while time.monotonic() < deadline:
-            if subprocess.run(['ros2', 'service', 'list'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
-                break
-            time.sleep(1)
-        spawn = subprocess.run(['ros2', 'run', 'gazebo_ros', 'spawn_entity.py', '-entity', 'iris_mid360', '-file', str(sdf), '-x', str(x), '-y', str(y), '-z', str(z)], text=True, capture_output=True)
+        spawn = subprocess.run(
+            ['ros2', 'run', 'gazebo_ros', 'spawn_entity.py', '-entity', 'iris_mid360',
+             '-file', str(sdf), '-x', str(x), '-y', str(y), '-z', str(z), '-timeout', '30.0'],
+            text=True, capture_output=True, timeout=40,
+        )
         if spawn.returncode:
             raise RuntimeError(spawn.stderr or spawn.stdout)
         sup.spawn('static_tf_lidar', ['ros2', 'run', 'tf2_ros', 'static_transform_publisher', '0', '0', '0.16', '0', '0', '0', 'body', 'mid360_s1_sensor'])
@@ -68,7 +67,7 @@ def main() -> int:
             '-p', f'initial_hover_z_cam:={z - 0.055}',
         ])
         if args.map:
-            sup.spawn('route_planner', ['ros2', 'run', 'sky_sentinel_navigation', 'route_planner_node', '--ros-args', '-p', f'map_bt_path:={args.map}'])
+            sup.spawn('route_planner', ['ros2', 'run', 'sky_sentinel_navigation', 'route_planner_node', '--ros-args', '-p', 'use_sim_time:=true', '-p', f'map_bt_path:={args.map}'])
         if args.exploration:
             sup.spawn('mode_a_exploration', ['ros2', 'launch', 'sky_sentinel_exploration', 'mode_a_exploration.launch.py', 'use_sim_time:=true', 'auto_trigger:=false', 'max_duration_s:=60.0', 'shutdown_on_terminate:=false'])
         if args.mission:

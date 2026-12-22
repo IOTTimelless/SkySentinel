@@ -24,7 +24,7 @@ try:
  from sensor_msgs.msg import PointCloud2, Image, CameraInfo
  from rosgraph_msgs.msg import Clock
  from std_msgs.msg import String
- from sky_sentinel_msgs.msg import MotionStatus, MissionSummary
+ from sky_sentinel_msgs.msg import MotionStatus, MissionSummary, NavigationMapSlice
  from sky_sentinel_msgs.srv import ExecutePath, MotionCommand, TriggerMission, PlanRoute, ExplorationCommand
  ROS=True
 except Exception:
@@ -66,6 +66,7 @@ class GatewayNode(BaseNode):
   self.plan_client = self.create_client(PlanRoute, '/sky_sentinel/navigation/plan_route')
   self.explore_client = self.create_client(ExplorationCommand, '/sky_sentinel/mode_a/command')
   self.create_subscription(MotionStatus,'/sky_sentinel/motion/status',self.motion,10)
+  self.create_subscription(NavigationMapSlice, '/sky_sentinel/navigation/map_slice', self.map_slice, 1)
   self.create_subscription(Odometry,'/Odometry',self.odom,10)
   self.tf_buffer = Buffer()
   self.tf_listener = TransformListener(self.tf_buffer, self)
@@ -82,6 +83,17 @@ class GatewayNode(BaseNode):
   self.commands = {}
   self.kinematic_cfg = cfg
   self.mission_future = None
+ def map_slice(self, message):
+  grid = message.grid
+  width, height = grid.info.width, grid.info.height
+  if grid.header.frame_id != 'world' or not 0 < width * height <= 100000 or len(grid.data) != width * height:
+   return
+  origin = grid.info.origin.position
+  record('map_slice', '/sky_sentinel/navigation/map_slice', grid, {
+   'map_version': message.map_version, 'resolution': grid.info.resolution,
+   'width': width, 'height': height, 'origin': [origin.x, origin.y, origin.z],
+   'occupied': [index for index, value in enumerate(grid.data) if value == 100],
+  }, 'sky_sentinel_msgs/msg/NavigationMapSlice')
  def motion(self,m):
   p={k:getattr(m,k) for k in ('backend_mode','motion_state','abort_phase','armed','offboard_active','landed','failsafe','ekf_ev_active','health_ok','active_goal_id','active_path_revision','active_waypoint_index','total_waypoints','goal_status','distance_to_goal_m','yaw_error_rad','detail')}; q=m.world_pose.position; p['world_pose']={'x':q.x,'y':q.y,'z':q.z}; p['orientation']={k:getattr(m.world_pose.orientation,k) for k in ('x','y','z','w')}; v=m.velocity_world; p['velocity']={'x':v.x,'y':v.y,'z':v.z}; record('motion','/sky_sentinel/motion/status',m,p,'sky_sentinel_msgs/msg/MotionStatus')
   if m.header.frame_id == 'world':
