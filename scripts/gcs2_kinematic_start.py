@@ -80,6 +80,7 @@ def main() -> int:
             env = os.environ.copy()
             env.setdefault('GCS_MODE', 'OBSERVE_ONLY')
             env['GCS_RUN_DIR'] = str(log_dir.resolve())
+            env['GCS_HOME_WORLD'] = f'{x},{y},{z},0'
             sup.spawn('gateway', [str(ROOT / 'apps/ground_station/run_gateway.sh')], env=env)
         print(f'GCS-2 KINEMATIC runtime ready; logs: {log_dir}')
         print('Control authority: sky_sentinel_motion/kinematic_driver_node only; PX4 not started.')

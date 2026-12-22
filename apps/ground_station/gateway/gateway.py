@@ -83,6 +83,14 @@ class GatewayNode(BaseNode):
   self.commands = {}
   self.kinematic_cfg = cfg
   self.mission_future = None
+  self.home = None
+  if configured_home := os.environ.get('GCS_HOME_WORLD'):
+   coordinates = [float(value) for value in configured_home.split(',')]
+   if len(coordinates) != 4 or not all(map(math.isfinite, coordinates)):
+    raise ValueError('GCS_HOME_WORLD must contain finite x,y,z,yaw')
+   self.home = dict(zip(('x', 'y', 'z', 'yaw'), coordinates))
+  with lock:
+   state['gateway']['return_home_available'] = MODE == 'KINEMATIC' and self.home is not None
  def map_slice(self, message):
   grid = message.grid
   width, height = grid.info.width, grid.info.height
@@ -346,7 +354,14 @@ class GatewayNode(BaseNode):
    motion = self.motion_feedback()
    if motion['motion_state'] != 'READY_HOVER':
     raise ControlRejection('motion must be in READY_HOVER')
-   points = payload.get('waypoints')
+   if payload == {'return_home': True}:
+    if self.home is None:
+     raise ControlRejection('no launch pose is configured for return')
+    points = [self.home]
+   elif set(payload) == {'waypoints'}:
+    points = payload['waypoints']
+   else:
+    raise ValueError('request a waypoint route or return to the configured launch pose')
    if not isinstance(points, list) or not 1 <= len(points) <= 12:
     raise ValueError('waypoints must contain 1..12 destinations')
    for point in points:

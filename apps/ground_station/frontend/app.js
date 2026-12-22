@@ -43,6 +43,7 @@ function planner() {
     <div id="waypoint-list"></div>
     <div class="actions"><button id="add-waypoint">${T('添加航点', 'Add waypoint')}</button>
     <button id="plan-path" class="primary">${T('规划预览', 'Preview route')}</button>
+    <button id="plan-return">${T('预览返航', 'Preview return')}</button>
     <button id="execute-path">${T('确认执行', 'Confirm execution')}</button></div>
     <p id="plan-result" class="caption"></p>`)}
     ${card(T("自主探索", "Autonomous exploration"),
@@ -82,12 +83,14 @@ function render() {
       const [x, y] = planBounds().unproject(event.clientX - rect.left, event.clientY - rect.top);
       addWaypoint({x: Number(x.toFixed(2)), y: Number(y.toFixed(2)), z: S.data.motion?.world_pose?.z ?? 1.33});
     };
-    byId("plan-path").onclick = () => submit("/api/plan/path", {waypoints: S.waypoints}, result => {
+    const preview = payload => submit("/api/plan/path", payload, result => {
       S.plan = result.feasible ? result : null;
       byId("plan-result").textContent = result.feasible
         ? `${result.waypoints.length} pts · ${fmt(result.length_m)} m · Δ ${fmt(result.min_clearance_m)} m · ${result.map_version}`
         : `WP ${result.failed_waypoint ?? "–"} · ${result.error || result.message}`;
     });
+    byId("plan-path").onclick = () => preview({waypoints: S.waypoints});
+    byId("plan-return").onclick = () => preview({return_home: true});
     byId("execute-path").onclick = () => {
       if (S.plan) {
         const plan = S.plan;
@@ -268,6 +271,8 @@ function update() {
   });
   if (byId("plan-path")) byId("plan-path").disabled = !ready || motion?.motion_state !== "READY_HOVER"
     || !S.waypoints.length || S.waypoints.some(p => fields.some(k => !Number.isFinite(p[k])));
+  if (byId("plan-return")) byId("plan-return").disabled = !ready || motion?.motion_state !== "READY_HOVER"
+    || !S.data.gateway?.return_home_available;
   if (byId("execute-path")) byId("execute-path").disabled = !ready || !S.plan;
   if (!S.online || !S.data.camera?.available) clearImage();
   drawMap();
