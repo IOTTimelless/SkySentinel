@@ -1,0 +1,43 @@
+{
+  "profile": "zone_c_inspection",
+  "runtime_log_dir": "logs/runtime/zone_c_inspection_20261222_134814",
+  "preflight": "PASS",
+  "runtime_ready": "PASS",
+  "mode": "KINEMATIC",
+  "unreachable_target": {
+    "target": [
+      100.0,
+      100.0,
+      2.0
+    ],
+    "status": 200,
+    "feasible": false,
+    "message": "endpoint outside safe volume",
+    "interpretation": "correct safety rejection"
+  },
+  "valid_path": {
+    "target": [
+      14.5,
+      18.5,
+      2.05
+    ],
+    "plan": "feasible",
+    "min_clearance_m": 0.908145617783945,
+    "execute": "accepted"
+  },
+  "duplicate_execute": {
+    "status": 409,
+    "error": "plan is missing, expired or already submitted"
+  },
+  "cancel": {
+    "request_id": "gcs4-cancel-2",
+    "accepted": true,
+    "after_motion_state": "READY_HOVER",
+    "after_goal_status": "CANCELLED"
+  },
+  "evidence_notes": [
+    "Motion was EXECUTING_PATH with goal_status ACTIVE before cancellation.",
+    "No PX4 control path was used.",
+    "The first attempted target from the profile home was not used as a success sample because planning returned no certified waypoint and was retained as a failed attempt in runtime logs."
+  ]
+}
