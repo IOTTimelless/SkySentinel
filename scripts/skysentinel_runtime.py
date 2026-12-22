@@ -41,6 +41,25 @@ def pid_alive(pid: int) -> bool:
     try: os.kill(pid, 0); return True
     except OSError: return False
 
+def process_group_alive(pgid: int) -> bool:
+    try:
+        os.killpg(pgid, 0)
+        return True
+    except OSError:
+        return False
+
+def sourced_environment(root: Path, base: dict[str, str]) -> dict[str, str]:
+    result = subprocess.run(
+        ["bash", "-lc", "source scripts/env.sh && env -0"],
+        cwd=root, env=base, capture_output=True, check=True, timeout=10,
+    )
+    environment = {}
+    for item in result.stdout.split(b"\0"):
+        if b"=" in item:
+            key, value = item.split(b"=", 1)
+            environment[key.decode()] = value.decode(errors="surrogateescape")
+    return environment
+
 def port_free(port: int) -> bool:
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try: sock.bind(("127.0.0.1", port)); return True
@@ -89,7 +108,11 @@ def start(root: Path, profile: dict) -> int:
     if profile["mission"]: command_parts += ["--mission", "--mission-config", str(root / profile["mission_config"]), "--map", str(root / profile["map"])]
     else: command_parts += ["--exploration"]
     command_parts += ["--spawn-world", *[str(value) for value in profile["spawn_world"]]]
-    command = ["bash", "-lc", "source scripts/env.sh && exec " + " ".join(command_parts)]
+    env = sourced_environment(root, env)
+    command = [sys.executable, "scripts/gcs2_kinematic_start.py", "--log-dir", str(log_dir)]
+    if profile["mission"]: command += ["--mission", "--mission-config", str(root / profile["mission_config"]), "--map", str(root / profile["map"])]
+    else: command += ["--exploration"]
+    command += ["--spawn-world", *[str(value) for value in profile["spawn_world"]]]
     output = (log_dir / "supervisor.log").open("w", encoding="utf-8")
     proc = subprocess.Popen(command, cwd=root, env=env, stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
     manifest = {"pid": proc.pid, "profile": profile["profile"], "mode": "KINEMATIC", "ros_domain_id": profile["ros_domain_id"], "gazebo_master_uri": profile["gazebo_master_uri"], "gcs_port": profile["gcs_port"], "log_dir": str(log_dir), "started_at": time.time(), "command": command}
@@ -119,8 +142,11 @@ def stop(root: Path) -> int:
     try: os.killpg(pid, signal.SIGINT)
     except ProcessLookupError: pass
     deadline = time.monotonic() + 15
-    while time.monotonic() < deadline and pid_alive(pid): time.sleep(.25)
-    if pid_alive(pid): os.killpg(pid, signal.SIGTERM)
+    while time.monotonic() < deadline and process_group_alive(pid): time.sleep(.25)
+    if process_group_alive(pid): os.killpg(pid, signal.SIGTERM)
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline and process_group_alive(pid): time.sleep(.25)
+    if process_group_alive(pid): os.killpg(pid, signal.SIGKILL)
     manifest_path(root).unlink(missing_ok=True); print(json.dumps({"state": "STOPPED", "pid": pid})); return 0
 
 def main() -> int:
