@@ -102,9 +102,17 @@ class RoutePlannerNode(Node):
                                     coverage=report.get("coverage", {}).get("coverage_ratio"))
         counts = report.get("counts", {})
         if (not report.get("triggered") or reason not in SUCCESSFUL_EXPLORATION
-                or not report.get("isolation_audit", {}).get("ok")
-                or not all(counts.get(key, 0) > 0 for key in ("sdf_map_local", "bspline", "pos_cmd"))):
+                or not report.get("isolation_audit", {}).get("ok")):
             self.set_handover_status("FAILED", f"exploration did not qualify: {reason}")
+            return
+        # The exploration supervisor can publish its terminal report before the
+        # final trajectory and command counters have arrived at this subscriber.
+        # Keep the handover pending and accept a subsequent terminal snapshot
+        # once the required evidence is present. Failing on the first transient
+        # report made a valid run depend on callback scheduling.
+        if not all(counts.get(key, 0) > 0 for key in ("sdf_map_local", "bspline", "pos_cmd")):
+            self.handover_status["handover_pending"] = True
+            self.handover_status["last_probe_error"] = "waiting for final exploration counters"
             return
         self.handover_deadline = time.monotonic() + 18.0
         if report.get("handover_pending"):

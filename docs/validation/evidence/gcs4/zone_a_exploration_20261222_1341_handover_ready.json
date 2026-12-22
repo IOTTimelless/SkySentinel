@@ -1,0 +1,54 @@
+{
+  "profile": "zone_a_exploration",
+  "runtime_log_dir": "logs/runtime/zone_a_exploration_20261222_133809",
+  "trigger": "browser http://127.0.0.1:18771/ -> POST /api/control/exploration START",
+  "result": "PASS_HANDOVER_READY",
+  "coverage_ratio": 0.9444,
+  "handover_state": "READY",
+  "handover_reason": "certified exploration snapshot bound",
+  "handover_probe_world": [
+    4.182398120139475,
+    11.810684910586602,
+    2.083734563603324
+  ],
+  "clearance_m": 0.12099864052032089,
+  "snapshot_digest": "ca73761862aa759b5865ad10cb81ba27428e8fd753753a85e80a2837879255cb",
+  "map_version": "ca73761862aa759b5865ad10cb81ba27428e8fd753753a85e80a2837879255cb:b33013ead17a709b",
+  "map_slice_frame": "world",
+  "motion_after_handover": {
+    "backend_mode": "KINEMATIC",
+    "motion_state": "READY_HOVER",
+    "world_pose": [
+      4.182398120139475,
+      11.810684910586602,
+      2.083734563603324
+    ],
+    "offboard_active": false,
+    "armed": false
+  },
+  "navigation_validation": {
+    "target": [
+      4.6,
+      11.8,
+      2.1,
+      0.0
+    ],
+    "plan": "feasible",
+    "planner": "sky_sentinel_navigation",
+    "path_length_m": 0.4443104155061953,
+    "planner_min_clearance_m": 0.07317777890667174,
+    "execute": "accepted",
+    "final_motion_state": "READY_HOVER",
+    "final_goal_status": "SUCCEEDED",
+    "final_pose": [
+      4.6,
+      11.8,
+      2.1
+    ]
+  },
+  "raw_log": "logs/runtime/zone_a_exploration_20261222_133809/route_planner.log",
+  "notes": [
+    "Handover transitioned PROBING -> RELEASING -> WAITING_FOR_HOVER -> CAPTURING -> READY.",
+    "This is KINEMATIC evidence only. PX4 SITL and physical flight were not run."
+  ]
+}
