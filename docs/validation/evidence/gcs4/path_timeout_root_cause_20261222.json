@@ -1,0 +1,41 @@
+{
+  "recorded_utc": "2026-12-22T15:01:22.318608+00:00",
+  "failed_mission_id": "gcs2_b0b990a0bb8c4ddf9800ec41f5320e69",
+  "failure": "motion_aborted:path_timeout:45.0s",
+  "historical_config": {
+    "home_pose": [
+      4.0,
+      14.0,
+      1.5
+    ],
+    "target_observation_pose": [
+      14.9,
+      22.22,
+      2.1
+    ],
+    "cruise_speed_mps": 0.4,
+    "straight_line_distance_m": 13.665,
+    "straight_line_lower_bound_s_at_cruise_speed": 34.163
+  },
+  "current_zone_c_config": {
+    "home_pose": [
+      15.0,
+      18.5,
+      2.055
+    ],
+    "target_observation_pose": [
+      14.9,
+      22.22,
+      2.1
+    ],
+    "straight_line_distance_m": 3.722,
+    "straight_line_lower_bound_s_at_cruise_speed": 9.304
+  },
+  "source_files": [
+    "logs/gcs3_r3_anomaly/mission/gcs2_b0b990a0bb8c4ddf9800ec41f5320e69_checkpoint.json",
+    "drone_ws/src/sky_sentinel_mission/config/gcs2_zone_c_mission.yaml",
+    "docs/validation/evidence/gcs3_r3/rgb_motion_120s_summary.json"
+  ],
+  "conclusion": "historical run used the GCS-3-R3 home pose [4,14,1.5], while the formal Zone C mission uses [15,18.5,2.055]. The failure is preserved as a configuration/scenario mismatch. No timeout relaxation or safety bypass was applied. Current Zone C runs complete T2->T1 with the formal home pose.",
+  "result": "ROOT_CAUSE_CONFIRMED"
+}
