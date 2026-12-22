@@ -19,9 +19,15 @@
       "result": "PASS",
       "evidence": "tests/gcs/test_archive_store.py::ArchiveStoreTests::test_archive_is_idempotent_and_detects_missing_media",
       "behavior": "integrity_scan reports hash_or_size_mismatch"
+    },
+    {
+      "case": "gateway_archive_health_failure",
+      "result": "PASS",
+      "evidence": "apps/ground_station/tests/test_gateway_contract.py::GatewayContractTest::test_module_health_reports_archive_storage_failure",
+      "behavior": "Gateway module health reports archive_store offline with the SQLite error reason"
     }
   ],
   "command": "docker exec skysentinel-dev ... python3 -m pytest -q tests/gcs/test_archive_store.py apps/ground_station/tests",
-  "result": "16 passed",
+  "result": "17 passed",
   "limitations": "These are isolated storage tests. They do not prove a full browser recovery recording or a production filesystem outage."
 }

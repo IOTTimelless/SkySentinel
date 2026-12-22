@@ -1,6 +1,8 @@
 import json
+import sqlite3
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 ROOT=Path(__file__).resolve().parents[1]
 class GatewayContractTest(unittest.TestCase):
  def test_module_health_reports_observed_sources_and_unavailable_measurements(self):
@@ -49,6 +51,16 @@ class GatewayContractTest(unittest.TestCase):
   finally:
    if old is None: os.environ.pop('GCS_REQUIRED_SERVICES', None)
    else: os.environ['GCS_REQUIRED_SERVICES'] = old
+
+ def test_module_health_reports_archive_storage_failure(self):
+  from apps.ground_station.gateway.gateway import module_health
+  class BrokenArchive:
+   def integrity_scan(self):
+    raise sqlite3.OperationalError('database is locked')
+  with patch('apps.ground_station.gateway.gateway.archive', BrokenArchive()):
+   modules = module_health({'sources': {}}, {}, ros_available=True)
+  self.assertEqual(modules['archive_store']['status'], 'offline')
+  self.assertIn('database is locked', modules['archive_store']['reason'])
 
  def test_schema_is_versioned_and_read_only_surface_exists(self):
   schema=json.loads((ROOT/'contracts/gcs_state.schema.json').read_text())
