@@ -130,10 +130,29 @@ def ros_services_ready(root: Path, env: dict[str, str], required_services) -> bo
     services = set(result.stdout.split()) if result.returncode == 0 else set()
     return all(service in services for service in required_services)
 
+def runtime_environment(root: Path, profile: dict, log_dir: Path) -> dict[str, str]:
+    archive_dir = (root / profile["archive_dir"]).resolve()
+    evidence_dir = (root / profile["evidence_dir"]).resolve()
+    archive_dir.mkdir(parents=True, exist_ok=True)
+    evidence_dir.mkdir(parents=True, exist_ok=True)
+    env = os.environ.copy()
+    env.update({
+        "ROS_DOMAIN_ID": str(profile["ros_domain_id"]),
+        "ROS_LOCALHOST_ONLY": "1",
+        "GAZEBO_MASTER_URI": profile["gazebo_master_uri"],
+        "GCS_MODE": "KINEMATIC",
+        "GCS_PORT": str(profile["gcs_port"]),
+        "GCS_RUN_DIR": str(log_dir),
+        "GCS_ARCHIVE_DIR": str(archive_dir),
+        "GCS_EVIDENCE_DIR": str(evidence_dir),
+        "PYTHONUNBUFFERED": "1",
+    })
+    return env
+
 def start(root: Path, profile: dict) -> int:
     if preflight(root, profile): return 2
     runtime = state_dir(root); log_dir = runtime / f"{profile['profile']}_{time.strftime('%Y%m%d_%H%M%S')}"; log_dir.mkdir(parents=True, exist_ok=True)
-    env = os.environ.copy(); env.update({"ROS_DOMAIN_ID": str(profile["ros_domain_id"]), "ROS_LOCALHOST_ONLY": "1", "GAZEBO_MASTER_URI": profile["gazebo_master_uri"], "GCS_MODE": "KINEMATIC", "GCS_PORT": str(profile["gcs_port"]), "GCS_RUN_DIR": str(log_dir), "PYTHONUNBUFFERED": "1"})
+    env = runtime_environment(root, profile, log_dir)
     required_services = profile_required_services(profile)
     env["GCS_REQUIRED_SERVICES"] = ",".join({
         "/sky_sentinel/motion/command": "motion_command",

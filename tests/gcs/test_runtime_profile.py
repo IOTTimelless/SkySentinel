@@ -8,6 +8,7 @@ _runtime = importlib.util.module_from_spec(_runtime_spec)
 assert _runtime_spec and _runtime_spec.loader
 _runtime_spec.loader.exec_module(_runtime)
 manifest_required_service_names = _runtime.manifest_required_service_names
+runtime_environment = _runtime.runtime_environment
 
 
 class RuntimeProfileTests(unittest.TestCase):
@@ -22,3 +23,18 @@ class RuntimeProfileTests(unittest.TestCase):
     def test_current_manifest_values_take_precedence(self):
         names = manifest_required_service_names({'profile': 'zone_c_inspection', 'required_services': ('motion_command',)})
         self.assertEqual(names, ('motion_command',))
+
+    def test_runtime_environment_uses_profile_owned_archive_and_evidence_dirs(self):
+        root = pathlib.Path('/tmp/skysentinel-runtime-profile-test')
+        profile = {
+            'archive_dir': 'archive',
+            'evidence_dir': 'evidence',
+            'ros_domain_id': 214,
+            'gazebo_master_uri': 'http://127.0.0.1:11621',
+            'gcs_port': 8811,
+        }
+        env = runtime_environment(root, profile, root / 'run')
+        self.assertEqual(env['GCS_ARCHIVE_DIR'], str((root / 'archive').resolve()))
+        self.assertEqual(env['GCS_EVIDENCE_DIR'], str((root / 'evidence').resolve()))
+        self.assertTrue((root / 'archive').is_dir())
+        self.assertTrue((root / 'evidence').is_dir())
