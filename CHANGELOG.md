@@ -185,3 +185,6 @@
 - Add GCS-1 local Web ground station with an `OBSERVE_ONLY` ROS 2 Gateway, versioned state contract, three workspace views, freshness/offline handling, and read-only acceptance evidence.
 - Add formal Mode A `ExplorationCommand` service and expose the real inspection target manifest through the Gateway. The planner workspace now has exploration controls, while mission START is queued asynchronously so the browser remains responsive.
 - Add GCS-2 typed Navigation `PlanRoute` service and connect the planner page to Navigation clearance certification before Motion `ExecutePath`. Verified in one continuous KINEMATIC run: route accepted at revision 1 and reached `READY_HOVER` with `goal_status=SUCCEEDED`; unsafe map endpoints are rejected with `endpoint outside safe volume`.
+
+- GCS-2: corrected industrial mission terminal semantics and connected browser-selected target IDs to scoped authoritative mission manifests; all-target perception failure is reported as FAILED.
+- GCS-2 browser KINEMATIC integration now displays the ROS camera, world-frame LiDAR and a versioned occupancy slice, certifies waypoint and return paths with Navigation, and clears stale telemetry on disconnect. Published the A-zone acceptance evidence and the outstanding device coverage and exploration handover limits.

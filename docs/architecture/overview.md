@@ -25,7 +25,7 @@ flowchart TB
   subgraph ASSETS["资产、契约与独立评估层"]
     DESC["sky_sentinel_description\n(URDF/Xacro + 外参权威源)"]
     WORLD["sky_sentinel_world\n(工业管廊 + 6类双态设备模型)"]
-    MSGS["sky_sentinel_msgs\n(7 Msg + 4 Srv 类型化契约)"]
+    MSGS["sky_sentinel_msgs\n(8 Msg + 6 Srv 类型化契约)"]
     GT["sky_sentinel_gt_plugin\n(50Hz 仿真时间 GT)\n仅离线评估/可视化"]
   end
 
@@ -76,7 +76,11 @@ flowchart TB
 3. **Motion 唯一控制源**：`Mission` 不发布 `/planning/pos_cmd` 或 `/fmu/in/*`；`Navigation` 不直接向飞控发控。
 4. **Ground Truth 严格隔离**：`sky_sentinel_gt_plugin` 与 `anomaly_ground_truth.yaml` 仅用于离线评分与 RViz2 可视化，严禁进入实时定位、控制或视觉感知推理。
 
-## 4. 架构文档导航
+## 4. Web 地面站
+
+地面站使用浏览器、回环 Gateway 和既有 ROS 2 业务节点。Navigation 从已加载 OctoMap 生成版本化占据切片，并为航点提供净空校验。Motion 按已确认版本执行路径并发布反馈。Mission 按选择的设备 ID 调用业务接口。Mode A 探索与导航使用独立启动配置，浏览器内的地图交接待完成。运行方式与验证边界见 [GCS 文档](../gcs/README.md)。
+
+## 5. 架构文档导航
 
 - [Package 架构与依赖矩阵](package_architecture.md)
 - [运行时数据流与 ROS 2 接口对照表](runtime_dataflow.md)

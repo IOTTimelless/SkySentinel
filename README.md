@@ -154,6 +154,10 @@ SKY_SENTINEL_MOTION_BACKEND=observe_only ./scripts/bringup.sh
 SKY_SENTINEL_MOTION_BACKEND=sitl_control ./scripts/bringup.sh px4_workdir:=/path/to/px4-instance
 ```
 
+### Web 地面站
+
+[本地启动和操作](apps/ground_station/README.md) · [GCS-2 验收结果](docs/validation/GCS-2_acceptance_report.md)
+
 ### 静态检查与自动化测试
 
 ```bash

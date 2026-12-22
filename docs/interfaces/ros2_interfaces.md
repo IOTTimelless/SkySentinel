@@ -9,6 +9,9 @@ This document summarizes the active typed ROS 2 contracts connecting **Mission**
 | `sky_sentinel_msgs/msg/MotionStatus` | Msg | Unified motion backend telemetry (`backend_mode`, `motion_state`, `abort_phase`, `armed`, `offboard_active`, `landed`, `failsafe`, `ekf_ev_active`, `health_ok`, `world_pose`, `active_path_revision`, `goal_status`, `distance_to_goal_m`). |
 | `sky_sentinel_msgs/srv/MotionCommand` | Srv | Lifecycle and safety commands (`TAKEOFF`, `HOLD`, `PAUSE`, `RESUME`, `CANCEL_PATH`, `LAND`, `ABORT`, `ENABLE_EXTERNAL_TRAJ`, `DISABLE_EXTERNAL_TRAJ`). |
 | `sky_sentinel_msgs/srv/ExecutePath` | Srv | Versioned world-frame trajectory execution (`goal_id`, `path_revision`, `waypoints`, `max_speed_mps`, tolerances, timeout). |
+| `sky_sentinel_msgs/srv/PlanRoute` | Srv | Certifies world-frame start/goal against the loaded map, returning feasibility, the map and path versions, route and clearance. |
+| `sky_sentinel_msgs/msg/NavigationMapSlice` | Msg | Active map version and a standard world-frame occupancy grid at a single altitude. |
+| `sky_sentinel_msgs/srv/ExplorationCommand` | Srv | Requests Mode A START or CANCEL. The exploration status stream reports the terminal reason. |
 | `sky_sentinel_msgs/srv/TriggerMission` | Srv | Mission control (`START`, `PAUSE`, `RESUME`, `CANCEL`) returning `accepted`, `message`, and `current_state`. |
 | `sky_sentinel_msgs/msg/MissionSummary` | Msg | Structured multi-device mission summary and per-device outcomes. |
 | `sky_sentinel_msgs/srv/InspectDevice` | Srv | Synchronous device visual inspection request returning `PerceptionResult`. |
@@ -18,6 +21,9 @@ This document summarizes the active typed ROS 2 contracts connecting **Mission**
 
 | Endpoint | Type | Owner / Direction |
 |---|---|---|
+| `/sky_sentinel/navigation/plan_route` | `PlanRoute` | `sky_sentinel_route_planner` (server) |
+| `/sky_sentinel/navigation/map_slice` | `NavigationMapSlice` | `sky_sentinel_route_planner` (pub) |
+| `/sky_sentinel/mode_a/command` | `ExplorationCommand` | Mode A supervisor (server) |
 | `/sky_sentinel/mission/trigger` | `TriggerMission` | `sky_sentinel_inspection_mission_node` (server) |
 | `/sky_sentinel/mission/summary` | `MissionSummary` | `sky_sentinel_inspection_mission_node` (pub) |
 | `/sky_sentinel/motion/command` | `MotionCommand` | `sky_sentinel_kinematic_driver` or `sky_sentinel_sitl_motion_node` (server) |
