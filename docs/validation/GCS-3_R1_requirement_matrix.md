@@ -28,3 +28,18 @@
 ## 结论
 
 GCS-3-R1 当前为 **BLOCKED**。载荷采集、媒体归档、结果失败语义、Gateway 重启恢复和基础权限门禁已具备真实证据；设备视角运动、自动多目标闭环、三轮任务和真实浏览器验收仍未通过。最小修复是提供与 KINEMATIC 启动位姿一致、经扫掠球体净空校核的地图快照，并重新运行 T2→T1 任务。
+
+## GCS-3-R3 覆盖增量
+
+| 需求 | R3 状态 | 证据与边界 |
+|---|---|---|
+| 浏览器实时事件流 | IMPLEMENTED_AND_VERIFIED | 10 分钟收到 2271 个 SSE 事件，最大间隔 0.587 s，见 `GCS-3_R3_event_stream_analysis.md`。 |
+| 浏览器断开/恢复 | IMPLEMENTED_AND_VERIFIED | 代理停止后页面显示 `OFFLINE/N/A`，恢复后重新显示 KINEMATIC、位姿、点云和 RGB。 |
+| 浏览器创建 T2→T1 自动任务 | IMPLEMENTED_AND_VERIFIED | Mission `gcs2_93a9f99a1d074e178fbda2d8429b3b27`，T2/T1 完成并返航。 |
+| 历史档案浏览 | IMPLEMENTED_AND_VERIFIED | 浏览器读取任务详情，T2/T1 显示 `COMPLETED · NORMAL · 0.95`。 |
+| 运动期间 RGB 专项采样 | IMPLEMENTED_NOT_VERIFIED | 已保存状态采样，但当前证据不足以证明完整 120 秒运动协议。 |
+| 录像期间 RGB 专项采样 | BLOCKED | 录像停止时旧归档目录已被清理，Gateway 找不到 MP4，未将失败写成通过。 |
+| 真实异常识别 | NOT_RUN | 本轮真实 T1/T2 结果均为 NORMAL，没有合格 ABNORMAL 图像样本。 |
+| 浏览器人工复核 | NOT_RUN | 无真实异常记录可复核。 |
+
+R3 仍不能关闭 GCS-3。R3 的 SSE、浏览器断开恢复和浏览器自动任务已通过，但录像归档专项和真实异常/人工复核仍是必要缺口。

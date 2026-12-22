@@ -37,4 +37,4 @@
 
 最小修复是提供与 KINEMATIC 启动位姿和世界锚点一致、通过扫掠球体净空校核的 OctoMap 快照；随后在同一连续实例中重新执行设备观察位姿、T2→T1、暂停/恢复/取消、返航、三轮任务和浏览器验收。当前报告保留失败结果和相机 stale 证据，不降低标准、不使用 Mock 冒充实时闭环。
 
-GCS-3-R2 已修复 R1 的地图选择错误并完成三轮 KINEMATIC T2→T1 自动巡检，但浏览器实时事件链路、RGB 运动/录像专项稳定性和异常复核仍未完成，因此总体状态继续保持 BLOCKED。详见 GCS-3_R2_root_cause_analysis.md 与 GCS-3_R2_final_validation.md。
+GCS-3-R2 已修复 R1 的地图选择错误并完成三轮 KINEMATIC T2→T1 自动巡检。GCS-3-R3 已完成浏览器 SSE 10 分钟稳定性、浏览器断开恢复和一轮真实浏览器 T2→T1 自动巡检，但录像归档专项因运行目录被清理而失败，真实异常图像和人工复核仍未完成，因此总体状态继续保持 BLOCKED。详见 `GCS-3_R3_event_stream_analysis.md` 与 `GCS-3_R3_final_validation.md`。
