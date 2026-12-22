@@ -281,3 +281,131 @@
   "mode": "KINEMATIC",
   "problems": []
 }
+{
+  "profile": "zone_c_inspection",
+  "scene": "industrial_zone_c",
+  "scene_version": "gcs3_zone_c_v1",
+  "map_frame": "world",
+  "mode": "KINEMATIC",
+  "problems": []
+}
+{"state": "READY", "pid": 138594, "profile": "zone_c_inspection", "log_dir": "/workspace/SkySentinel/logs/runtime/zone_c_inspection_20261222_115732", "gateway": {"ok": true, "mode": "KINEMATIC", "ros": true, "sources": {"clock": {"topic": "/clock", "type": "rosgraph_msgs/msg/Clock", "frame_id": "", "ros_time": 3.5, "received_at": 1797940658.6720164, "sequence": 20, "age_s": 0.01974143600091338, "online": true}, "odom": {"topic": "/Odometry", "type": "nav_msgs/msg/Odometry", "frame_id": "camera_init", "ros_time": 3.5, "received_at": 1797940658.688239, "sequence": 40, "age_s": 0.0035188699985155836, "online": true}, "motion": {"topic": "/sky_sentinel/motion/status", "type": "sky_sentinel_msgs/msg/MotionStatus", "frame_id": "world", "ros_time": 3.5, "received_at": 1797940658.687921, "sequence": 40, "age_s": 0.0038363040002877824, "online": true}, "map_slice": {"topic": "/sky_sentinel/navigation/map_slice", "type": "sky_sentinel_msgs/msg/NavigationMapSlice", "frame_id": "world", "ros_time": 3.0, "received_at": 1797940658.1757681, "sequence": 2, "age_s": 0.5159894759999588, "online": true}, "mission_state": {"topic": "/sky_sentinel/mission/state", "type": "std_msgs/msg/String", "frame_id": "", "ros_time": null, "received_at": 1797940658.6790233, "sequence": 4, "age_s": 0.012734380001347745, "online": true}, "camera_info": {"topic": "/drone/camera/camera_info", "type": "sensor_msgs/msg/CameraInfo", "frame_id": "camera_link", "ros_time": 3.477, "received_at": 1797940658.671482, "sequence": 15, "age_s": 0.02027504299985594, "online": true}, "pointcloud": {"topic": "/cloud_registered", "type": "sensor_msgs/msg/PointCloud2", "frame_id": "camera_init", "ros_time": 3.4050000000000002, "received_at": 1797940658.6868024, "sequence": 4, "age_s": 0.0049545680012670346, "online": true}, "camera": {"topic": "/drone/camera/image_raw", "type": "sensor_msgs/msg/Image", "frame_id": "camera_link", "ros_time": 3.477, "received_at": 1797940658.6787834, "sequence": 6, "age_s": 0.012973541000974365, "online": true}}}}
+{
+  "pid": 138594,
+  "profile": "zone_c_inspection",
+  "mode": "KINEMATIC",
+  "ros_domain_id": 204,
+  "gazebo_master_uri": "http://127.0.0.1:11604",
+  "gcs_port": 8769,
+  "log_dir": "/workspace/SkySentinel/logs/runtime/zone_c_inspection_20261222_115732",
+  "started_at": 1797940652.6727598,
+  "command": [
+    "/usr/bin/python3",
+    "scripts/gcs2_kinematic_start.py",
+    "--log-dir",
+    "/workspace/SkySentinel/logs/runtime/zone_c_inspection_20261222_115732",
+    "--mission",
+    "--mission-config",
+    "/workspace/SkySentinel/drone_ws/src/sky_sentinel_mission/config/gcs2_zone_c_mission.yaml",
+    "--map",
+    "/workspace/SkySentinel/docs/validation/m2/tunnel.bt",
+    "--spawn-world",
+    "15.0",
+    "18.5",
+    "2.055"
+  ],
+  "state": "READY",
+  "ready_at": 1797940659.7646918,
+  "pid_alive": true,
+  "gateway": {
+    "ok": true,
+    "mode": "KINEMATIC",
+    "ros": true,
+    "sources": {
+      "clock": {
+        "topic": "/clock",
+        "type": "rosgraph_msgs/msg/Clock",
+        "frame_id": "",
+        "ros_time": 4.7,
+        "received_at": 1797940659.8940666,
+        "sequence": 32,
+        "age_s": 0.05002391699963482,
+        "online": true
+      },
+      "odom": {
+        "topic": "/Odometry",
+        "type": "nav_msgs/msg/Odometry",
+        "frame_id": "camera_init",
+        "ros_time": 4.7,
+        "received_at": 1797940659.9043818,
+        "sequence": 64,
+        "age_s": 0.03970960700098658,
+        "online": true
+      },
+      "motion": {
+        "topic": "/sky_sentinel/motion/status",
+        "type": "sky_sentinel_msgs/msg/MotionStatus",
+        "frame_id": "world",
+        "ros_time": 4.7,
+        "received_at": 1797940659.904247,
+        "sequence": 64,
+        "age_s": 0.03984424200098147,
+        "online": true
+      },
+      "map_slice": {
+        "topic": "/sky_sentinel/navigation/map_slice",
+        "type": "sky_sentinel_msgs/msg/NavigationMapSlice",
+        "frame_id": "world",
+        "ros_time": 4.0,
+        "received_at": 1797940659.18151,
+        "sequence": 3,
+        "age_s": 0.7625801470021543,
+        "online": true
+      },
+      "mission_state": {
+        "topic": "/sky_sentinel/mission/state",
+        "type": "std_msgs/msg/String",
+        "frame_id": "",
+        "ros_time": null,
+        "received_at": 1797940659.6923916,
+        "sequence": 6,
+        "age_s": 0.2516996519989334,
+        "online": true
+      },
+      "camera_info": {
+        "topic": "/drone/camera/camera_info",
+        "type": "sensor_msgs/msg/CameraInfo",
+        "frame_id": "camera_link",
+        "ros_time": 4.605,
+        "received_at": 1797940659.8602529,
+        "sequence": 30,
+        "age_s": 0.08383766699989792,
+        "online": true
+      },
+      "pointcloud": {
+        "topic": "/cloud_registered",
+        "type": "sensor_msgs/msg/PointCloud2",
+        "frame_id": "camera_init",
+        "ros_time": 4.605,
+        "received_at": 1797940659.9029527,
+        "sequence": 8,
+        "age_s": 0.0411378999997396,
+        "online": true
+      },
+      "camera": {
+        "topic": "/drone/camera/image_raw",
+        "type": "sensor_msgs/msg/Image",
+        "frame_id": "camera_link",
+        "ros_time": 4.605,
+        "received_at": 1797940659.863242,
+        "sequence": 10,
+        "age_s": 0.08084843400138197,
+        "online": true
+      }
+    }
+  }
+}
+{"state": "STOPPED", "pid": 138594}
+{"state": "STOPPED"}
+{"round":3,"port_8769":"free"}
+{"round":3,"start_rc":0,"event":"end","ts":1797940668}
