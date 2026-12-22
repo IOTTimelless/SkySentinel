@@ -171,6 +171,8 @@ SKY_SENTINEL_MOTION_BACKEND=sitl_control ./scripts/bringup.sh px4_workdir:=/path
 
 [本地启动和操作](apps/ground_station/README.md) · [地面站 REST/SSE 接口](docs/interfaces/ground_station_api.md) · [GCS-3 验收结果](docs/validation/GCS-3_R3_final_validation.md)
 
+GCS-4 当前为 `PARTIAL`。已经有统一 profile 生命周期入口、真实 KINEMATIC 运行状态、Zone A 探索与地图交接、Zone C 连续巡检、独立源断流恢复、Gateway 重启后的历史档案恢复、原子媒体写入保护和 3600 秒综合移动负载证据。完整 Zone A 连续演示录像、异常/人工复核/断开恢复的完整连续演示录像，以及生产文件系统写入中途故障验证仍未完成，详见 [GCS-4 验收报告](docs/validation/GCS-4_acceptance_report.md)。
+
 ### 静态检查与自动化测试
 
 ```bash

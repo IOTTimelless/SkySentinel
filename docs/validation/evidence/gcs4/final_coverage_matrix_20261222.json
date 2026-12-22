@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-12-23T18:40:00Z",
+  "generated_utc": "2026-12-23T19:00:00Z",
   "scope": "GCS-4 KINEMATIC acceptance audit",
   "status": "PARTIAL",
   "items": [
@@ -147,6 +147,36 @@
         "browser_storage_failure_recovery_20261223.json"
       ],
       "note": "ArchiveStore unit and Gateway contract failures are covered, and a real browser session observed archive_store offline during Gateway archive initialization failure, then online after same-port Gateway recovery. Mid-write filesystem failure remains outside this evidence."
+    },
+    {
+      "id": "atomic_media_write_guard",
+      "status": "PASS",
+      "evidence": [
+        "storage_atomic_write_20261223.json"
+      ],
+      "note": "ArchiveStore uses .partial, fsync, atomic replace, then SQLite metadata. Deterministic replace failure cleans the partial and leaves final media and metadata absent. Physical disk-full, read-only mount, and power-loss tests remain outside this item."
+    },
+    {
+      "id": "profile_filesystem_write_probe",
+      "status": "PASS",
+      "evidence": [
+        "fresh_checkout_runtime_20261223_latest.json"
+      ],
+      "note": "Preflight performs real create/delete probes for profile-owned archive and evidence directories before startup."
+    },
+    {
+      "id": "lifecycle_state_browser",
+      "status": "PASS",
+      "evidence": [
+        "system_state_browser_20261223.json"
+      ],
+      "note": "Gateway health and browser header expose source-backed INITIALIZING, READY, DEGRADED, and ERROR lifecycle semantics. Evidence is bound to commit d824893."
+    },
+    {
+      "id": "production_filesystem_failure_during_write",
+      "status": "NOT_RUN",
+      "evidence": [],
+      "note": "No physical disk-full, read-only mount, or power-loss test was executed. Application-layer atomic failure injection is recorded separately."
     },
     {
       "id": "long_duration_moving_recording_workload",
