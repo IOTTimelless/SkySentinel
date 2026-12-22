@@ -1,0 +1,86 @@
+{
+  "generated_utc": "2026-12-23T16:55:00Z",
+  "scope": "GCS-4 KINEMATIC browser-integrated mission evidence",
+  "status": "PASS",
+  "validation_level": "real browser session through local loopback proxy, real Gazebo KINEMATIC runtime",
+  "git_commit": "32a6254",
+  "profile": "zone_c_inspection",
+  "ros_domain_id": 212,
+  "gazebo_master_uri": "http://127.0.0.1:11612",
+  "gateway_port": 8802,
+  "browser_url": "http://127.0.0.1:18802/",
+  "mission_id": "gcs2_654e1667be9a459baeb129c4cb845a50",
+  "recording_asset_id": "asset_079ed85d754ddd25b4cd",
+  "recording_size_bytes": 2400761,
+  "actions": [
+    {
+      "request": "/api/payload/record/start",
+      "result": {
+        "recording": true
+      }
+    },
+    {
+      "request": "/api/control/mission",
+      "targets": [
+        "T2",
+        "T1"
+      ],
+      "result": {
+        "pending": true,
+        "request_id": "d82587f6-24e1-4564-b362-57133d3ab7c6",
+        "mission_id": "gcs2_654e1667be9a459baeb129c4cb845a50"
+      }
+    },
+    {
+      "request": "PAUSE",
+      "result": {
+        "accepted": true,
+        "current_state": "PAUSED"
+      }
+    },
+    {
+      "request": "RESUME",
+      "result": {
+        "accepted": true,
+        "current_state": "RETURNING"
+      }
+    },
+    {
+      "request": "/api/payload/record/stop",
+      "result": {
+        "asset_id": "asset_079ed85d754ddd25b4cd",
+        "mime_type": "video/mp4",
+        "size_bytes": 2400761
+      }
+    }
+  ],
+  "observed_intermediate_state": {
+    "motion_state": "EXECUTING_PATH",
+    "mission_state": "INSPECTING",
+    "active": true,
+    "remaining": [
+      "T1"
+    ],
+    "T2": "COMPLETED",
+    "recording": true
+  },
+  "final_state": {
+    "motion_state": "READY_HOVER",
+    "goal_status": "SUCCEEDED",
+    "returned_home_pose": [
+      15.0,
+      18.5,
+      2.055
+    ],
+    "recording_stopped": true,
+    "mission_completed": true
+  },
+  "safety_boundary": {
+    "mode": "KINEMATIC",
+    "px4_started": false,
+    "arm_or_offboard": false,
+    "fmu_control_published": false,
+    "ground_truth_used_for_control_or_perception": false
+  },
+  "evidence_limit": "This is one real browser-integrated KINEMATIC run. It does not satisfy the separate 60-minute moving workload or the complete A/B/C continuous recording requirement."
+}

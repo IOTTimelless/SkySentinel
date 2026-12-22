@@ -62,6 +62,7 @@ The earlier Zone A map handover failure is superseded by the latest browser-trig
 
 
 - A fresh checkout was built in `skysentinel-dev` against the read-only Underlay. All 10 Overlay packages finished, and a second isolated runtime reached `READY`, reported the required health sources and profile services, then stopped cleanly on dedicated ROS/Gazebo/Gateway identifiers. Evidence is `docs/validation/evidence/gcs4/fresh_checkout_runtime_20261223_latest.json`.
+- A real browser session against the isolated latest runtime submitted a T2→T1 mission, observed active execution, paused and resumed the mission, returned to the home pose, and stopped an RGB recording that produced MP4 asset `asset_079ed85d754ddd25b4cd`. The mission reached `goal_status=SUCCEEDED` and `READY_HOVER`. Evidence is `docs/validation/evidence/gcs4/browser_integrated_mission_20261223.json`. This adds one browser-integrated run and does not close the separate long-duration moving workload or A/B/C recording requirements.
 
 ## Outstanding acceptance items
 

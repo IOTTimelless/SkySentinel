@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-12-23T16:50:00Z",
+  "generated_utc": "2026-12-23T16:55:00Z",
   "scope": "GCS-4 KINEMATIC acceptance audit",
   "status": "PARTIAL",
   "items": [
@@ -67,6 +67,14 @@
       "evidence": [
         "stability_60min_summary.json"
       ]
+    },
+    {
+      "id": "browser_integrated_mission_pause_resume_record",
+      "status": "PASS",
+      "evidence": [
+        "browser_integrated_mission_20261223.json"
+      ],
+      "note": "One real browser session submitted T2->T1, observed active execution, pause/resume, returned home, and produced an MP4 recording."
     },
     {
       "id": "demo_A_zone_a_exploration_recording",
