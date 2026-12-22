@@ -72,6 +72,13 @@ class ArchiveStore:
                     FOREIGN KEY(mission_id) REFERENCES mission_records(mission_id),
                     FOREIGN KEY(inspection_id) REFERENCES inspection_records(inspection_id)
                 );
+                CREATE TABLE IF NOT EXISTS media_asset_links (
+                    asset_id TEXT NOT NULL, mission_id TEXT, inspection_id TEXT,
+                    PRIMARY KEY(asset_id, mission_id, inspection_id),
+                    FOREIGN KEY(asset_id) REFERENCES media_assets(asset_id),
+                    FOREIGN KEY(mission_id) REFERENCES mission_records(mission_id),
+                    FOREIGN KEY(inspection_id) REFERENCES inspection_records(inspection_id)
+                );
                 CREATE TABLE IF NOT EXISTS detection_results (
                     result_id TEXT PRIMARY KEY, inspection_id TEXT NOT NULL,
                     asset_id TEXT, detected_type TEXT NOT NULL, device_state TEXT NOT NULL,
@@ -158,6 +165,11 @@ class ArchiveStore:
                         asset_id = existing["asset_id"]
                     else:
                         raise
+                if mission_id is not None or inspection_id is not None:
+                    self._db.execute(
+                        "INSERT OR IGNORE INTO media_asset_links(asset_id,mission_id,inspection_id) VALUES(?,?,?)",
+                        (asset_id, mission_id, inspection_id),
+                    )
         return {"asset_id": asset_id, "path": str(path), "sha256": digest, "size_bytes": len(data), "mime_type": mime_type}
 
     def add_detection(self, inspection_id: str, result: Mapping[str, Any], asset_id: Optional[str] = None) -> str:
@@ -206,7 +218,12 @@ class ArchiveStore:
                 raise KeyError(mission_id)
             inspections = [dict(row) for row in self._db.execute("SELECT * FROM inspection_records WHERE mission_id=? ORDER BY started_utc", (mission_id,))]
             for item in inspections:
-                item["media"] = [dict(row) for row in self._db.execute("SELECT * FROM media_assets WHERE inspection_id=?", (item["inspection_id"],))]
+                item["media"] = [dict(row) for row in self._db.execute(
+                    "SELECT DISTINCT media_assets.* FROM media_assets "
+                    "LEFT JOIN media_asset_links ON media_asset_links.asset_id=media_assets.asset_id "
+                    "WHERE media_assets.inspection_id=? OR media_asset_links.inspection_id=?",
+                    (item["inspection_id"], item["inspection_id"]),
+                )]
                 item["detections"] = [dict(row) for row in self._db.execute("SELECT * FROM detection_results WHERE inspection_id=?", (item["inspection_id"],))]
                 item["reviews"] = [dict(row) for row in self._db.execute("SELECT * FROM review_records WHERE inspection_id=? ORDER BY created_utc", (item["inspection_id"],))]
             result = dict(mission)

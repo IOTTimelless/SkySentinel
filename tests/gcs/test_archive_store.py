@@ -27,6 +27,20 @@ class ArchiveStoreTests(unittest.TestCase):
             self.assertEqual(issues[0]["issue"], "hash_or_size_mismatch")
             store.close()
 
+    def test_reused_content_addressed_media_is_linked_to_each_inspection(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ArchiveStore(Path(directory) / "archive")
+            store.upsert_mission("m1")
+            store.upsert_mission("m2")
+            store.upsert_inspection("i1", mission_id="m1", device_id="T1", device_type="valve", status="CAPTURED")
+            store.upsert_inspection("i2", mission_id="m2", device_id="T1", device_type="valve", status="CAPTURED")
+            first = store.add_media(b"same frame", kind="raw_image", mission_id="m1", inspection_id="i1", extension="jpg")
+            second = store.add_media(b"same frame", kind="raw_image", mission_id="m2", inspection_id="i2", extension="jpg")
+            self.assertEqual(first["asset_id"], second["asset_id"])
+            self.assertEqual(len(store.mission("m1")["inspections"][0]["media"]), 1)
+            self.assertEqual(len(store.mission("m2")["inspections"][0]["media"]), 1)
+            store.close()
+
 
     def test_report_and_review(self):
         with tempfile.TemporaryDirectory() as directory:

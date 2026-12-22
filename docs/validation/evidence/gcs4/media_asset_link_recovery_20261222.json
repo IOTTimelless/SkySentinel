@@ -1,0 +1,27 @@
+{
+  "recorded_utc": "2026-12-22T14:41:52.226364+00:00",
+  "gateway": "http://127.0.0.1:18765",
+  "mission_id": "gcs2_7835bc840760457eb38a1b53df818550",
+  "mission_status": "COMPLETED",
+  "inspections": [
+    {
+      "inspection_id": "gcs2_7835bc840760457eb38a1b53df818550_T2_try0",
+      "device_id": "T2",
+      "status": "COMPLETED",
+      "media_count": 2,
+      "detection_count": 1
+    },
+    {
+      "inspection_id": "gcs2_7835bc840760457eb38a1b53df818550_T1_try0",
+      "device_id": "T1",
+      "status": "COMPLETED",
+      "media_count": 2,
+      "detection_count": 1
+    }
+  ],
+  "integrity": {
+    "issues": []
+  },
+  "database_schema": "media_asset_links created by ArchiveStore startup migration",
+  "result": "PASS"
+}
