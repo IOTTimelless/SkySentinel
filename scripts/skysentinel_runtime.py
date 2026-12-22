@@ -19,9 +19,10 @@ def read_profile(root: Path, name: str) -> dict:
     except json.JSONDecodeError as exc: raise SystemExit(f"invalid profile JSON: {path}: {exc}")
     if data.get("profile") != name or data.get("mode") != "KINEMATIC": raise SystemExit(f"profile {name} must declare matching KINEMATIC mode")
     if bool(data.get("mission")) == bool(data.get("exploration")): raise SystemExit("profile must select exactly one of mission or exploration")
-    for key in ("scene", "scene_version", "ros_domain_id", "gcs_port", "gazebo_master_uri", "map_frame", "spawn_world", "motion_backend"):
+    for key in ("scene", "scene_version", "ros_domain_id", "gcs_port", "gazebo_master_uri", "map_frame", "expected_frame", "spawn_world", "motion_backend", "navigation_config", "archive_dir", "evidence_dir"):
         if key not in data: raise SystemExit(f"profile missing {key}: {path}")
-    for relative in (data.get("map", ""), data.get("mission_config", "")):
+    if data["map_frame"] != data["expected_frame"]: raise SystemExit(f"profile frame mismatch: map_frame={data['map_frame']} expected_frame={data['expected_frame']}")
+    for relative in (data.get("map", ""), data.get("mission_config", ""), data["navigation_config"]):
         if relative and not (root / relative).is_file(): raise SystemExit(f"profile resource not found: {root / relative}")
     return data
 
@@ -75,6 +76,10 @@ def preflight(root: Path, profile: dict) -> int:
     overlay = Path(os.environ.get("SKY_SENTINEL_INSTALL_ROOT", str(root / "drone_ws/install")))
     if not (overlay / "local_setup.bash").is_file(): problems.append(f"overlay unavailable: {overlay}")
     if shutil.disk_usage(root).free < 2 * 1024 * 1024 * 1024: problems.append("less than 2 GiB free in repository filesystem")
+    for relative in (profile["archive_dir"], profile["evidence_dir"]):
+        directory = root / relative
+        directory.mkdir(parents=True, exist_ok=True)
+        if not os.access(directory, os.W_OK): problems.append(f"directory is not writable: {directory}")
     for directory in (root / "logs", root / "apps" / "logs"):
         if directory.exists() and not os.access(directory, os.W_OK): problems.append(f"directory is not writable: {directory}")
     if not port_free(int(profile["gcs_port"])): problems.append(f"GCS port is occupied: {profile['gcs_port']}")
