@@ -56,6 +56,22 @@ class GatewayContractTest(unittest.TestCase):
   unhealthy_motion['motion']['health_ok'] = False
   self.assertFalse(gateway_health(unhealthy_motion, ros_available=True))
 
+ def test_system_state_distinguishes_initializing_ready_and_degraded(self):
+  from apps.ground_station.gateway.gateway import system_state
+  import os
+  old = os.environ.get('GCS_REQUIRED_SERVICES')
+  try:
+   os.environ['GCS_REQUIRED_SERVICES'] = 'motion_command'
+   sources = {name: {'online': True} for name in ('clock', 'motion', 'odom', 'camera', 'camera_info', 'pointcloud', 'tf')}
+   ready = {'sources': sources, 'motion': {'health_ok': True}}
+   self.assertEqual(system_state(ready, {'motion_command': True}, ros_available=True), 'READY')
+   degraded = {'sources': {**sources, 'camera': {'online': False}}, 'motion': {'health_ok': True}}
+   self.assertEqual(system_state(degraded, {'motion_command': True}, ros_available=True), 'DEGRADED')
+   self.assertEqual(system_state({'sources': {}, 'motion': None}, {'motion_command': False}, ros_available=True), 'INITIALIZING')
+  finally:
+   if old is None: os.environ.pop('GCS_REQUIRED_SERVICES', None)
+   else: os.environ['GCS_REQUIRED_SERVICES'] = old
+
  def test_profile_service_gate_can_omit_unstarted_exploration(self):
   from apps.ground_station.gateway.gateway import required_service_keys
   import os

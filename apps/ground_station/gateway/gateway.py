@@ -654,6 +654,19 @@ def gateway_health(data, ros_available=ROS):
  required_online = all((data.get('sources', {}).get(key) or {}).get('online') is True for key in HEALTH_REQUIRED_SOURCES)
  motion = data.get('motion') or {}
  return bool(ros_available and required_online and motion.get('health_ok') is True)
+def system_state(data, services, ros_available=ROS):
+ """Return the operator-facing lifecycle state for the current Gateway."""
+ if not ros_available:
+  return 'ERROR'
+ sources = data.get('sources', {})
+ required_online = all((sources.get(key) or {}).get('online') is True for key in HEALTH_REQUIRED_SOURCES)
+ required_services = required_service_keys()
+ services_online = all(services.get(key, False) for key in required_services)
+ motion_healthy = (data.get('motion') or {}).get('health_ok') is True
+ if required_online and services_online and motion_healthy:
+  return 'READY'
+ observed = any((sources.get(key) or {}).get('online') is True for key in HEALTH_REQUIRED_SOURCES)
+ return 'DEGRADED' if observed else 'INITIALIZING'
 def required_service_keys():
  configured = [item.strip() for item in os.getenv('GCS_REQUIRED_SERVICES', '').split(',') if item.strip()]
  return tuple(item for item in configured if item in HEALTH_SERVICE_KEYS) or HEALTH_SERVICE_KEYS
@@ -745,7 +758,7 @@ class Handler(BaseHTTPRequestHandler):
    required_services = required_service_keys()
    reasons.extend(f'service:{key}' for key, online in services.items() if key in required_services and not online)
    if not (data.get('motion') or {}).get('health_ok', False): reasons.append('motion:health_ok=false')
-   return self.send_json({'ok':gateway_health(data) and not reasons,'mode':MODE,'ros':ROS,'sources':data['sources'],'required_sources':required_sources,'services':services,'required_services':{key: services.get(key, False) for key in required_services},'modules':module_health(data, services),'reasons':reasons})
+   return self.send_json({'ok':gateway_health(data) and not reasons,'system_state':system_state(data, services),'mode':MODE,'ros':ROS,'sources':data['sources'],'required_sources':required_sources,'services':services,'required_services':{key: services.get(key, False) for key in required_services},'modules':module_health(data, services),'reasons':reasons})
   if self.path=='/api/archive/missions': return self.send_json({'missions': archive.list_missions() if archive else []})
   if self.path.startswith('/api/archive/mission/'):
    mission_id = self.path.rsplit('/', 1)[-1]

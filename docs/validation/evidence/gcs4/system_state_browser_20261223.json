@@ -1,0 +1,25 @@
+{
+  "captured_utc": "2026-12-23T00:00:00Z",
+  "git_commit": "pending-local-commit",
+  "runtime": {
+    "mode": "KINEMATIC",
+    "ros_domain_id": 205,
+    "gateway_port": 8910,
+    "host_proxy": "http://127.0.0.1:18890/"
+  },
+  "gateway_health": {
+    "http_status": 200,
+    "ok": true,
+    "system_state": "READY",
+    "imu_status": "online"
+  },
+  "browser_observation": {
+    "header": "KINEMATIC · READY",
+    "motion": "READY_HOVER · SUCCEEDED",
+    "pointcloud": "visible",
+    "rgb": "visible",
+    "sources": "real ROS source list visible"
+  },
+  "result": "PASS",
+  "boundary": "This verifies lifecycle-state presentation against a live ROS Gateway. It does not prove the full GCS-4 demonstration matrix."
+}

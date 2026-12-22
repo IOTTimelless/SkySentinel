@@ -308,7 +308,9 @@ function drawMap() {
 
 function update() {
   if (S.online && typeof S.data.recording === "boolean") S.recording = S.data.recording;
-  byId("connection").textContent = S.online ? S.data.gateway?.mode ?? "ROS Gateway" : "OFFLINE";
+  byId("connection").textContent = S.online
+    ? `${S.data.gateway?.mode ?? "ROS Gateway"} · ${S.health?.system_state || "INITIALIZING"}`
+    : "OFFLINE";
   byId("notice").textContent = S.notice;
   const motion = S.data.motion;
   if (byId("motion")) byId("motion").textContent = motion
