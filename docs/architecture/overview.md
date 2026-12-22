@@ -82,7 +82,7 @@ flowchart TB
 
 `scripts/skysentinel.sh` 是当前完整 KINEMATIC profile 的统一生命周期入口。它加载 `config/runtime/zone_a_exploration.json` 或 `zone_c_inspection.json`，调用已验证的 `gcs2_kinematic_start.py`，并维护实例清单、preflight、Gateway/source readiness、状态和精确停止。`scripts/bringup.sh` 仍然是 ROS 业务组合 Launch，只启动 description、Motion、Perception 和 Mission，不代表 Gazebo、Mapping、Navigation、Gateway 的完整编排。
 
-GCS-3 已在 KINEMATIC 范围内完成浏览器监控、T2→T1 自动巡检、视觉异常、人工复核、媒体归档和报告证据。GCS-4 的长期稳定性、三轮独立启动停止、三轮正式巡检、Zone A 探索演示和完整恢复矩阵仍以 `BLOCKED/NOT RUN` 记录，不能由静态架构文档代替。运行方式与验证边界见 [GCS 文档](../gcs/README.md) 和 [GCS-4 验收报告](../validation/GCS-4_acceptance_report.md)。
+GCS-3 已在 KINEMATIC 范围内完成浏览器监控、T2→T1 自动巡检、视觉异常、人工复核、媒体归档和报告证据。GCS-4 已验证统一 profile 生命周期、三轮独立启动停止、三轮正式巡检、Zone A 探索与地图交接、独立传感器恢复、Gateway/档案恢复以及 60 分钟综合移动负载。完整的 Zone A 与异常恢复/复核连续浏览器录像、浏览器级存储故障恢复仍待完成。运行方式与验证边界见 [GCS 文档](../gcs/README.md) 和 [GCS-4 验收报告](../validation/GCS-4_acceptance_report.md)。
 
 ## 5. 架构文档导航
 
