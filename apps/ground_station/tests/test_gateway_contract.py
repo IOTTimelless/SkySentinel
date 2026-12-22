@@ -3,6 +3,28 @@ from pathlib import Path
 import unittest
 ROOT=Path(__file__).resolve().parents[1]
 class GatewayContractTest(unittest.TestCase):
+ def test_module_health_reports_observed_sources_and_unavailable_measurements(self):
+  from apps.ground_station.gateway.gateway import module_health
+  data = {
+   'sources': {
+    'clock': {'online': True, 'topic': '/clock', 'age_s': 0.1},
+    'pointcloud': {'online': True, 'topic': '/cloud_registered', 'age_s': 0.2},
+    'odom': {'online': True, 'topic': '/Odometry', 'age_s': 0.1},
+    'tf': {'online': True, 'topic': 'tf2', 'age_s': 0.1},
+    'map_slice': {'online': True, 'topic': '/sky_sentinel/navigation/map_slice', 'age_s': 0.3},
+    'mission': {'online': True, 'topic': '/sky_sentinel/mission/summary', 'age_s': 0.2},
+    'mission_state': {'online': True, 'topic': '/sky_sentinel/mission/state', 'age_s': 0.2},
+    'camera': {'online': True, 'topic': '/drone/camera/image_raw', 'age_s': 0.1},
+    'camera_info': {'online': True, 'topic': '/drone/camera/camera_info', 'age_s': 0.1},
+   }
+  }
+  modules = module_health(data, {'plan_route': True, 'mission_trigger': True, 'inspect_device': True}, ros_available=True)
+  self.assertEqual(modules['gazebo']['status'], 'online')
+  self.assertEqual(modules['navigation']['status'], 'online')
+  self.assertEqual(modules['perception']['status'], 'online')
+  self.assertEqual(modules['imu']['status'], 'unavailable')
+  self.assertEqual(modules['sse']['status'], 'idle')
+
  def test_health_requires_fresh_required_sources_and_healthy_motion(self):
   from apps.ground_station.gateway.gateway import gateway_health
   healthy = {

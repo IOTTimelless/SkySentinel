@@ -48,6 +48,7 @@ camera_frame = None
 state={'schema_version':'gcs.state.v1','gateway':{'mode':MODE,'source':'sky_sentinel_gcs_gateway','started_at':time.time()},'motion':None,'odom':None,'trajectory':[],'pointcloud':None,'camera':{'available':False},'mission':None,'mission_state':None,'exploration':None,'mission_targets':[],'health':{},'sources':{}}
 bridge = None
 archive = None
+sse_clients = 0
 def stamp(msg):
  h=getattr(msg,'header',None); s=getattr(h,'stamp',None)
  return float(s.sec)+float(s.nanosec)*1e-9 if s else None
@@ -633,6 +634,43 @@ def gateway_health(data, ros_available=ROS):
  required_online = all((data.get('sources', {}).get(key) or {}).get('online') is True for key in HEALTH_REQUIRED_SOURCES)
  motion = data.get('motion') or {}
  return bool(ros_available and required_online and motion.get('health_ok') is True)
+def module_health(data, services, ros_available=ROS):
+ """Expose module-level health only from observed sources and services.
+
+ A module is not marked healthy merely because its process exists.  Each
+ status names the observed source or service so operators can distinguish an
+ unavailable measurement from a stale one.
+ """
+ sources = data.get('sources', {})
+ def source(name):
+  item = sources.get(name) or {}
+  return {'status': 'online' if item.get('online') else 'offline',
+          'source': item.get('topic'), 'age_s': item.get('age_s')}
+ def combined(names, service=None):
+  items = [source(name) for name in names]
+  online = all(item['status'] == 'online' for item in items)
+  if service is not None:
+   online = online and services.get(service, False)
+  return {'status': 'online' if online else 'offline',
+          'sources': items, 'service': service}
+ modules = {
+  'gazebo': source('clock'),
+  'mid360': source('pointcloud'),
+  'fast_lio': combined(('odom', 'tf')),
+  'navigation': combined(('map_slice',), 'plan_route'),
+  'mission': combined(('mission', 'mission_state'), 'mission_trigger'),
+  'perception': combined(('camera', 'camera_info'), 'inspect_device'),
+  'imu': {'status': 'unavailable', 'reason': 'no independent IMU topic observed by gateway'},
+  'sse': {'status': 'online' if sse_clients else 'idle', 'clients': sse_clients},
+  'archive_store': {'status': 'offline', 'reason': 'archive unavailable'},
+ }
+ if archive is not None:
+  try:
+   issues = archive.integrity_scan()
+   modules['archive_store'] = {'status': 'online' if not issues else 'degraded', 'issues': issues}
+  except (OSError, sqlite3.Error) as exc:
+   modules['archive_store'] = {'status': 'offline', 'reason': str(exc)}
+ return modules
 class Handler(BaseHTTPRequestHandler):
  def log_message(self,*a):pass
  def loopback_host(self):
@@ -674,7 +712,7 @@ class Handler(BaseHTTPRequestHandler):
    reasons = [f'source:{key}' for key, online in required_sources.items() if not online]
    reasons.extend(f'service:{key}' for key, online in services.items() if not online)
    if not (data.get('motion') or {}).get('health_ok', False): reasons.append('motion:health_ok=false')
-   return self.send_json({'ok':gateway_health(data) and not reasons,'mode':MODE,'ros':ROS,'sources':data['sources'],'required_sources':required_sources,'services':services,'reasons':reasons})
+   return self.send_json({'ok':gateway_health(data) and not reasons,'mode':MODE,'ros':ROS,'sources':data['sources'],'required_sources':required_sources,'services':services,'modules':module_health(data, services),'reasons':reasons})
   if self.path=='/api/archive/missions': return self.send_json({'missions': archive.list_missions() if archive else []})
   if self.path.startswith('/api/archive/mission/'):
    mission_id = self.path.rsplit('/', 1)[-1]
@@ -704,6 +742,8 @@ class Handler(BaseHTTPRequestHandler):
    self.wfile.write(frame)
    return
   if self.path=='/events':
+   global sse_clients
+   with lock: sse_clients += 1
    self.send_response(200)
    self.send_header('Content-Type', 'text/event-stream')
    self.send_header('Cache-Control', 'no-cache')
@@ -717,6 +757,8 @@ class Handler(BaseHTTPRequestHandler):
      time.sleep(0.25)
    except (OSError, TimeoutError):
     pass
+   finally:
+    with lock: sse_clients = max(0, sse_clients - 1)
    return
   if self.path.startswith('/api/archive/report/') and archive is not None:
    name = self.path.rsplit('/', 1)[-1]
