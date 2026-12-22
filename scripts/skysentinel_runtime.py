@@ -5,11 +5,14 @@ import argparse, json, os, signal, socket, subprocess, sys, time, urllib.request
 import shutil
 from pathlib import Path
 
-REQUIRED_SOURCES = ("clock", "motion", "odom", "camera")
+REQUIRED_SOURCES = ("clock", "motion", "odom", "camera", "camera_info", "pointcloud", "tf")
 REQUIRED_SERVICES = (
     "/sky_sentinel/motion/command",
     "/sky_sentinel/motion/execute_path",
     "/sky_sentinel/navigation/plan_route",
+    "/sky_sentinel/mission/trigger",
+    "/sky_sentinel/mode_a/command",
+    "/sky_sentinel/perception/inspect_device",
 )
 
 def read_profile(root: Path, name: str) -> dict:
