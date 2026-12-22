@@ -14,6 +14,7 @@
 | 历史档案查询 | PASS | 浏览器查询任务详情，T2/T1 均显示 `COMPLETED · NORMAL · 0.95` |
 | HTML/JSON 报告浏览器入口 | PASS | 浏览器在任务详情点击“生成巡检报告”，出现 HTML/JSON 链接并可访问 |
 | RGB 录像期间 SSE 采样 | PASS | `sse_recording_120s_summary.json`，120.10 s、467 events、最大间隔 0.523 s |
+| RGB 运动期间采样 | PASS | `rgb_motion_120s.csv`，120 个 1 Hz 样本，位姿跨越 x=4.0..14.82 m、y=12.88..22.05 m，最大速度 0.40 m/s，RGB 120/120 在线 |
 | 录像归档 | PASS | 浏览器开始/停止按钮闭环，最新 MP4 3,009,652 bytes，SQLite duration `140.19 s` |
 | 真实异常识别 | PASS | Mission `gcs2_f039ee354b2e4786948c123ee1410cdf` 和 `gcs2_a08c9752113a418183831a9d2361d920` 的 T2 为 `ANOMALY_DETECTED/VALVE_LEAK`，证据为真实 RGB 蓝青色泄漏像素 |
 | 浏览器人工复核 | PASS | T2 任务在浏览器提交 `ACCEPT`，Gateway 重启后复查仍存在 |
@@ -39,7 +40,7 @@ returned_home=true
 ## 未关闭事项
 
 1. 需要在保持归档目录有效的全新实例中重新完成至少 120 秒录像采样，并核对 MP4、媒体记录和 SHA-256。当前已有短时真实 MP4 及清单，尚不足以关闭 120 秒录像协议。
-2. 需要让真实可观察异常出现在 RGB 中，取得原始图像、标注图像、`ABNORMAL` 识别结果和浏览器人工复核记录。
-3. 需要补齐运动期间与自动巡检期间的 RGB 专项采样。当前 CSV 主要覆盖空闲状态和已完成任务后的运行状态，不能替代运动采样。
+2. 需要在 Gateway 标注图归档修复后完成一次成功的 T2→T1 自动任务。
+3. 自动巡检期间的专项采样仍需关联一次成功任务，当前运动采样任务以 `path_timeout:45.0s` 失败并保留。
 
-仍未满足正式关闭条件。修复后任务 `gcs2_8e658216c5bc4656a333e703eb4e5862` 的已完成 T1 记录已经验证 Mission 级 raw/annotated 双图归档，但该轮 T2 规划被真实 `endpoint outside safe volume` 拒绝。当前仍没有按协议保存独立的运动期间 120 秒 RGB CSV。失败记录已保留。GCS-3 状态仍为 **BLOCKED**，不能进入 GCS-4。
+仍未满足正式关闭条件。修复后任务 `gcs2_8e658216c5bc4656a333e703eb4e5862` 的已完成 T1 记录已经验证 Mission 级 raw/annotated 双图归档，独立运动期间 120 秒 RGB 采样也已完成。但该轮 T2 规划被真实 `endpoint outside safe volume` 拒绝，另一次 T1 运动采样任务因 `path_timeout:45.0s` 失败。GCS-3 状态仍为 **BLOCKED**，不能进入 GCS-4。

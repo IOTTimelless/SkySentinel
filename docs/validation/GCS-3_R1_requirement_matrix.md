@@ -37,11 +37,11 @@ GCS-3-R1 当前为 **BLOCKED**。载荷采集、媒体归档、结果失败语�
 | 浏览器断开/恢复 | IMPLEMENTED_AND_VERIFIED | 代理停止后页面显示 `OFFLINE/N/A`，恢复后重新显示 KINEMATIC、位姿、点云和 RGB。 |
 | 浏览器创建 T2→T1 自动任务 | IMPLEMENTED_AND_VERIFIED | Mission `gcs2_93a9f99a1d074e178fbda2d8429b3b27`，T2/T1 完成并返航。 |
 | 历史档案浏览 | IMPLEMENTED_AND_VERIFIED | 浏览器读取任务详情，T2/T1 显示 `COMPLETED · NORMAL · 0.95`。 |
-| 运动期间 RGB 专项采样 | IMPLEMENTED_NOT_VERIFIED | 已保存状态采样，但当前证据不足以证明完整 120 秒运动协议。 |
+| 运动期间 RGB 专项采样 | IMPLEMENTED_AND_VERIFIED | `rgb_motion_120s.csv` 记录 120 个 1 Hz 样本，真实位姿从 x=4.0..14.82 m、y=12.88..22.05 m 变化，最大速度 0.40 m/s，相机 120/120 在线。该轮任务因 `path_timeout:45.0s` 失败，失败不计作巡检成功。 |
 | 录像期间 RGB 专项采样 | IMPLEMENTED_AND_VERIFIED | 浏览器开始/停止录像闭环，`sse_recording_120s_summary.json` 记录 120.10 s、467 events、最大间隔 0.523 s；SQLite 最新 MP4 duration 140.19 s、3,009,652 bytes。 |
 | 真实异常识别 | IMPLEMENTED_AND_VERIFIED | `gcs2_f039ee354b2e4786948c123ee1410cdf` 和 `gcs2_a08c9752113a418183831a9d2361d920` 的 T2 为 `ABNORMAL/VALVE_LEAK`，真实 RGB 证据 `leak_blue_px=2522, blobs=2`。 |
 | 浏览器人工复核 | IMPLEMENTED_AND_VERIFIED | 浏览器提交 T2 `ACCEPT`，review `review_c556235a14c24dca8093015191f52a70`，Gateway 重启后仍可查询。 |
 | 浏览器报告查看/导出 | IMPLEMENTED_AND_VERIFIED | 成功任务详情点击“生成巡检报告”后出现 HTML/JSON 链接，报告路由可由浏览器访问。 |
 | Mission 级标注图归档修复 | IMPLEMENTED_AND_VERIFIED | 修复后失败任务 `gcs2_8e658216c5bc4656a333e703eb4e5862` 的已完成 T1 记录同时存在 `raw_image` 和 `annotated_image` 两个媒体资产，证明真实 Perception 回调归档路径生效。 |
 
-R3 仍不能关闭 GCS-3。SSE、浏览器断开恢复、录像专项、真实异常识别、人工复核和报告入口已有证据。剩余必要缺口是修复后自动任务的标注图运行证据，以及独立运动期间 120 秒 RGB CSV。一次修复后自动任务复验出现 `endpoint outside safe volume`，失败记录已保留。
+R3 仍不能关闭 GCS-3。SSE、浏览器断开恢复、录像专项、真实异常识别、人工复核、报告入口和运动期间 RGB 采样已有证据。剩余必要缺口是修复后完整 T2→T1 成功任务。一次修复后自动任务复验出现 `endpoint outside safe volume`，另一次 T1 运动采样任务出现 `path_timeout:45.0s`，失败记录已保留。

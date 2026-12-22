@@ -1,0 +1,14 @@
+{
+  "samples": 120,
+  "duration_s": 120,
+  "camera_online_samples": 120,
+  "camera_stale_samples": 0,
+  "motion_states": ["EXECUTING_PATH", "READY_HOVER", "ABORTED"],
+  "world_x_range_m": [4.0, 14.817610798647816],
+  "world_y_range_m": [12.876788211421573, 22.052723994374176],
+  "max_speed_mps": 0.4000000000086601,
+  "mission_id": "gcs2_b0b990a0bb8c4ddf9800ec41f5320e69",
+  "mission_result": "FAILED",
+  "failure_reason": "navigation_failed: motion_aborted:path_timeout:45.0s",
+  "note": "RGB remained fresh during a real moving KINEMATIC path. The task failure is preserved as evidence and is not counted as a successful inspection."
+}
