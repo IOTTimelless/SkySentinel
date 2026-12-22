@@ -1,0 +1,35 @@
+{
+  "recorded_utc": "2026-12-22T14:29:30.845+00:00",
+  "test": "unified_profile_lifecycle_with_health_gate",
+  "profile": "zone_c_inspection",
+  "mode": "KINEMATIC",
+  "cycles": [
+    {
+      "cycle": 1,
+      "runtime_log_dir": "logs/runtime/zone_c_inspection_20261222_142805",
+      "preflight": "PASS",
+      "ready": "PASS",
+      "stop": "PASS",
+      "post_stop": "STOPPED"
+    },
+    {
+      "cycle": 2,
+      "runtime_log_dir": "logs/runtime/zone_c_inspection_20261222_142817",
+      "preflight": "PASS",
+      "ready": "PASS",
+      "stop": "PASS",
+      "post_stop": "STOPPED"
+    },
+    {
+      "cycle": 3,
+      "runtime_log_dir": "logs/runtime/zone_c_inspection_20261222_142830",
+      "preflight": "PASS",
+      "ready": "PASS",
+      "stop": "PASS",
+      "post_stop": "STOPPED"
+    }
+  ],
+  "port_8769_free_after_final_stop": true,
+  "result": "PASS",
+  "scope": "Three fresh unified start/status/stop cycles. No PX4 or real vehicle control."
+}
