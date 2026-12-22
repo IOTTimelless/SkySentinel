@@ -11,10 +11,30 @@
     "warning": "sky_sentinel_gt_plugin CMake developer warning from Gazebo/PkgConfig package naming"
   },
   "profile_preflight": {
-    "status": "BLOCKED",
+    "status": "PASS",
     "profile": "zone_c_inspection",
-    "reason": "GCS port 8769 occupied by an existing runtime instance; no existing process was stopped"
+    "reason": "Dedicated temporary profile used port 8799 and ROS/Gazebo identifiers 209/11609, avoiding the existing formal instance."
   },
-  "runtime_start": "NOT_RUN",
+  "runtime_start": {
+    "status": "PASS",
+    "profile": "zone_c_fresh_20261223",
+    "ros_domain_id": 209,
+    "gazebo_master_uri": "http://127.0.0.1:11609",
+    "gcs_port": 8799,
+    "ready_state": "READY",
+    "ready_sources": [
+      "clock",
+      "odom",
+      "motion",
+      "mission_state",
+      "map_slice",
+      "camera_info",
+      "pointcloud",
+      "camera",
+      "tf"
+    ],
+    "stop_state": "STOPPED",
+    "log_dir": "/tmp/SkySentinel-fresh-20261223/logs/runtime/zone_c_fresh_20261223_20261222_161244"
+  },
   "safety_note": "No new runtime was started and no PX4, ARM, Offboard, or /fmu/in/* action was attempted."
 }

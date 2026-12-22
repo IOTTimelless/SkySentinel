@@ -108,7 +108,7 @@
       "evidence": [
         "fresh_checkout_build_20261223.json"
       ],
-      "note": "A git archive checkout built all 10 Overlay packages in skysentinel-dev against the read-only Underlay. Formal profile preflight was blocked by the already occupied 8769 port, so a second runtime was not started."
+      "note": "A fresh git-archive checkout built all 10 Overlay packages and completed preflight, READY, status, and STOP using an isolated profile on ROS Domain 209, Gazebo 11609, and Gateway port 8799."
     }
   ]
 }
