@@ -77,6 +77,7 @@ class GatewayNode(BaseNode):
   self.create_subscription(MissionSummary,'/sky_sentinel/mission/summary',self.mission_msg,10)
   self.create_subscription(String,'/sky_sentinel/mission/state',self.mission_state,10)
   self.create_subscription(String,'/sky_sentinel/mode_a/status',self.exploration,10)
+  self.create_subscription(String,'/sky_sentinel/navigation/map_handover',self.map_handover,10)
   self.create_subscription(Clock,'/clock',self.clock,qos_profile_sensor_data)
   self.control_lock = threading.Lock()
   self.pending_plan = None
@@ -158,13 +159,18 @@ class GatewayNode(BaseNode):
   try: payload=json.loads(m.data)
   except (TypeError,json.JSONDecodeError): payload={'raw':m.data}
   record('mission_state','/sky_sentinel/mission/state',m,payload,'std_msgs/msg/String')
+ def map_handover(self,m):
+  try: payload=json.loads(m.data)
+  except json.JSONDecodeError: return
+  record('map_handover','/sky_sentinel/navigation/map_handover',m,payload,'std_msgs/msg/String')
  def exploration(self,m):
   try: payload=json.loads(m.data)
   except (TypeError,json.JSONDecodeError): payload={'raw':m.data}
   record('exploration','/sky_sentinel/mode_a/status',m,payload,'std_msgs/msg/String')
   with lock:
    external = (state['motion'] or {}).get('motion_state') == 'EXTERNAL_TRAJ'
-  if payload.get('terminated') and external and self.command_client.service_is_ready():
+  if (MODE == 'KINEMATIC' and payload.get('terminated') and not payload.get('handover_pending')
+      and external and self.command_client.service_is_ready()):
    hold = MotionCommand.Request()
    hold.command = 'DISABLE_EXTERNAL_TRAJ'
    self.command_client.call_async(hold)

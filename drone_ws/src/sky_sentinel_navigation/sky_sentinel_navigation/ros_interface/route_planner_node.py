@@ -1,52 +1,279 @@
-from pathlib import Path
+"""Serve certified routes from a configured or freshly explored map."""
+import json
 import math
+import time
+from subprocess import CalledProcessError
+from pathlib import Path
+
+import numpy as np
 import rclpy
-from rclpy.node import Node
 from geometry_msgs.msg import Pose
-from sky_sentinel_msgs.msg import NavigationMapSlice
-from sky_sentinel_msgs.srv import PlanRoute
+from rclpy.clock import Clock, ClockType
+from rclpy.executors import ExternalShutdownException
+from rclpy.node import Node
+from std_msgs.msg import String
+from std_srvs.srv import Trigger
+
+from sky_sentinel_mapping.core.snapshot import verify_snapshot_metadata
+from sky_sentinel_mapping.core.volume import Volume
+from sky_sentinel_msgs.msg import MotionStatus, NavigationMapSlice
+from sky_sentinel_msgs.srv import ExplorationCommand, PlanRoute
 from sky_sentinel_navigation.application.mission_navigator import MissionNavigator
+
+MOTION_STATUS = "/sky_sentinel/motion/status"
+MODE_A_TRAJECTORY = "/planning/pos_cmd"
+SNAPSHOT_SERVICE = "/sky_sentinel/mapping/save_snapshot"
+SUCCESSFUL_EXPLORATION = {"COVERAGE_TARGET_REACHED", "NO_FRONTIER_IDLE"}
+MIN_HANDOVER_CLEARANCE_M = 0.12
+
+
 class RoutePlannerNode(Node):
     def __init__(self):
-        super().__init__('sky_sentinel_route_planner')
-        self.declare_parameter('map_bt_path', '')
-        p=str(self.get_parameter('map_bt_path').value).strip()
-        if not p or not Path(p).is_file(): raise ValueError('map_bt_path must point to a readable OctoMap .bt snapshot')
-        self.navigator = MissionNavigator(Path(p))
-        self.service = self.create_service(PlanRoute, '/sky_sentinel/navigation/plan_route', self.plan)
-        self.map_pub = self.create_publisher(NavigationMapSlice, '/sky_sentinel/navigation/map_slice', 1)
-        height = 1.25
-        grid = next(self.navigator.volume.layers(heights=(height,)))
-        position = grid.info.origin.position
-        position.x, position.y, position.z = self.navigator.cam_to_world((position.x, position.y, height))
-        grid.header.frame_id = 'world'
-        self.map_slice = NavigationMapSlice(map_version=self.navigator.volume.version_id, grid=grid)
+        super().__init__("sky_sentinel_route_planner")
+        self.declare_parameter("map_bt_path", "")
+        self.declare_parameter("use_exploration_snapshot", False)
+        path = str(self.get_parameter("map_bt_path").value).strip()
+        self.exploration_snapshot = self.get_parameter("use_exploration_snapshot").value
+        if self.exploration_snapshot == bool(path):
+            raise ValueError("set exactly one of map_bt_path and use_exploration_snapshot")
+        self.navigator = None
+        self.map_slice = None
+        self.handover_status = {"state": "WAITING_FOR_EXPLORATION", "reason": ""}
+        self.handover_deadline = None
+        self.snapshot_request = None
+        self.release_request = None
+        self.motion_sample = None
+        self.create_service(PlanRoute, "/sky_sentinel/navigation/plan_route", self.plan)
+        self.map_pub = self.create_publisher(
+            NavigationMapSlice, "/sky_sentinel/navigation/map_slice", 1
+        )
         self.create_timer(1.0, self.publish_map_slice)
+        if self.exploration_snapshot:
+            self.handover_pub = self.create_publisher(
+                String, "/sky_sentinel/navigation/map_handover", 10
+            )
+            self.snapshot_client = self.create_client(Trigger, SNAPSHOT_SERVICE)
+            self.exploration_client = self.create_client(ExplorationCommand, "/sky_sentinel/mode_a/command")
+            self.create_subscription(MotionStatus, MOTION_STATUS, self.on_motion, 10)
+            self.create_subscription(String, "/sky_sentinel/mode_a/status", self.on_exploration, 10)
+            self.create_timer(0.2, self.advance_handover, clock=Clock(clock_type=ClockType.STEADY_TIME))
+        else:
+            if not Path(path).is_file():
+                raise ValueError("map_bt_path must point to a readable OctoMap .bt snapshot")
+            self.bind_map(MissionNavigator(Path(path)))
+
+    def bind_map(self, navigator):
+        height = 1.25
+        grid = next(navigator.volume.layers(heights=(height,)))
+        position = grid.info.origin.position
+        position.x, position.y, position.z = navigator.cam_to_world((position.x, position.y, height))
+        grid.header.frame_id = "world"
+        self.map_slice = NavigationMapSlice(map_version=navigator.volume.version_id, grid=grid)
+        self.navigator = navigator
 
     def publish_map_slice(self):
-        self.map_slice.grid.header.stamp = self.get_clock().now().to_msg()
-        self.map_pub.publish(self.map_slice)
+        if self.map_slice is not None:
+            self.map_slice.grid.header.stamp = self.get_clock().now().to_msg()
+            self.map_pub.publish(self.map_slice)
+
+    def set_handover_status(self, state, reason):
+        if state != self.handover_status["state"]:
+            self.get_logger().info(f"Map handover {state}: {reason}")
+        self.handover_status.update(state=state, reason=reason)
+
+    def on_motion(self, msg):
+        self.motion_sample = (time.monotonic(), msg)
+
+    def on_exploration(self, msg):
+        try:
+            report = json.loads(msg.data)
+        except json.JSONDecodeError:
+            return
+        if not isinstance(report, dict) or not report.get("terminated"):
+            return
+        reason = report.get("termination_reason")
+        state = self.handover_status["state"]
+        if reason == "CANCELLED_BY_GCS" and state not in ("READY", "FAILED"):
+            self.set_handover_status("FAILED", "exploration cancelled")
+            return
+        if state != "WAITING_FOR_EXPLORATION":
+            return
+        self.handover_status.update(exploration_reason=reason,
+                                    coverage=report.get("coverage", {}).get("coverage_ratio"))
+        counts = report.get("counts", {})
+        if (not report.get("triggered") or reason not in SUCCESSFUL_EXPLORATION
+                or not report.get("isolation_audit", {}).get("ok")
+                or not all(counts.get(key, 0) > 0 for key in ("sdf_map_local", "bspline", "pos_cmd"))):
+            self.set_handover_status("FAILED", f"exploration did not qualify: {reason}")
+            return
+        self.handover_deadline = time.monotonic() + 18.0
+        if report.get("handover_pending"):
+            self.set_handover_status("PROBING", "looking for a certified handover pose along Mode A trajectory")
+        else:
+            self.set_handover_status("WAITING_FOR_HOVER", "waiting for Mode A release and Motion feedback")
+
+    def motion_pose(self, *, trajectory_publishers, state):
+        if (self.motion_sample is None or self.count_publishers(MODE_A_TRAJECTORY) != trajectory_publishers
+                or self.count_publishers(MOTION_STATUS) != 1):
+            return None
+        received, msg = self.motion_sample
+        if (time.monotonic() - received > 1.0 or msg.header.frame_id != "world"
+                or msg.backend_mode != "KINEMATIC" or msg.motion_state != state
+                or not msg.health_ok or msg.failsafe):
+            return None
+        p = msg.world_pose.position
+        return (p.x, p.y, p.z) if all(map(math.isfinite, (p.x, p.y, p.z))) else None
+
+    def released_hover(self):
+        return self.motion_pose(trajectory_publishers=0, state="READY_HOVER")
+
+    def probe_handover(self):
+        if self.snapshot_request is None:
+            if self.snapshot_client.service_is_ready():
+                self.snapshot_request = self.snapshot_client.call_async(Trigger.Request())
+            return
+        if not self.snapshot_request.done():
+            return
+        request = self.snapshot_request
+        self.snapshot_request = None
+        try:
+            path, _, origin = self.check_snapshot(request.result())
+            volume = Volume(Path(path))
+        except (CalledProcessError, RuntimeError, ValueError, OSError, KeyError, TypeError) as exc:
+            self.handover_status["last_probe_error"] = str(exc)
+            return
+        pose = self.motion_pose(trajectory_publishers=1, state="EXTERNAL_TRAJ")
+        if pose is None:
+            return
+        clearance = volume.clearance(tuple(p - o for p, o in zip(pose, origin)))
+        self.handover_status.update(probe_clearance_m=clearance, probe_world=pose)
+        if clearance <= MIN_HANDOVER_CLEARANCE_M or not self.exploration_client.service_is_ready():
+            return
+        self.release_request = self.exploration_client.call_async(ExplorationCommand.Request(command="RELEASE"))
+        self.set_handover_status("RELEASING", "requesting Mode A hold at certified clearance")
+
+    def advance_handover(self):
+        self.handover_pub.publish(String(data=json.dumps(self.handover_status)))
+        state = self.handover_status["state"]
+        if state not in ("PROBING", "RELEASING", "WAITING_FOR_HOVER", "CAPTURING"):
+            return
+        if time.monotonic() >= self.handover_deadline:
+            if self.snapshot_request is not None:
+                self.snapshot_client.remove_pending_request(self.snapshot_request)
+            if self.release_request is not None:
+                self.exploration_client.remove_pending_request(self.release_request)
+            self.set_handover_status("FAILED", f"handover timed out during {state}")
+            return
+        if state == "PROBING":
+            self.probe_handover()
+            return
+        if state == "RELEASING":
+            if self.release_request.done():
+                try:
+                    ack = self.release_request.result()
+                except Exception as exc:
+                    self.set_handover_status("FAILED", f"Mode A release failed: {exc}")
+                    return
+                if ack is not None and ack.accepted:
+                    self.handover_deadline = time.monotonic() + 10.0
+                    self.set_handover_status("WAITING_FOR_HOVER", "waiting for Mode A release and Motion feedback")
+                else:
+                    self.set_handover_status("FAILED", ack.message if ack is not None else "Mode A release returned no response")
+            return
+        if state == "WAITING_FOR_HOVER":
+            if self.released_hover() is not None and self.snapshot_client.service_is_ready():
+                self.snapshot_request = self.snapshot_client.call_async(Trigger.Request())
+                self.set_handover_status("CAPTURING", "capturing the released hover map")
+            return
+        if not self.snapshot_request.done():
+            return
+        try:
+            self.activate_snapshot(self.snapshot_request.result())
+        except (CalledProcessError, RuntimeError, ValueError, OSError, KeyError, TypeError) as exc:
+            self.set_handover_status("FAILED", str(exc))
+
+    def check_snapshot(self, response):
+        if response is None:
+            raise ValueError("snapshot service returned no response")
+        if not response.success:
+            raise RuntimeError(response.message)
+        path, digest = response.message.split("|", 1)
+        metadata = verify_snapshot_metadata(path)
+        stamp_s, stamp_ns = metadata["stamp"]
+        age = self.get_clock().now().nanoseconds * 1e-9 - (stamp_s + stamp_ns * 1e-9)
+        if digest != metadata["version"] or not 0.0 <= age <= 2.0:
+            raise ValueError("snapshot digest mismatch or stale map")
+        origin = tuple(metadata["world_from_map_xyz"])
+        if origin != (4.0, 14.0, 0.055) or metadata["world_from_map_yaw_rad"] != 0.0:
+            raise ValueError("snapshot frame differs from the KINEMATIC world anchor")
+        return path, metadata, origin
+
+    def activate_snapshot(self, response):
+        path, metadata, origin = self.check_snapshot(response)
+        digest = metadata["version"]
+        navigator = MissionNavigator(Path(path), origin_world=origin)
+        try:
+            hover = self.released_hover()
+            if hover is None:
+                raise ValueError("Motion no longer holds an exclusive healthy hover")
+            if len(np.unique(navigator.volume.cells)) != 3:
+                raise ValueError("snapshot must contain UNKNOWN, FREE and OCCUPIED")
+            clearance = navigator.volume.clearance(navigator.world_to_cam(hover))
+            self.handover_status.update(snapshot_digest=digest, hover_world=hover, clearance_m=clearance)
+            if clearance <= MIN_HANDOVER_CLEARANCE_M:
+                raise ValueError(f"handover hover clearance {clearance:.3f} m is below the required margin")
+            self.bind_map(navigator)
+        except Exception:
+            navigator.planner.close()
+            raise
+        self.handover_status["map_version"] = navigator.volume.version_id
+        self.set_handover_status("READY", "certified exploration snapshot bound")
+        self.publish_map_slice()
+
     @staticmethod
-    def yaw(q): return math.atan2(2.0*(q.w*q.z+q.x*q.y),1.0-2.0*(q.y*q.y+q.z*q.z))
-    def plan(self,req,res):
+    def yaw(q):
+        return math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
+
+    def plan(self, req, res):
+        if self.navigator is None or (self.exploration_snapshot and self.count_publishers(MODE_A_TRAJECTORY)):
+            res.message = "navigation map unavailable or Mode A trajectory source still present"
+            return res
         res.map_version = self.navigator.volume.version_id
-        if req.frame_id != 'world' or (req.map_version and req.map_version != res.map_version):
-            res.message = 'unsupported_frame_or_map_version'
+        if req.frame_id != "world" or (req.map_version and req.map_version != res.map_version):
+            res.message = "unsupported_frame_or_map_version"
             return res
         s, g = req.start.position, req.goal.position
         out = self.navigator.plan_world_route(
             req.goal_id, (s.x, s.y, s.z), (g.x, g.y, g.z),
             self.yaw(req.goal.orientation), simplify_min_dist_m=0.0,
         )
-        res.feasible=out.feasible; res.path_revision=out.path_revision; res.message=out.reason; res.map_version=out.map_version; res.min_clearance_m=out.min_clearance_m; res.length_m=out.length_m
-        for x,y,z,yaw in out.waypoints_world:
-            p=Pose(); p.position.x=x; p.position.y=y; p.position.z=z; p.orientation.z=math.sin(yaw/2.0); p.orientation.w=math.cos(yaw/2.0); res.waypoints.append(p)
+        res.feasible = out.feasible
+        res.path_revision = out.path_revision
+        res.message = out.reason
+        res.map_version = out.map_version
+        res.min_clearance_m = out.min_clearance_m
+        res.length_m = out.length_m
+        for x, y, z, yaw in out.waypoints_world:
+            p = Pose()
+            p.position.x, p.position.y, p.position.z = x, y, z
+            p.orientation.z, p.orientation.w = math.sin(yaw / 2.0), math.cos(yaw / 2.0)
+            res.waypoints.append(p)
         return res
-    def destroy_node(self): self.navigator.planner.close(); return super().destroy_node()
+
+    def destroy_node(self):
+        if self.navigator is not None:
+            self.navigator.planner.close()
+        return super().destroy_node()
+
+
 def main(args=None):
-    rclpy.init(args=args); n=RoutePlannerNode()
-    try: rclpy.spin(n)
-    except KeyboardInterrupt: pass
+    rclpy.init(args=args)
+    node = RoutePlannerNode()
+    try:
+        rclpy.spin(node)
+    except (KeyboardInterrupt, ExternalShutdownException):
+        pass
     finally:
-        n.destroy_node()
-        if rclpy.ok(): rclpy.shutdown()
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()

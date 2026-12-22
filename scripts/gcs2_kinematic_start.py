@@ -26,7 +26,7 @@ def main() -> int:
     ap.add_argument('--log-dir', default='')
     ap.add_argument('--no-gateway', action='store_true')
     ap.add_argument('--mission', action='store_true', help='start formal perception and inspection mission nodes')
-    ap.add_argument('--exploration', action='store_true', help='start formal Mode A exploration stack')
+    ap.add_argument('--exploration', action='store_true', help='explore the M3 A-zone profile and hand off its map to Navigation')
     ap.add_argument('--map', default='', help='optional OctoMap snapshot for Navigation route planning')
     ap.add_argument('--spawn-world', type=float, nargs=3, default=(4.0, 14.0, 1.505),
                     metavar=('X', 'Y', 'Z'))
@@ -69,7 +69,28 @@ def main() -> int:
         if args.map:
             sup.spawn('route_planner', ['ros2', 'run', 'sky_sentinel_navigation', 'route_planner_node', '--ros-args', '-p', 'use_sim_time:=true', '-p', f'map_bt_path:={args.map}'])
         if args.exploration:
-            sup.spawn('mode_a_exploration', ['ros2', 'launch', 'sky_sentinel_exploration', 'mode_a_exploration.launch.py', 'use_sim_time:=true', 'auto_trigger:=false', 'max_duration_s:=60.0', 'shutdown_on_terminate:=false'])
+            sup.spawn('mapping', [
+                'ros2', 'launch', 'sky_sentinel_mapping', 'mapping.launch.py',
+                'enable_world_anchor:=false', 'enable_live_octomap:=true',
+                f'snapshot_dir:={log_dir.resolve() / "snapshots"}',
+            ])
+            sup.spawn('route_planner', [
+                'ros2', 'run', 'sky_sentinel_navigation', 'route_planner_node',
+                '--ros-args', '-p', 'use_sim_time:=true', '-p', 'use_exploration_snapshot:=true',
+            ])
+            # M3 accepted A-zone envelope in camera_init and its corresponding world bounds.
+            explorer = [
+                'ros2', 'launch', 'sky_sentinel_exploration', 'mode_a_exploration.launch.py',
+                'use_sim_time:=true', 'sensor_z_offset:=0.16', 'auto_trigger:=false',
+                'max_duration_s:=60.0', 'coverage_target_ratio:=0.90',
+                'shutdown_on_terminate:=true', 'stop_stack_on_supervisor_exit:=true',
+                'wait_for_map_handover:=true',
+                f'report_path:={log_dir.resolve() / "exploration.json"}',
+            ]
+            for side, bounds in (('min', (-2.0, -2.5, 0.65)), ('max', (7.0, 2.5, 2.2))):
+                for axis, value, offset in zip('xyz', bounds, (4.0, 14.0, 0.055)):
+                    explorer.extend((f'box_{side}_{axis}:={value}', f'box_{side}_world_{axis}:={value + offset}'))
+            sup.spawn('mode_a_exploration', explorer)
         if args.mission:
             sup.spawn('perception', ['ros2', 'launch', 'sky_sentinel_perception', 'perception.launch.py', 'use_sim_time:=true'])
             mission_cmd = ['ros2', 'launch', 'sky_sentinel_mission', 'inspection_mission.launch.py', 'use_sim_time:=true', 'auto_start:=false', 'auto_takeoff:=false', 'auto_land:=true', 'require_navigation:=true', f'output_dir:={log_dir.resolve() / "mission"}']

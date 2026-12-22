@@ -3,7 +3,7 @@ from pathlib import Path
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument
+from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
@@ -48,15 +48,21 @@ def generate_launch_description():
                 {"use_sim_time": LaunchConfiguration("use_sim_time")},
             ],
         ),
-        Node(
-            package="sky_sentinel_mapping",
-            executable="map_snapshot_node",
-            name="sky_sentinel_map_snapshot",
-            output="screen",
-            condition=IfCondition(LaunchConfiguration("enable_snapshot_service")),
-            parameters=[
-                LaunchConfiguration("params_file"),
-                {"use_sim_time": use_sim_time},
-            ],
-        ),
+        DeclareLaunchArgument("snapshot_dir", default_value=""),
+        OpaqueFunction(function=_snapshot_node),
     ])
+
+
+def _snapshot_node(context):
+    overrides = {"use_sim_time": LaunchConfiguration("use_sim_time")}
+    output = LaunchConfiguration("snapshot_dir").perform(context)
+    if output:
+        overrides["output_dir"] = output
+    return [Node(
+        package="sky_sentinel_mapping",
+        executable="map_snapshot_node",
+        name="sky_sentinel_map_snapshot",
+        output="screen",
+        condition=IfCondition(LaunchConfiguration("enable_snapshot_service")),
+        parameters=[LaunchConfiguration("params_file"), overrides],
+    )]

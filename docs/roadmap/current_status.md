@@ -15,7 +15,7 @@
 - 全新系统 / 无预构建 Underlay 的从零复现（`NOT RUN`：Underlay 仍是外部只读前提）。
 - 本轮治理后的在线全廊 Mode A（FUEL）+ PX4 SITL 同轮长时联飞（`NOT RUN`；历史 5 目标 PX4 SITL 巡检证据见 `docs/validation/Phase2_sitl_acceptance_report.md`）。
 - 连续不剪辑 RViz2 GUI 录屏（`NOT RUN`：当前容器无 X11 显示环境）。
-- GCS-2 的多设备导航和探索地图交接仍为 `BLOCKED`。浏览器航点仿真闭环、实时 RGB、占据切片和断线恢复见 [GCS-2 验收报告](../validation/GCS-2_acceptance_report.md)。
+- GCS-2 的多设备导航仍为 `BLOCKED`。限定 A 区的探索地图交接已完成一次 KINEMATIC 闭环，Mode A 退出异常仍待处理。浏览器航点仿真闭环、实时 RGB、占据切片和断线恢复见 [GCS-2 验收报告](../validation/GCS-2_acceptance_report.md)。
 
 ## 技术债务
 

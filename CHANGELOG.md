@@ -1,5 +1,7 @@
 # 更新记录
 
+- GCS-2 接入实测 Mode A 探索、Mid-360 地图交接及认证航线执行。Navigation 只在 Motion 独占悬停并验证地图净空后开放规划。
+
 - 在 Mapping launch 增加可选 Mid-360 射线建图，保留原传感器时间和坐标系，生成真实三态 OctoMap 快照。
 - 修复 Mapping 快照服务等待 OctoMap 响应时阻塞接收回调的问题。新增 ROS 服务回归，校验生成快照及版本摘要。
 

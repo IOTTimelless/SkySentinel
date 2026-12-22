@@ -88,3 +88,7 @@ flowchart TB
 - [Navigation 自主导航生命周期](navigation_lifecycle.md)
 - [Mission 巡检任务生命周期](mission_lifecycle.md)
 - [关键架构决策记录（ADR）](architecture_decisions.md)
+
+### GCS 探索地图交接
+
+在 GCS 的 KINEMATIC A 区探索实例中，Mode A 报告符合条件的终态后，Navigation 从实时 Mid-360 OctoMap 查找可安全切换的悬停位置。Exploration 请求 Motion 释放外部轨迹。Navigation 确认 Mode A 发布者退出且收到新鲜的独占悬停反馈后，重新采集快照，检查版本、坐标系及包络净空，再开放路线规划。参见 [GCS-2 验收](../validation/GCS-2_acceptance_report.md)。

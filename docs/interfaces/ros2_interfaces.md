@@ -11,7 +11,7 @@ This document summarizes the active typed ROS 2 contracts connecting **Mission**
 | `sky_sentinel_msgs/srv/ExecutePath` | Srv | Versioned world-frame trajectory execution (`goal_id`, `path_revision`, `waypoints`, `max_speed_mps`, tolerances, timeout). |
 | `sky_sentinel_msgs/srv/PlanRoute` | Srv | Certifies world-frame start/goal against the loaded map, returning feasibility, the map and path versions, route and clearance. |
 | `sky_sentinel_msgs/msg/NavigationMapSlice` | Msg | Active map version and a standard world-frame occupancy grid at a single altitude. |
-| `sky_sentinel_msgs/srv/ExplorationCommand` | Srv | Requests Mode A START or CANCEL. The exploration status stream reports the terminal reason. |
+| `sky_sentinel_msgs/srv/ExplorationCommand` | Srv | Requests Mode A START or CANCEL. Navigation uses RELEASE internally to request Motion hold during successful handover. The exploration status stream reports the terminal reason. |
 | `sky_sentinel_msgs/srv/TriggerMission` | Srv | Mission control (`START`, `PAUSE`, `RESUME`, `CANCEL`) returning `accepted`, `message`, and `current_state`. |
 | `sky_sentinel_msgs/msg/MissionSummary` | Msg | Structured multi-device mission summary and per-device outcomes. |
 | `sky_sentinel_msgs/srv/InspectDevice` | Srv | Synchronous device visual inspection request returning `PerceptionResult`. |
@@ -41,3 +41,5 @@ This document summarizes the active typed ROS 2 contracts connecting **Mission**
 ### 探索地图采集
 
 Mapping 的 `enable_live_octomap:=true` 启动选项从 `/livox/lidar/pointcloud` 保留带源时间和坐标的有效 Mid-360 射线，发布到 `/sky_sentinel/mapping/sensor_rays`。OctoMap 在 `camera_init` 构建三态地图。`/sky_sentinel/mapping/save_snapshot`（`std_srvs/srv/Trigger`）返回 `快照路径|SHA-256`。运动学运行已有固定 TF 时应设置 `enable_world_anchor:=false`。
+
+GCS-2 探索实例通过 `/sky_sentinel/navigation/map_handover`（`std_msgs/msg/String`）反馈交接状态、探索终止原因、净空和地图版本。控制请求及 Motion 反馈继续使用正式的类型化服务和消息。

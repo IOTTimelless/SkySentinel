@@ -13,11 +13,12 @@ from nav_msgs.msg import Odometry
 from quadrotor_msgs.msg import PositionCommand
 import rclpy
 from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
 from rosgraph_msgs.msg import Clock
 from sensor_msgs.msg import PointCloud2
 from sensor_msgs_py import point_cloud2
 from std_msgs.msg import String
-from sky_sentinel_msgs.srv import ExplorationCommand
+from sky_sentinel_msgs.srv import ExplorationCommand, MotionCommand
 from visualization_msgs.msg import Marker
 
 from sky_sentinel_exploration.core.control_isolation import (
@@ -36,6 +37,9 @@ from sky_sentinel_exploration.core.tunnel_zones import (
     WorldAnchor,
     primary_tunnel_zone,
 )
+
+
+HANDOVER_REASONS = {TerminationReason.COVERAGE_TARGET_REACHED, TerminationReason.NO_FRONTIER_IDLE}
 
 
 class ModeAExplorationSupervisor(Node):
@@ -65,6 +69,7 @@ class ModeAExplorationSupervisor(Node):
         self.declare_parameter("min_exploration_s_before_idle_stop", 12.0)
         self.declare_parameter("report_path", "")
         self.declare_parameter("shutdown_on_terminate", False)
+        self.declare_parameter("wait_for_map_handover", False)
 
         self.enable_real_control = bool(self.get_parameter("enable_real_control").value)
         self.auto_trigger = bool(self.get_parameter("auto_trigger").value)
@@ -72,6 +77,9 @@ class ModeAExplorationSupervisor(Node):
         self.retrigger_interval_s = float(self.get_parameter("retrigger_interval_s").value)
         self.report_path = str(self.get_parameter("report_path").value or "").strip()
         self.shutdown_on_terminate = bool(self.get_parameter("shutdown_on_terminate").value)
+        self.wait_for_map_handover = self.get_parameter("wait_for_map_handover").value
+        self._handover_deadline = None
+        self._release_future = None
 
         self.anchor = WorldAnchor(
             origin_x=float(self.get_parameter("origin_x").value),
@@ -112,6 +120,9 @@ class ModeAExplorationSupervisor(Node):
         self._triggered: bool = False
         self._last_trigger_wall_s: float = 0.0
         self._terminated: bool = False
+        self._terminal_report_sent = False
+        self.exit_requested = False
+        self._cancelled = False
 
         self._latest_odom_cam: Optional[Tuple[float, float, float]] = None
         self._latest_odom_world: Optional[Tuple[float, float, float]] = None
@@ -132,8 +143,11 @@ class ModeAExplorationSupervisor(Node):
         self.status_pub = self.create_publisher(String, "/sky_sentinel/mode_a/status", 10)
         self.command_srv = self.create_service(ExplorationCommand, "/sky_sentinel/mode_a/command", self._command_cb)
 
+        if self.wait_for_map_handover:
+            self._motion_client = self.create_client(MotionCommand, "/sky_sentinel/motion/command")
+
         # Subscriptions to existing Mode A / FAST-LIO2 topics.
-        self.create_subscription(Clock, "/clock", self._clock_cb, 10)
+        self.create_subscription(Clock, "/clock", self._clock_cb, qos_profile_sensor_data)
         self.create_subscription(Odometry, "/Odometry", self._odom_cb, 20)
         self.create_subscription(PointCloud2, "/cloud_registered", self._cloud_cb, 5)
         self.create_subscription(PointCloud2, "/sdf_map/occupancy_local", self._sdf_map_cb, 5)
@@ -314,11 +328,42 @@ class ModeAExplorationSupervisor(Node):
             self.auto_trigger = False
             self._send_trigger()
             response.accepted = True; response.state = 'EXPLORING'; response.message = 'exploration_triggered'; return response
+        if command == "RELEASE":
+            if (not self._handover_pending() or time.monotonic() >= self._handover_deadline
+                    or self._release_future is not None):
+                response.message = "no pending map handover"
+                return response
+            if not self._motion_client.service_is_ready():
+                response.message = "Motion command service unavailable"
+                return response
+            release = MotionCommand.Request(command="DISABLE_EXTERNAL_TRAJ", reason="map handover")
+            self._release_future = self._motion_client.call_async(release)
+            response.accepted = True
+            response.state = "RELEASING"
+            response.message = "Motion hold requested"
+            return response
         if command in ('CANCEL', 'STOP'):
             self._terminated = True
+            self._cancelled = True
             self.history.record_event(self._elapsed_wall_s(), 'CANCELLED_BY_GCS', 'exploration command')
             response.accepted = True; response.state = 'CANCELLED'; response.message = 'exploration_cancel_requested'; return response
         response.accepted = False; response.state = 'IDLE' if not self._triggered else 'EXPLORING'; response.message = f'unsupported_command:{command}'; return response
+
+    def _handover_pending(self):
+        return self._handover_deadline is not None and not self._cancelled
+
+    def _can_exit(self, now):
+        if not self._handover_pending() or now >= self._handover_deadline:
+            return True
+        if self._release_future is None or not self._release_future.done():
+            return False
+        try:
+            result = self._release_future.result()
+        except Exception as exc:
+            self.get_logger().error(f"Motion hold failed: {exc}")
+            self._release_future = None
+            return False
+        return result is not None and result.accepted
 
     def build_report(self) -> Dict[str, object]:
         elapsed = self._elapsed_wall_s()
@@ -329,7 +374,8 @@ class ModeAExplorationSupervisor(Node):
             "enable_real_control": self.enable_real_control,
             "triggered": self._triggered,
             "terminated": self._terminated,
-            "termination_reason": self.termination.reason.value,
+            "handover_pending": self._handover_pending(),
+            "termination_reason": "CANCELLED_BY_GCS" if self._cancelled else self.termination.reason.value,
             "termination_detail": self.termination.detail,
             "counts": {
                 "odom": self._odom_count,
@@ -390,6 +436,8 @@ class ModeAExplorationSupervisor(Node):
         )
         if terminated and not self._terminated:
             self._terminated = True
+            if self.wait_for_map_handover and reason in HANDOVER_REASONS:
+                self._handover_deadline = now_wall + 18.0
             self.history.record_event(self._elapsed_wall_s(), f"TERMINATED:{reason.value}", detail)
             self.get_logger().info(f"Mode A exploration terminated: {reason.value} ({detail})")
 
@@ -399,16 +447,19 @@ class ModeAExplorationSupervisor(Node):
         self.status_pub.publish(status_msg)
         self.write_report()
 
-        if self._terminated and self.shutdown_on_terminate:
+        if (self._terminated and self.shutdown_on_terminate and self._terminal_report_sent
+                and self._can_exit(now_wall)):
             self.get_logger().info("Shutting down supervisor after report flush.")
-            rclpy.shutdown()
+            self.exit_requested = True
+        self._terminal_report_sent = self._terminated
 
 
 def main(args: Optional[List[str]] = None) -> None:
     rclpy.init(args=args)
     node = ModeAExplorationSupervisor()
     try:
-        rclpy.spin(node)
+        while rclpy.ok() and not node.exit_requested:
+            rclpy.spin_once(node, timeout_sec=0.5)
     except KeyboardInterrupt:
         pass
     finally:

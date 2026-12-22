@@ -5,7 +5,10 @@ import yaml
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument
+from launch.actions import DeclareLaunchArgument, EmitEvent, RegisterEventHandler
+from launch.conditions import IfCondition
+from launch.event_handlers import OnProcessExit
+from launch.events import Shutdown
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
@@ -83,6 +86,8 @@ def generate_launch_description():
         DeclareLaunchArgument("box_max_world_z", default_value="3.5"),
         DeclareLaunchArgument("report_path", default_value=""),
         DeclareLaunchArgument("shutdown_on_terminate", default_value="false"),
+        DeclareLaunchArgument("stop_stack_on_supervisor_exit", default_value="false"),
+        DeclareLaunchArgument("wait_for_map_handover", default_value="false"),
     ]
 
     use_sim_time = LaunchConfiguration("use_sim_time")
@@ -314,6 +319,7 @@ def generate_launch_description():
                 "box_max_world_z": LaunchConfiguration("box_max_world_z"),
                 "report_path": LaunchConfiguration("report_path"),
                 "shutdown_on_terminate": LaunchConfiguration("shutdown_on_terminate"),
+                "wait_for_map_handover": LaunchConfiguration("wait_for_map_handover"),
                 "use_sim_time": use_sim_time,
             }
         ],
@@ -326,6 +332,13 @@ def generate_launch_description():
             waypoint_generator,
             exploration_node,
             traj_server,
+            RegisterEventHandler(
+                OnProcessExit(
+                    target_action=supervisor,
+                    on_exit=[EmitEvent(event=Shutdown(reason="Mode A supervisor exited"))],
+                ),
+                condition=IfCondition(LaunchConfiguration("stop_stack_on_supervisor_exit")),
+            ),
             supervisor,
         ]
     )

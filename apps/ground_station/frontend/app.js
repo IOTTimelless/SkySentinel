@@ -257,8 +257,11 @@ function update() {
     const mission = S.data.mission_state || S.data.mission_request || S.data.mission;
     byId("mission").textContent = mission ? JSON.stringify(mission, null, 2) : "N/A";
   }
-  if (byId("exploration")) byId("exploration").textContent = S.data.exploration
-    ? JSON.stringify(S.data.exploration, null, 2) : "N/A";
+  if (byId("exploration")) {
+    const { exploration, map_handover: handover } = S.data;
+    byId("exploration").textContent = exploration || handover
+      ? JSON.stringify({ exploration, handover }, null, 2) : "N/A";
+  }
   const ready = S.online && S.data.gateway?.mode === "KINEMATIC" && motion?.health_ok && !S.busy;
   app.querySelectorAll("[data-command], [data-explore], [data-mission]").forEach(button => {
     const command = button.dataset.command;
