@@ -1,0 +1,18 @@
+{
+  "captured_utc": "2026-12-23T00:00:00Z",
+  "git_commit": "3cbaa82",
+  "scope": "ArchiveStore atomic media write failure handling",
+  "implementation": {
+    "temporary_path": ".<sha256>.<pid>-<thread>.partial",
+    "commit_order": "write temporary file, fsync, atomic replace, then insert SQLite metadata",
+    "failure_behavior": "remove temporary file, leave final media path absent, do not create media metadata"
+  },
+  "tests": [
+    "tests/gcs/test_archive_store.py::ArchiveStoreTests::test_media_replace_failure_cleans_partial_and_keeps_final_path_absent",
+    "tests/gcs/test_archive_store.py::ArchiveStoreTests::test_media_write_failure_is_reported_and_does_not_create_metadata"
+  ],
+  "result": "PASS",
+  "regression_command": "python3 -m pytest -q apps/ground_station/tests tests/gcs tests/m5/test_inspection_mission.py",
+  "regression_result": "31 passed",
+  "boundary": "This is an isolated deterministic write/replace failure injection. It does not claim a physical disk-full, read-only mount, or power-loss test."
+}
