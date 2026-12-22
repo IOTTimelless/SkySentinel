@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-12-23T16:55:00Z",
+  "generated_utc": "2026-12-23T17:35:00Z",
   "scope": "GCS-4 KINEMATIC acceptance audit",
   "status": "PARTIAL",
   "items": [
@@ -97,14 +97,6 @@
       "note": "Anomaly, review, Gateway recovery, history query, and report evidence exists in separate artifacts, but no single continuous recording covers the complete C demonstration."
     },
     {
-      "id": "long_duration_moving_recording_workload",
-      "status": "PARTIAL",
-      "evidence": [
-        "two_mission_continuous_recording_20261222.json"
-      ],
-      "note": "Two missions and one continuous recording were run, but the requested long-duration workload was not completed."
-    },
-    {
       "id": "px4_sitl_arm_offboard_real_flight",
       "status": "OUT_OF_SCOPE",
       "evidence": [],
@@ -149,6 +141,15 @@
         "storage_failure_matrix_20261223.json"
       ],
       "note": "Isolated ArchiveStore tests cover media write failure, closed database, and integrity mismatch. Full browser-level storage outage recovery remains outside this evidence."
+    },
+    {
+      "id": "long_duration_moving_recording_workload",
+      "status": "PARTIAL",
+      "evidence": [
+        "integrated_moving_workload_20261223.json",
+        "two_mission_continuous_recording_20261222.json"
+      ],
+      "note": "A real Zone C KINEMATIC composite sample ran for 230.63 s with mission submission, RGB recording start, pause acceptance, and live health/pose/source sampling. It was terminated before durable record-stop/report capture and is far below the required 60-minute integrated workload."
     }
   ]
 }

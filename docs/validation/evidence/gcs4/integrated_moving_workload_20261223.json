@@ -1,0 +1,164 @@
+{
+  "generated_utc": "2026-12-23T01:35:00+08:00",
+  "status": "PARTIAL",
+  "mode": "KINEMATIC",
+  "runtime_checkout": "/tmp/SkySentinel-gcs4-run",
+  "ros_domain_id": 212,
+  "gateway_proxy": "http://127.0.0.1:18802",
+  "duration_s": 230.63,
+  "sample_count": 24,
+  "mission_id": "gcs2_90f5f6aa88714d989a0d2c18dd56c013",
+  "events": [],
+  "recording_asset": null,
+  "health_ok_samples": 24,
+  "state_ok_samples": 24,
+  "motion_states": [
+    "EXECUTING_PATH",
+    "PAUSED",
+    "READY_HOVER"
+  ],
+  "source_max_age_s": {
+    "motion": 0.1553251720033586,
+    "map_slice": 0.9834758830038481,
+    "odom": 0.1551122330056387,
+    "clock": 0.15591007500188425,
+    "mission_state": 0.44014703299762914,
+    "camera_info": 0.2724279289977858,
+    "pointcloud": 0.31473445300071035,
+    "camera": 1.0340318080052384,
+    "perception_result": 479.3779265169942,
+    "mission": 508.35349148399837,
+    "tf": 0.0009487209972576238
+  },
+  "source_offline_samples": {
+    "motion": 0,
+    "map_slice": 0,
+    "odom": 0,
+    "clock": 0,
+    "mission_state": 0,
+    "camera_info": 0,
+    "pointcloud": 0,
+    "camera": 0,
+    "perception_result": 24,
+    "mission": 24,
+    "tf": 0
+  },
+  "final_state": {
+    "t_utc": "2026-12-22T17:30:12Z",
+    "elapsed_s": 230.63,
+    "health_status": 200,
+    "state_status": 200,
+    "health_ok": true,
+    "motion_state": "READY_HOVER",
+    "goal_status": "SUCCEEDED",
+    "pose": {
+      "x": 15.0,
+      "y": 18.5,
+      "z": 2.055
+    },
+    "speed": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "mission_state": null,
+    "mission_id": "gcs2_90f5f6aa88714d989a0d2c18dd56c013",
+    "mission_active": null,
+    "sources": {
+      "motion": {
+        "online": true,
+        "age_s": 0.03920873999595642,
+        "sequence": 49647
+      },
+      "map_slice": {
+        "online": true,
+        "age_s": 0.1287454039993463,
+        "sequence": 2498
+      },
+      "odom": {
+        "online": true,
+        "age_s": 0.038696904994139913,
+        "sequence": 49647
+      },
+      "clock": {
+        "online": true,
+        "age_s": 0.054969370998151135,
+        "sequence": 24826
+      },
+      "mission_state": {
+        "online": true,
+        "age_s": 0.12809099999867612,
+        "sequence": 4995
+      },
+      "camera_info": {
+        "online": true,
+        "age_s": 0.11200031399494037,
+        "sequence": 29660
+      },
+      "pointcloud": {
+        "online": true,
+        "age_s": 0.10169854099513032,
+        "sequence": 8228
+      },
+      "camera": {
+        "online": true,
+        "age_s": 0.40354340299381875,
+        "sequence": 8960
+      },
+      "perception_result": {
+        "online": false,
+        "age_s": 196.03464230499958,
+        "sequence": 13
+      },
+      "mission": {
+        "online": false,
+        "age_s": 184.94402570300008,
+        "sequence": 7
+      },
+      "tf": {
+        "online": true,
+        "age_s": 0.00016761499864514917,
+        "sequence": 1
+      }
+    },
+    "processes": [
+      " 586100  0.0  0.0  3860    1 bash -lc source scripts/env.sh && python3 scripts/gcs2_kinematic_start.py --log-dir logs/gcs3_r3_diag --mission --mission-config drone_ws/src/sky_sentinel_mission/config/gcs2_zone_c_mission.yaml --map docs/validation/m2/tunnel.bt --spawn-world 15 18.5 2.055 >/tmp/gcs3-r3-diag.log 2>&1",
+      " 586125  0.0  0.0 18608    1 python3 scripts/gcs2_kinematic_start.py --log-dir logs/gcs3_r3_diag --mission --mission-config drone_ws/src/sky_sentinel_mission/config/gcs2_zone_c_mission.yaml --map docs/validation/m2/tunnel.bt --spawn-world 15 18.5 2.055",
+      " 782856  0.0  0.0 18768    1 python3 scripts/gcs2_kinematic_start.py --log-dir logs/gcs3_r3_anomaly --mission --mission-config drone_ws/src/sky_sentinel_mission/config/gcs2_zone_c_mission.yaml --map docs/validation/m2/tunnel.bt --spawn-world 15 18.5 2.055 --inspection-state T2=anomaly",
+      "1187093  0.0  0.0 18888    1 /usr/bin/python3 scripts/gcs2_kinematic_start.py --log-dir /workspace/SkySentinel/logs/runtime/zone_c_inspection_20261222_143123 --mission --mission-config /workspace/SkySentinel/drone_ws/src/sky_sentinel_mission/config/gcs2_zone_c_mission.yaml --map /workspace/SkySentinel/config/maps/zone_c/tunnel.bt --spawn-world 15.0 18.5 2.055",
+      "1299853  0.0  0.0 20036    1 /usr/bin/python3 scripts/gcs2_kinematic_start.py --log-dir /tmp/SkySentinel-gcs4-run/logs/runtime/zone_c_inspection_20261222_164737 --mission --mission-config /tmp/SkySentinel-gcs4-run/drone_ws/src/sky_sentinel_mission/config/gcs2_zone_c_mission.yaml --map /tmp/SkySentinel-gcs4-run/config/maps/zone_c/tunnel.bt --spawn-world 15.0 18.5 2.055",
+      "1300055  0.0  0.0 31412    1 /usr/bin/python3 /opt/ros/humble/bin/ros2 run sky_sentinel_navigation route_planner_node --ros-args -p use_sim_time:=true -p map_bt_path:=/tmp/SkySentinel-gcs4-run/config/maps/zone_c/tunnel.bt",
+      "1300057  0.0  0.1 41420    2 /usr/bin/python3 /opt/ros/humble/bin/ros2 launch sky_sentinel_mission inspection_mission.launch.py use_sim_time:=true auto_start:=false auto_takeoff:=false auto_land:=false require_navigation:=true output_dir:=/tmp/SkySentinel-gcs4-run/logs/runtime/zone_c_inspection_20261222_164737/mission map_bt_path:=/tmp/SkySentinel-gcs4-run/config/maps/zone_c/tunnel.bt mission_config:=/tmp/SkySentinel-gcs4-run/drone_ws/src/sky_sentinel_mission/config/gcs2_zone_c_mission.yaml",
+      "1300058 39.0  0.8 262296  45 python3 /tmp/SkySentinel-gcs4-run/apps/ground_station/gateway/gateway.py",
+      "1300067  0.8  0.2 90248   12 /usr/bin/python3 /tmp/SkySentinel-gcs4-run/install/lib/sky_sentinel_navigation/route_planner_node --ros-args -p use_sim_time:=true -p map_bt_path:=/tmp/SkySentinel-gcs4-run/config/maps/zone_c/tunnel.bt",
+      "1300068 35.5  0.2 92200   12 /usr/bin/python3 /tmp/SkySentinel-gcs4-run/install/lib/sky_sentinel_motion/kinematic_driver_node --ros-args -p use_sim_time:=true -p external_trajectory_enabled:=false -p enforce_external_ownership:=true -p vertical_policy:=disabled -p initial_x_cam:=11.0 -p initial_y_cam:=4.5 -p initial_hover_z_cam:=2.0",
+      "1300099  5.9  0.2 95696   16 /usr/bin/python3 /tmp/SkySentinel-gcs4-run/install/lib/sky_sentinel_mission/inspection_mission_node --ros-args -r __node:=sky_sentinel_inspection_mission_node --params-file /tmp/launch_params_iyv1f5e4",
+      "1300101 10.3  0.6 203444  35 /usr/bin/python3 /tmp/SkySentinel-gcs4-run/install/lib/sky_sentinel_perception/perception_node --ros-args -r __node:=sky_sentinel_perception_node --params-file /tmp/SkySentinel-gcs4-run/install/share/sky_sentinel_perception/config/perception_default.yaml --params-file /tmp/launch_params_k5a1d1o_"
+    ],
+    "disk": "/dev/nvme1n1p2   231952660 186857128  42716688      82% /"
+  },
+  "boundary": "This is a 230.63 s moving/inspection composite sample with recording started and pause accepted. The sampler was terminated before a durable record_stop/report event was captured, so this evidence does not satisfy the required 60-minute integrated workload or A/B/C continuous demonstration recordings.",
+  "observed_events": [
+    {
+      "event": "record_start",
+      "status": 200
+    },
+    {
+      "event": "mission_submit",
+      "status": 202,
+      "mission_id": "gcs2_90f5f6aa88714d989a0d2c18dd56c013"
+    },
+    {
+      "event": "pause",
+      "status": 200,
+      "accepted": true,
+      "current_state": "PAUSED"
+    },
+    {
+      "event": "resume",
+      "status": 200,
+      "accepted": true,
+      "current_state": "INSPECTING"
+    }
+  ]
+}
