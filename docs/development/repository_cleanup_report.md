@@ -49,3 +49,9 @@
 ## 限制
 
 普通工作树体积不会因本轮提交自动下降，因为本地 drone_ws/build/install、历史 logs 和运行媒体仍由用户环境保留。Git 提交只减少未来工作树污染，不能自动压缩历史 Git 对象库。本轮没有使用 Git filter-repo、强制推送或删除用户运行数据。
+
+## V1.0 清理执行记录
+
+根据本报告执行了低风险清理。已删除可重新生成的 `*.pyc`、`__pycache__/`、`.pytest_cache/`、根目录 `log/` 和 `drone_ws/log/`。保留 `drone_ws/build/` 与 `drone_ws/install/`，因为当前容器运行和后续构建可能复用它们。保留 `logs/` 与 `apps/logs/`，其中包含历史运行、巡检媒体、数据库和验收证据。
+
+清理后工作区约 `1.2G`，其中 `logs/` 约 `1.2G`，`apps/logs/` 约 `12M`，`drone_ws/build/` 约 `21M`，`drone_ws/install/` 约 `4.7M`。Git 状态未改变现有正式文件，未删除正式 Git 跟踪文件。
