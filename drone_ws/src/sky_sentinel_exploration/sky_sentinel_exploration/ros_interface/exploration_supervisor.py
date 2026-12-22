@@ -300,6 +300,15 @@ class ModeAExplorationSupervisor(Node):
         if command == 'START':
             if self._terminated:
                 response.accepted = False; response.state = 'TERMINATED'; response.message = 'exploration_already_terminated'; return response
+            if self._triggered:
+                response.state = 'EXPLORING'
+                response.message = 'exploration_already_started'
+                return response
+            isolation_ok, detail = self._run_isolation_audit()
+            if not isolation_ok:
+                response.state = 'BLOCKED'
+                response.message = detail
+                return response
             if self._latest_odom_cam is None:
                 response.accepted = False; response.state = 'WAITING_FOR_ODOMETRY'; response.message = 'no_odometry_feedback'; return response
             self.auto_trigger = False

@@ -15,7 +15,15 @@ class RoutePlannerNode(Node):
     @staticmethod
     def yaw(q): return math.atan2(2.0*(q.w*q.z+q.x*q.y),1.0-2.0*(q.y*q.y+q.z*q.z))
     def plan(self,req,res):
-        s=req.start.position; g=req.goal.position; out=self.navigator.plan_world_route(req.goal_id,(s.x,s.y,s.z),(g.x,g.y,g.z),self.yaw(req.goal.orientation))
+        res.map_version = self.navigator.volume.version_id
+        if req.frame_id != 'world' or (req.map_version and req.map_version != res.map_version):
+            res.message = 'unsupported_frame_or_map_version'
+            return res
+        s, g = req.start.position, req.goal.position
+        out = self.navigator.plan_world_route(
+            req.goal_id, (s.x, s.y, s.z), (g.x, g.y, g.z),
+            self.yaw(req.goal.orientation), simplify_min_dist_m=0.0,
+        )
         res.feasible=out.feasible; res.path_revision=out.path_revision; res.message=out.reason; res.map_version=out.map_version; res.min_clearance_m=out.min_clearance_m; res.length_m=out.length_m
         for x,y,z,yaw in out.waypoints_world:
             p=Pose(); p.position.x=x; p.position.y=y; p.position.z=z; p.orientation.z=math.sin(yaw/2.0); p.orientation.w=math.cos(yaw/2.0); res.waypoints.append(p)

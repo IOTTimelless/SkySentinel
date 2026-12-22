@@ -1,4 +1,5 @@
 """Formal ROS 2 autonomous industrial inspection mission node (M5)."""
+import json
 import math
 from pathlib import Path
 from threading import Lock
@@ -13,6 +14,7 @@ from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
 from sky_sentinel_msgs.msg import DeviceInspectionRecord, MissionSummary, MotionStatus
 from sky_sentinel_msgs.srv import ExecutePath, InspectDevice, MotionCommand, TriggerMission
+from std_msgs.msg import String
 from visualization_msgs.msg import Marker, MarkerArray
 import yaml
 
@@ -75,6 +77,7 @@ class InspectionMissionNode(Node):
         self.declare_parameter('auto_takeoff', True)
         self.declare_parameter('auto_land', True)
         self.declare_parameter('map_bt_path', '')
+        self.declare_parameter('require_navigation', False)
         self.declare_parameter('auto_start', False)
         self.declare_parameter('cruise_speed_mps', 2.0)
         self.declare_parameter('origin_x', 4.0)
@@ -92,6 +95,7 @@ class InspectionMissionNode(Node):
         self._auto_takeoff = bool(self.get_parameter('auto_takeoff').value)
         self._auto_land = bool(self.get_parameter('auto_land').value)
         self._navigator = None
+        self._require_navigation = bool(self.get_parameter('require_navigation').value)
         map_bt = str(self.get_parameter('map_bt_path').value).strip()
         if map_bt and Path(map_bt).is_file():
             try:
@@ -110,6 +114,7 @@ class InspectionMissionNode(Node):
         self._path_revision: int = 0
         self._mission_state = 'IDLE'
         self._active_scheduler: Optional[InspectionScheduler] = None
+        self._last_report = None
 
         odom_topic = str(self.get_parameter('odom_topic').value)
         perc_srv = str(self.get_parameter('perception_service').value)
@@ -123,6 +128,8 @@ class InspectionMissionNode(Node):
         self._motion_status_sub = self.create_subscription(
             MotionStatus, motion_status_topic, self._on_motion_status, 20, callback_group=self._cb_group
         )
+        self._state_pub = self.create_publisher(String, '/sky_sentinel/mission/state', 10)
+        self.create_timer(0.5, self._publish_state, callback_group=self._cb_group)
         self._summary_pub = self.create_publisher(MissionSummary, '/sky_sentinel/mission/summary', 10)
         self._marker_pub = self.create_publisher(MarkerArray, '/sky_sentinel/mission/inspection_markers', 10)
         self._path_pub = self.create_publisher(NavPath, '/sky_sentinel/mission/planned_path', 10)
@@ -204,10 +211,14 @@ class InspectionMissionNode(Node):
             return False, 'no_pose_feedback'
 
         pts: List[Tuple[float, float, float, float]] = []
-        if self._navigator is not None and not waypoints:
+        if self._require_navigation and self._navigator is None:
+            return False, 'no_certified_navigation_map'
+        if self._navigator is not None and (self._require_navigation or not waypoints):
             planned = self._navigator.plan_world_route(goal_id, start_pose[:3], final_pose[:3], final_pose[3])
             if planned.feasible and planned.waypoints_world:
                 pts = planned.waypoints_world
+            elif self._require_navigation:
+                return False, f'navigation_rejected:{planned.reason}'
 
         if not pts:
             prev = start_pose
@@ -267,7 +278,9 @@ class InspectionMissionNode(Node):
                 self.call_motion_command('CANCEL_PATH', reason='mission_cancelled')
                 return False, 'mission_cancelled'
             st = self.latest_motion_status()
-            if st is not None and int(st.active_path_revision) >= rev:
+            if st is not None and int(st.active_path_revision) > rev:
+                return False, 'path_replaced_by_another_request'
+            if st is not None and int(st.active_path_revision) == rev:
                 if st.motion_state == 'ABORTED' or st.goal_status == 'ABORTED':
                     return False, f'motion_aborted:{st.detail}'
                 if st.goal_status == 'CANCELLED':
@@ -379,6 +392,7 @@ class InspectionMissionNode(Node):
     ) -> Tuple[InspectionMissionReport, Optional[Tuple[Path, Path, Path]]]:
         cfg = load_mission_config(config_path)
         self._mission_state = 'INSPECTING'
+        self._last_report = None
         artifacts_dir = output_dir / 'artifacts'
         checkpoint_path = output_dir / f"{cfg['mission_id']}_checkpoint.json"
         speed = float(cfg.get('cruise_speed_mps', self.get_parameter('cruise_speed_mps').value))
@@ -479,11 +493,12 @@ class InspectionMissionNode(Node):
             home_pose=cfg['home_pose'],
             report_dir=output_dir,
         )
-        report, report_paths = engine.run(resume_checkpoint=True)
+        report, report_paths = engine.run(resume_checkpoint=True, strict_outcomes=self._require_navigation)
         for rec in report.records:
             outcomes_map[rec.device_id] = rec
         self.publish_mission_markers(cfg['targets'], outcomes_map)
         self._publish_summary(report, report_paths)
+        self._last_report = report
         self._mission_state = report.mission_state
         return report, report_paths
 
@@ -518,8 +533,29 @@ class InspectionMissionNode(Node):
             msg.records.append(r)
         self._summary_pub.publish(msg)
 
+    def _publish_state(self):
+        scheduler = self._active_scheduler
+        report = self._last_report
+        payload = {'state': self._mission_state, 'active': self._mission_active}
+        if scheduler is not None:
+            payload['mission_id'] = scheduler.mission_id
+            payload['remaining'] = [target.device_id for target in scheduler.remaining_targets()]
+            payload['outcomes'] = {
+                record.device_id: {'state': record.lifecycle_state.value, 'reason': record.failure_reason}
+                for record in scheduler.ordered_outcomes()
+            }
+            if self._mission_active and scheduler.paused:
+                payload['state'] = 'PAUSED'
+        if report is not None:
+            payload['returned_home'] = report.returned_home
+        self._state_pub.publish(String(data=json.dumps(payload)))
+
     def _handle_trigger(self, request: TriggerMission.Request, response: TriggerMission.Response):
         cmd = request.command.strip().upper()
+        if cmd in ('CANCEL', 'PAUSE', 'RESUME') and not self._mission_active:
+            response.message = 'no_active_mission'
+            response.current_state = self._mission_state
+            return response
         if cmd == 'CANCEL':
             if self._active_scheduler:
                 self._active_scheduler.cancel()
@@ -527,7 +563,7 @@ class InspectionMissionNode(Node):
                 self.call_motion_command('CANCEL_PATH', reason='mission_cancelled')
             response.accepted = True
             response.message = 'cancellation_requested'
-            response.current_state = 'ABORTED'
+            response.current_state = 'CANCELLING'
             return response
         if cmd == 'PAUSE' and self._active_scheduler:
             self._active_scheduler.pause()
@@ -546,6 +582,10 @@ class InspectionMissionNode(Node):
             response.current_state = self._mission_state
             return response
         if cmd == 'START':
+            if self._require_navigation and self._navigator is None:
+                response.message = 'no_certified_navigation_map'
+                response.current_state = self._mission_state
+                return response
             cfg_path = Path(request.mission_config_path or str(self.get_parameter('mission_config').value))
             if not cfg_path.is_file():
                 response.accepted = False
@@ -565,6 +605,10 @@ class InspectionMissionNode(Node):
                 response.accepted = True
                 response.message = f'mission_{report.mission_state.lower()}'
                 response.current_state = report.mission_state
+            except Exception as exc:
+                self._mission_state = 'FAILED'
+                response.message = f'mission_failed:{exc}'
+                response.current_state = self._mission_state
             finally:
                 with self._lock:
                     self._mission_active = False

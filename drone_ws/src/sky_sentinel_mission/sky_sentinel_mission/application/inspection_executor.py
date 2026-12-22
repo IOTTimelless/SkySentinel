@@ -251,7 +251,7 @@ class InspectionMissionEngine:
         self.reporter = InspectionReportGenerator()
         self.events: list[dict] = []
 
-    def run(self, resume_checkpoint: bool = True) -> Tuple[InspectionMissionReport, Optional[Tuple[Path, Path, Path]]]:
+    def run(self, resume_checkpoint: bool = True, *, strict_outcomes: bool = False) -> Tuple[InspectionMissionReport, Optional[Tuple[Path, Path, Path]]]:
         t_start = self.clock_fn()
         if resume_checkpoint:
             restored = self.scheduler.load_checkpoint()
@@ -285,11 +285,17 @@ class InspectionMissionEngine:
             self.events.append({'event': 'return_home', 'ok': returned_home, 'msg': msg, 't': self.clock_fn()})
 
         outcomes = self.scheduler.ordered_outcomes()
-        any_inspected = any(
+        inspected = sum(
             r.lifecycle_state in (DeviceLifecycleState.COMPLETED, DeviceLifecycleState.ANOMALY_DETECTED)
             for r in outcomes
         )
-        if self.scheduler.cancelled or (len(outcomes) > 0 and not any_inspected and not returned_home):
+        if self.scheduler.cancelled:
+            mission_state = 'ABORTED'
+        elif strict_outcomes and (not returned_home or not inspected):
+            mission_state = 'FAILED'
+        elif strict_outcomes and (inspected < len(outcomes) or self.scheduler.remaining_targets()):
+            mission_state = 'PARTIAL'
+        elif outcomes and not inspected and not returned_home:
             mission_state = 'ABORTED'
         else:
             mission_state = 'COMPLETED'

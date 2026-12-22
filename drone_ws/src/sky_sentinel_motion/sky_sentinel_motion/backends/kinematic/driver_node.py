@@ -74,6 +74,10 @@ class GazeboKinematicDriver(Node):
         self.declare_parameter("origin_y", 14.0)
         self.declare_parameter("origin_z", 0.055)
         self.declare_parameter("initial_hover_z_cam", 1.45)
+        self.declare_parameter("initial_x_cam", 0.0)
+        self.declare_parameter("initial_y_cam", 0.0)
+        self.declare_parameter("external_trajectory_enabled", True)
+        self.declare_parameter("enforce_external_ownership", False)
         self.declare_parameter("sensor_z_offset", 0.16)
         self.declare_parameter("lidar_to_base_z_offset", 0.16)
         self.declare_parameter("max_speed_mps", 1.0)
@@ -98,7 +102,10 @@ class GazeboKinematicDriver(Node):
         lidar_topic = str(self.get_parameter("lidar_topic").value)
 
         # Current state in camera_init frame.
-        self.pos_cam = [0.0, 0.0, float(self.get_parameter("initial_hover_z_cam").value)]
+        self.pos_cam = [
+            float(self.get_parameter(name).value)
+            for name in ("initial_x_cam", "initial_y_cam", "initial_hover_z_cam")
+        ]
         self.vel_cam = [0.0, 0.0, 0.0]
         self.yaw = 0.0
         self.target_cam = list(self.pos_cam)
@@ -123,7 +130,9 @@ class GazeboKinematicDriver(Node):
         )
         self._motion_state = "READY_HOVER"
         self._state_detail = "kinematic ready"
-        self._external_traj_enabled = True
+        self._external_traj_enabled = bool(self.get_parameter("external_trajectory_enabled").value)
+        self._enforce_external_ownership = bool(self.get_parameter("enforce_external_ownership").value)
+        self._last_external_wall = 0.0
         self._sim_elapsed_s = 0.0
 
         self.create_subscription(PositionCommand, "/planning/pos_cmd", self._pos_cmd_cb, 20)
@@ -179,6 +188,10 @@ class GazeboKinematicDriver(Node):
     def _handle_motion_command(self, req: MotionCommand.Request, resp: MotionCommand.Response) -> MotionCommand.Response:
         cmd = str(req.command).strip().upper()
         cur_w = self._world_pose()
+        if self._enforce_external_ownership and self._external_traj_enabled and cmd != "DISABLE_EXTERNAL_TRAJ":
+            resp.motion_state = self._motion_state
+            resp.message = "external trajectory owns Motion"
+            return resp
         if cmd == "TAKEOFF":
             target_z = float(req.target_z_world) if req.target_z_world > 0.3 else 1.5
             cx, cy, cz = self._world_to_cam(cur_w[0], cur_w[1], target_z)
@@ -213,15 +226,25 @@ class GazeboKinematicDriver(Node):
             self._state_detail = req.reason or "cancelled"
             resp.accepted = True
         elif cmd == "ENABLE_EXTERNAL_TRAJ":
+            if self._enforce_external_ownership and (
+                self._motion_state != "READY_HOVER" or self.count_publishers("/planning/pos_cmd") != 1
+            ):
+                resp.motion_state = self._motion_state
+                resp.message = "external trajectory requires READY_HOVER and one publisher"
+                return resp
+            self._last_external_wall = time.monotonic()
             self.tracker.cancel(cur_w, reason="external_traj")
             self._external_traj_enabled = True
             self._motion_state = "EXTERNAL_TRAJ"
             self._state_detail = "tracking /planning/pos_cmd"
             resp.accepted = True
         elif cmd == "DISABLE_EXTERNAL_TRAJ":
-            self._external_traj_enabled = False
-            self._motion_state = "READY_HOVER"
-            self._state_detail = "external traj disabled"
+            if self._external_traj_enabled:
+                self._external_traj_enabled = False
+                self.target_cam = list(self.pos_cam)
+                self.target_yaw = self.yaw
+                self._motion_state = "READY_HOVER"
+                self._state_detail = "external traj disabled"
             resp.accepted = True
         elif cmd == "LAND":
             self.tracker.cancel(cur_w, reason="landing")
@@ -248,6 +271,10 @@ class GazeboKinematicDriver(Node):
         return resp
 
     def _handle_execute_path(self, req: ExecutePath.Request, resp: ExecutePath.Response) -> ExecutePath.Response:
+        if self._enforce_external_ownership and self._external_traj_enabled:
+            resp.active_revision = self.tracker.active_revision
+            resp.message = "external trajectory owns Motion"
+            return resp
         frame = str(req.frame_id or "world").strip()
         wps: list[tuple[float, float, float, float]] = []
         for p in req.waypoints:
@@ -295,6 +322,7 @@ class GazeboKinematicDriver(Node):
         tz = max(self.min_z_cam, min(self.max_z_cam, float(msg.position.z)))
         if not all(math.isfinite(v) for v in (tx, ty, tz, float(msg.yaw))):
             return
+        self._last_external_wall = time.monotonic()
         self.target_cam = [tx, ty, tz]
         self.target_yaw = float(msg.yaw)
         self.has_pos_cmd = True
@@ -304,6 +332,14 @@ class GazeboKinematicDriver(Node):
         dt = max(0.005, min(0.2, now_wall - self._last_step_wall))
         self._last_step_wall = now_wall
         self._sim_elapsed_s += dt
+        if self._enforce_external_ownership and self._external_traj_enabled and (
+            now_wall - self._last_external_wall > 8.0 or self.count_publishers("/planning/pos_cmd") != 1
+        ):
+            self._external_traj_enabled = False
+            self.target_cam = list(self.pos_cam)
+            self.target_yaw = self.yaw
+            self._motion_state = "READY_HOVER"
+            self._state_detail = "external trajectory unavailable; holding current pose"
 
         if self.tracker.active_request is not None:
             speed = math.sqrt(sum(v * v for v in self.vel_cam))
