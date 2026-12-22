@@ -76,3 +76,11 @@ The earlier Zone A map handover failure is superseded by the latest browser-trig
 - Media-loss, archive-write failure, SQLite failure, partial-task recovery, and injected path-timeout evidence are incomplete.
 - A fresh checkout built all 10 Overlay packages and completed an isolated profile preflight, READY, status, and STOP run on dedicated ROS/Gazebo/HTTP identifiers. Evidence is `docs/validation/evidence/gcs4/fresh_checkout_runtime_20261223_latest.json`.
 - Deployment and architecture documents still need the complete verified reproduction and runtime-flow details.
+
+## 2026-12-23 integrated moving workload
+
+A dedicated `zone_c_gcs4_long` KINEMATIC runtime completed a continuous **3600.62 s** run on ROS Domain `213`, Gazebo `127.0.0.1:11620`, Gateway port `8810`, with host loopback proxy `127.0.0.1:18810`. The run submitted mission `gcs2_8a1c50c042414f14b21edfaa5554231d`, started and stopped RGB recording, generated the HTML/JSON report with HTTP `200`, and accepted mission pause/resume. Motion samples covered `EXECUTING_PATH` (5), `PAUSED` (1), and `READY_HOVER` (352).
+
+The sampler produced 360 ten-second samples. Gateway health was true in 358 samples. Two samples had no usable response during the sampler request and are retained as gaps in the evidence. For the required live sources, the other 358 samples reported online status. Maximum observed ages were `camera=1.8063 s`, `pointcloud=0.3432 s`, `odom=0.2144 s`, `motion=0.2146 s`, `clock=0.2084 s`, `camera_info=0.2809 s`, `map_slice=1.0241 s`, `mission_state=0.5517 s`, and `tf=0.0012 s`.
+
+The recording asset was `asset_f4e428cf6081ac9b15e4`, size `10094808` bytes, SHA-256 `f4e428cf6081ac9b15e4070dd6d8402b017f0d927bc5cb0459091acac67161f6`. Formal compact evidence is `docs/validation/evidence/gcs4/integrated_moving_workload_20261223_final.json`. This closes the duration requirement at the evidence level, while the overall GCS-4 status remains `PARTIAL` because the separate continuous A and C demonstration recordings and browser-level storage recovery evidence remain outstanding.

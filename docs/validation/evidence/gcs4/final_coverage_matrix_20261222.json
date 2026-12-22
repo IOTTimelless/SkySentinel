@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-12-23T17:35:00Z",
+  "generated_utc": "2026-12-23T18:40:00Z",
   "scope": "GCS-4 KINEMATIC acceptance audit",
   "status": "PARTIAL",
   "items": [
@@ -144,12 +144,12 @@
     },
     {
       "id": "long_duration_moving_recording_workload",
-      "status": "PARTIAL",
+      "status": "PASS",
       "evidence": [
-        "integrated_moving_workload_20261223.json",
+        "integrated_moving_workload_20261223_final.json",
         "two_mission_continuous_recording_20261222.json"
       ],
-      "note": "A real Zone C KINEMATIC composite sample ran for 230.63 s with mission submission, RGB recording start, pause acceptance, and live health/pose/source sampling. It was terminated before durable record-stop/report capture and is far below the required 60-minute integrated workload."
+      "note": "A dedicated KINEMATIC runtime completed 3600.62 s with mission submission, RGB recording, report generation, pause/resume, and continuous health/pose/source sampling. 358/360 samples had health_ok=true. Two sampler request gaps are retained in the final evidence and are not represented as healthy samples."
     }
   ]
 }
