@@ -1,0 +1,177 @@
+{
+  "demo": "A",
+  "profile": "zone_a_exploration",
+  "mode": "KINEMATIC",
+  "browser_url": "http://127.0.0.1:18877/",
+  "actions": [
+    "browser opened",
+    "START exploration",
+    "coverage target reached",
+    "map handover READY",
+    "browser added waypoint from current pose",
+    "browser requested route preview",
+    "browser confirmed execution",
+    "flight deck observed SUCCEEDED"
+  ],
+  "health": {
+    "ok": false,
+    "required_sources": {
+      "clock": true,
+      "motion": true,
+      "odom": true,
+      "camera": true,
+      "camera_info": true,
+      "pointcloud": true,
+      "tf": true
+    },
+    "required_services": {
+      "motion_command": true,
+      "execute_path": true,
+      "plan_route": true,
+      "exploration_command": false
+    },
+    "modules": {
+      "gazebo": {
+        "status": "online",
+        "source": "/clock",
+        "age_s": 0.014225762002752163
+      },
+      "mid360": {
+        "status": "online",
+        "source": "/cloud_registered",
+        "age_s": 0.14109521800128277
+      },
+      "fast_lio": {
+        "status": "online",
+        "sources": [
+          {
+            "status": "online",
+            "source": "/Odometry",
+            "age_s": 0.01211491999856662
+          },
+          {
+            "status": "online",
+            "source": "/tf",
+            "age_s": 0.000570880998566281
+          }
+        ],
+        "service": null
+      },
+      "navigation": {
+        "status": "online",
+        "sources": [
+          {
+            "status": "online",
+            "source": "/sky_sentinel/navigation/map_slice",
+            "age_s": 0.4353109459989355
+          }
+        ],
+        "service": "plan_route"
+      },
+      "mission": {
+        "status": "offline",
+        "sources": [
+          {
+            "status": "offline",
+            "source": null,
+            "age_s": null
+          },
+          {
+            "status": "offline",
+            "source": null,
+            "age_s": null
+          }
+        ],
+        "service": "mission_trigger"
+      },
+      "perception": {
+        "status": "offline",
+        "sources": [
+          {
+            "status": "online",
+            "source": "/drone/camera/image_raw",
+            "age_s": 0.5466988679982023
+          },
+          {
+            "status": "online",
+            "source": "/drone/camera/camera_info",
+            "age_s": 0.07304753200151026
+          }
+        ],
+        "service": "inspect_device"
+      },
+      "imu": {
+        "status": "unavailable",
+        "reason": "no independent IMU topic observed by gateway"
+      },
+      "sse": {
+        "status": "online",
+        "clients": 3
+      },
+      "archive_store": {
+        "status": "online",
+        "issues": []
+      }
+    }
+  },
+  "state": {
+    "motion": {
+      "backend_mode": "KINEMATIC",
+      "motion_state": "READY_HOVER",
+      "abort_phase": "NONE",
+      "armed": false,
+      "offboard_active": false,
+      "landed": false,
+      "failsafe": false,
+      "ekf_ev_active": false,
+      "health_ok": true,
+      "active_goal_id": "",
+      "active_path_revision": 1,
+      "active_waypoint_index": 1,
+      "total_waypoints": 0,
+      "goal_status": "SUCCEEDED",
+      "distance_to_goal_m": 0.0,
+      "yaw_error_rad": 0.0,
+      "detail": "arrived_verified dist=0.000m yaw_err=0.000rad",
+      "world_pose": {
+        "x": 8.749536407996196,
+        "y": 14.638287924498167,
+        "z": 1.7274247157471334
+      },
+      "orientation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "velocity": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      }
+    },
+    "map_handover": {
+      "state": "READY",
+      "reason": "certified exploration snapshot bound",
+      "exploration_reason": "COVERAGE_TARGET_REACHED",
+      "coverage": 0.9611,
+      "probe_clearance_m": 0.2557917644185152,
+      "probe_world": [
+        8.69861632159141,
+        14.676388158100085,
+        1.7257911611730277
+      ],
+      "snapshot_digest": "c6b46834d77cc3c624a3164ce89269c7f1f5e84c784ac2fdf514267bee69839f",
+      "hover_world": [
+        8.749536407996196,
+        14.638287924498167,
+        1.7274247157471334
+      ],
+      "clearance_m": 0.2474378154399523,
+      "map_version": "c6b46834d77cc3c624a3164ce89269c7f1f5e84c784ac2fdf514267bee69839f:f08e37063460784a"
+    },
+    "exploration": null
+  },
+  "captured_utc": "2026-12-22T19:32:06.704221+00:00",
+  "evidence_boundary": "Observed through browser UI and local Gateway API. No PX4, ARM, Offboard, or /fmu/in/*"
+}

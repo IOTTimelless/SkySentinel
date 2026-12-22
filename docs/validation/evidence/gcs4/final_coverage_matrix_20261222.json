@@ -79,8 +79,12 @@
     {
       "id": "demo_A_zone_a_exploration_recording",
       "status": "NOT_RUN",
-      "evidence": [],
-      "note": "Zone A exploration and map handover have JSON/log evidence, but no complete continuous browser recording covering start, exploration, handover, follow-on navigation, and stop."
+      "evidence": [
+        "browser_demo_a_20261223/browser_demo_a_summary.json",
+        "browser_demo_a_20261223/health_final.json",
+        "browser_demo_a_20261223/state_final.json"
+      ],
+      "note": "Real browser business flow now verified through exploration start, coverage termination, READY map handover, route preview, route execution, and SUCCEEDED motion feedback. A complete continuous browser recording covering the full flow is still unavailable, so this item remains NOT_RUN."
     },
     {
       "id": "demo_B_zone_c_inspection_recording",
