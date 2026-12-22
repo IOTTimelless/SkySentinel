@@ -1,6 +1,13 @@
+import importlib.util
+import pathlib
 import unittest
 
-from scripts.skysentinel_runtime import manifest_required_service_names
+_runtime_path = pathlib.Path(__file__).parents[2] / "scripts" / "skysentinel_runtime.py"
+_runtime_spec = importlib.util.spec_from_file_location("skysentinel_runtime", _runtime_path)
+_runtime = importlib.util.module_from_spec(_runtime_spec)
+assert _runtime_spec and _runtime_spec.loader
+_runtime_spec.loader.exec_module(_runtime)
+manifest_required_service_names = _runtime.manifest_required_service_names
 
 
 class RuntimeProfileTests(unittest.TestCase):

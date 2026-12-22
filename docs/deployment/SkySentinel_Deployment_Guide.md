@@ -27,7 +27,7 @@ The browser and Gateway were verified with a real KINEMATIC instance. The curren
 
 ## Verified environment and dependency boundary
 
-The verified build environment is the `skysentinel-dev` container with ROS 2 Humble, Gazebo Classic 11, Python 3, and the read-only Underlay mounted at `/workspace/mid360-uav-sim`. The Overlay is built from `drone_ws/src` so historical package copies under `logs/` are excluded. A fresh `git archive HEAD` checkout built all 10 Overlay packages on 2026-12-23. A formal profile preflight in that checkout was blocked by the existing instance occupying port `8769`, and the existing process was deliberately preserved. See `docs/validation/evidence/gcs4/fresh_checkout_build_20261223.json`.
+The verified build environment is the `skysentinel-dev` container with ROS 2 Humble, Gazebo Classic 11, Python 3, and the read-only Underlay mounted at `/workspace/mid360-uav-sim`. The Overlay is built from `drone_ws/src` so historical package copies under `logs/` are excluded. A fresh checkout built all 10 Overlay packages on 2026-12-23 and independently reached `READY`, reported healthy required sources and profile services, then stopped cleanly on ROS Domain `211`, Gazebo `11611`, and Gateway port `8801`. See `docs/validation/evidence/gcs4/fresh_checkout_runtime_20261223_latest.json`.
 
 ## Storage and logs
 

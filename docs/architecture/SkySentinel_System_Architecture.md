@@ -47,6 +47,6 @@ flowchart LR
 
 ## 生命周期与健康
 
-生命周期状态由 `skysentinel_runtime.py` 管理。`preflight` 验证 profile、Underlay、loopback 端口和本入口的残留实例。`start` 记录父进程 PID 和运行参数，等待 Gateway health 的七个必需源（clock、motion、odom、camera、camera_info、pointcloud、tf）以及 Motion、Navigation、Mission、Exploration、Perception 业务服务全部就绪后才标记 `READY`。`status` 将进程和 Gateway 反馈区分为 `READY`、`DEGRADED`、`STOPPED`。`stop` 仅向本实例的进程组发送信号。
+生命周期状态由 `skysentinel_runtime.py` 管理。`preflight` 验证 profile、Underlay、loopback 端口和本入口的残留实例。`start` 记录父进程 PID 和运行参数，等待 Gateway health 的七个必需源（clock、motion、odom、camera、camera_info、pointcloud、tf）以及当前 profile 声明的业务服务就绪后才标记 `READY`。Mission profile 要求 Motion、Navigation、Mission、Perception 服务。Exploration profile 要求 Motion、Navigation、Mode A 服务。完整服务清单仍在诊断中展示。`status` 将进程和 Gateway 反馈区分为 `READY`、`DEGRADED`、`STOPPED`。`stop` 仅向本实例的进程组发送信号。
 
 完整长期运行、三轮启动停止、60 分钟稳定性和 Zone A/Zone C 三套演示属于 GCS-4 运行验收，不能由静态架构或单次 Gateway 连通代替。

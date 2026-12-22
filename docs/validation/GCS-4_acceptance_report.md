@@ -61,7 +61,7 @@
 The earlier Zone A map handover failure is superseded by the latest browser-triggered run, which reached `READY` and passed a post-handover KINEMATIC navigation leg. ArchiveStore recovery is covered by both a focused persistence test and a live Gateway restart. Repeated completed missions, a pause/resume/record/report run, two-mission continuous recording and three independent Zone C inspection recordings are now evidenced. These are three B-type recordings and do not satisfy the separate A/B/C demonstration requirement. The Gateway response-status and late-message crash paths are fixed. Isolated RGB, odometry, and TF health failure behavior is verified. The requested long-duration integrated moving-recording workload remains incomplete. Source-backed module diagnostics and isolated storage failure tests are covered. Browser-level storage outage recovery and complete A/B/C continuous recordings remain outstanding. PX4 SITL, ARM, Offboard, and real flight remain blocked.
 
 
-- A git archive checkout was built in skysentinel-dev against the read-only Underlay. All 10 Overlay packages finished. Formal profile preflight then reported the existing instance occupied port 8769, so no second runtime was started. Evidence is docs/validation/evidence/gcs4/fresh_checkout_build_20261223.json.
+- A fresh checkout was built in `skysentinel-dev` against the read-only Underlay. All 10 Overlay packages finished, and a second isolated runtime reached `READY`, reported the required health sources and profile services, then stopped cleanly on dedicated ROS/Gazebo/Gateway identifiers. Evidence is `docs/validation/evidence/gcs4/fresh_checkout_runtime_20261223_latest.json`.
 
 ## Outstanding acceptance items
 
@@ -69,7 +69,7 @@ The earlier Zone A map handover failure is superseded by the latest browser-trig
 - The Zone A exploration recording and the Zone C anomaly/review/recovery recording are not available as complete continuous videos.
 - The current health contract now exposes source-backed module fields for Gazebo, Mid-360, FAST-LIO, Navigation, Mission, Perception, SSE, and ArchiveStore. IMU remains explicitly `unavailable` because no independent IMU topic is observed by the Gateway, and the frontend UI has not yet been verified against a restarted Gateway carrying the new fields.
 - The health gate now selects required services by profile. Mission profiles do not fail readiness when Mode A is not launched, while the full service inventory remains visible for diagnostics. Existing formal instances may still run older Gateway code until restarted.
-- Underlay exit-code and dependency-chain evidence for `traj_server`, `waypoint_generator`, and `fuel_input_bridge` is missing.
+- Current Zone C KINEMATIC does not launch the historical Mode A Underlay nodes. Historical shutdown exit evidence is recorded separately and is outside the current Zone C runtime claim.
 - Media-loss, archive-write failure, SQLite failure, partial-task recovery, and injected path-timeout evidence are incomplete.
-- A fresh git-archive checkout built all 10 Overlay packages and completed an isolated profile preflight, READY, status, and STOP run on dedicated ROS/Gazebo/HTTP identifiers. Evidence is docs/validation/evidence/gcs4/fresh_checkout_build_20261223.json.
+- A fresh checkout built all 10 Overlay packages and completed an isolated profile preflight, READY, status, and STOP run on dedicated ROS/Gazebo/HTTP identifiers. Evidence is `docs/validation/evidence/gcs4/fresh_checkout_runtime_20261223_latest.json`.
 - Deployment and architecture documents still need the complete verified reproduction and runtime-flow details.

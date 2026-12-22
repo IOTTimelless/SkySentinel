@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-12-23T11:00:00Z",
+  "generated_utc": "2026-12-23T16:50:00Z",
   "scope": "GCS-4 KINEMATIC acceptance audit",
   "status": "PARTIAL",
   "items": [
@@ -109,6 +109,14 @@
         "fresh_checkout_build_20261223.json"
       ],
       "note": "A fresh git-archive checkout built all 10 Overlay packages and completed preflight, READY, status, and STOP using an isolated profile on ROS Domain 209, Gazebo 11609, and Gateway port 8799."
+    },
+    {
+      "id": "fresh_checkout_runtime_latest",
+      "status": "PASS",
+      "evidence": [
+        "fresh_checkout_runtime_20261223_latest.json"
+      ],
+      "note": "Current HEAD reached preflight PASS, READY, status READY, and owned STOPPED on isolated ROS Domain 211, Gazebo 11611, and Gateway port 8801."
     },
     {
       "id": "module_health_diagnostics",

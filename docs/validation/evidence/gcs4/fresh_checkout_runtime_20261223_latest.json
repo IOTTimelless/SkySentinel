@@ -1,0 +1,38 @@
+{
+  "generated_utc": "2026-12-23T16:40:43+00:00",
+  "source": "fresh checkout from current HEAD, built and run inside skysentinel-dev",
+  "checkout": "/tmp/SkySentinel-fresh-20261223_003747",
+  "git_head": "721a01d",
+  "underlay": "/workspace/mid360-uav-sim",
+  "build": {
+    "status": "PASS",
+    "command": "colcon build --base-paths drone_ws/src --merge-install --event-handlers console_direct+",
+    "packages": 10,
+    "warning": "sky_sentinel_gt_plugin emitted the known Gazebo/PkgConfig developer warning"
+  },
+  "runtime": {
+    "profile": "zone_c_inspection",
+    "mode": "KINEMATIC",
+    "ros_domain_id": 211,
+    "gazebo_master_uri": "http://127.0.0.1:11611",
+    "gcs_port": 8801,
+    "preflight": "PASS",
+    "start": "READY",
+    "status": "READY",
+    "stop": "STOPPED",
+    "log_dir": "/tmp/SkySentinel-fresh-20261223_003747/logs/runtime/zone_c_inspection_20261222_164043",
+    "health_ok": true,
+    "required_sources_online": ["clock", "motion", "odom", "camera", "camera_info", "pointcloud", "tf"],
+    "required_services_online": ["motion_command", "execute_path", "plan_route", "mission_trigger", "inspect_device"],
+    "module_health": {
+      "gazebo": "online",
+      "mid360": "online",
+      "fast_lio": "online",
+      "navigation": "online",
+      "mission": "offline source detail despite required service online",
+      "perception": "online",
+      "imu": "unavailable"
+    }
+  },
+  "safety_note": "KINEMATIC only. No PX4, ARM, Offboard, /fmu/in/*, or physical control action was attempted. Temporary profile edits stayed inside the fresh checkout."
+}
