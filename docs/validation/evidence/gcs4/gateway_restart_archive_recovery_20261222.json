@@ -1,0 +1,41 @@
+{
+  "recorded_utc": "2026-12-22T14:25:33.079+00:00",
+  "test": "real_gateway_restart_archive_recovery",
+  "profile": "zone_c_inspection",
+  "mode": "KINEMATIC",
+  "gateway_processes_after_restart": [
+    "99156       0 python3 /workspace/SkySentinel/apps/ground_station/gateway/gateway.py",
+    "176827       0 bash -lc cd /workspace/SkySentinel && source scripts/env.sh && export ROS_DOMAIN_ID=204 ROS_LOCALHOST_ONLY=1 GAZEBO_MASTER_URI=http://127.0.0.1:11604 GCS_MODE=KINEMATIC GCS_PORT=8769 GCS_RUN_DIR=/workspace/SkySentinel/logs/runtime/zone_c_inspection_20261222_140735 GCS_MISSION_MANIFEST=/workspace/SkySentinel/drone_ws/src/sky_sentinel_mission/config/gcs2_zone_c_mission.yaml GCS_HOME_WORLD=15.0,18.5,2.055,0 GCS_VERTICAL_PAD=0 GCS_ARCHIVE_DIR=/workspace/SkySentinel/apps/logs/gcs3_archive PYTHONUNBUFFERED=1; python3 /workspace/SkySentinel/apps/ground_station/gateway/gateway.py > /workspace/SkySentinel/logs/runtime/zone_c_inspection_20261222_140735/gateway_restart_20261222.log 2>&1",
+    "176855  176827 python3 /workspace/SkySentinel/apps/ground_station/gateway/gateway.py"
+  ],
+  "health_after_restart": {
+    "ok": true,
+    "mode": "KINEMATIC",
+    "ros": true,
+    "sources_online": {
+      "clock": true,
+      "motion": true,
+      "odom": true,
+      "camera_info": true,
+      "pointcloud": true,
+      "mission_state": true,
+      "camera": true,
+      "map_slice": true
+    }
+  },
+  "recovered_missions": [
+    {
+      "mission_id": "gcs2_a9c91fc8bf11455faf94185a89a7a9f4",
+      "status": "INTERRUPTED",
+      "ended_utc": "2026-12-22T14:23:52.022+00:00"
+    },
+    {
+      "mission_id": "gcs2_8e658216c5bc4656a333e703eb4e5862",
+      "status": "INTERRUPTED",
+      "ended_utc": "2026-12-22T14:23:52.022+00:00"
+    }
+  ],
+  "remaining_running": [],
+  "result": "PASS",
+  "scope": "Gateway process restart and persistent archive state; historical missions were preserved and explicitly closed"
+}

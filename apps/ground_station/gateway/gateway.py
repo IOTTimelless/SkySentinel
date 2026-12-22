@@ -43,6 +43,7 @@ except ImportError:
 BaseNode = Node if ROS else object
 MODE = os.environ.get('GCS_MODE', 'OBSERVE_ONLY').upper()
 ROOT=Path(__file__).resolve().parents[1]; FRONTEND=ROOT/'frontend'; lock=threading.RLock()
+HEALTH_REQUIRED_SOURCES = ('clock', 'motion', 'odom', 'camera', 'camera_info', 'pointcloud')
 camera_frame = None
 state={'schema_version':'gcs.state.v1','gateway':{'mode':MODE,'source':'sky_sentinel_gcs_gateway','started_at':time.time()},'motion':None,'odom':None,'trajectory':[],'pointcloud':None,'camera':{'available':False},'mission':None,'mission_state':None,'exploration':None,'mission_targets':[],'health':{},'sources':{}}
 bridge = None
@@ -614,6 +615,10 @@ def snapshot():
    if key == 'motion':
     data['world_trajectory'] = []
  return data
+def gateway_health(data, ros_available=ROS):
+ required_online = all((data.get('sources', {}).get(key) or {}).get('online') is True for key in HEALTH_REQUIRED_SOURCES)
+ motion = data.get('motion') or {}
+ return bool(ros_available and required_online and motion.get('health_ok') is True)
 class Handler(BaseHTTPRequestHandler):
  def log_message(self,*a):pass
  def loopback_host(self):
@@ -631,7 +636,9 @@ class Handler(BaseHTTPRequestHandler):
   if self.path=='/api/mission/targets':
    data = snapshot()
    return self.send_json({'targets':data['mission_targets'],'source':data.get('mission_target_source')})
-  if self.path=='/api/health': return self.send_json({'ok':True,'mode':MODE,'ros':ROS,'sources':snapshot()['sources']})
+  if self.path=='/api/health':
+   data = snapshot()
+   return self.send_json({'ok':gateway_health(data),'mode':MODE,'ros':ROS,'sources':data['sources']})
   if self.path=='/api/archive/missions': return self.send_json({'missions': archive.list_missions() if archive else []})
   if self.path.startswith('/api/archive/mission/'):
    mission_id = self.path.rsplit('/', 1)[-1]

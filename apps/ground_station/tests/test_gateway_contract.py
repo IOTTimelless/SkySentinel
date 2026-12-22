@@ -3,6 +3,20 @@ from pathlib import Path
 import unittest
 ROOT=Path(__file__).resolve().parents[1]
 class GatewayContractTest(unittest.TestCase):
+ def test_health_requires_fresh_required_sources_and_healthy_motion(self):
+  from apps.ground_station.gateway.gateway import gateway_health
+  healthy = {
+   'sources': {name: {'online': True} for name in ('clock', 'motion', 'odom', 'camera', 'camera_info', 'pointcloud')},
+   'motion': {'health_ok': True},
+  }
+  self.assertTrue(gateway_health(healthy, ros_available=True))
+  stale = json.loads(json.dumps(healthy))
+  stale['sources']['camera']['online'] = False
+  self.assertFalse(gateway_health(stale, ros_available=True))
+  unhealthy_motion = json.loads(json.dumps(healthy))
+  unhealthy_motion['motion']['health_ok'] = False
+  self.assertFalse(gateway_health(unhealthy_motion, ros_available=True))
+
  def test_schema_is_versioned_and_read_only_surface_exists(self):
   schema=json.loads((ROOT/'contracts/gcs_state.schema.json').read_text())
   self.assertEqual(schema['properties']['schema_version']['const'],'gcs.state.v1')
