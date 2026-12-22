@@ -18,8 +18,13 @@ class ArchiveStoreTests(unittest.TestCase):
             self.assertEqual(same["sha256"], hashlib.sha256(b"rgb evidence").hexdigest())
             self.assertEqual(len(list((tmp_path / "archive" / "media").iterdir())), 1)
             store.add_detection("i1", {"device_type": "valve", "device_state": "NORMAL", "anomaly_type": "NONE", "confidence": .91}, asset["asset_id"])
+            store.add_detection("i1", {"device_type": "valve", "device_state": "NORMAL", "anomaly_type": "NONE", "confidence": .91}, asset["asset_id"])
+            self.assertEqual(len(store.mission("m1")["inspections"][0]["detections"]), 1)
             self.assertEqual(store.mission("m1")["inspections"][0]["media"][0]["asset_id"], asset["asset_id"])
             self.assertEqual(store.integrity_scan(), [])
+            Path(asset["path"]).write_bytes(b"tampered")
+            issues = store.integrity_scan()
+            self.assertEqual(issues[0]["issue"], "hash_or_size_mismatch")
             store.close()
 
 
@@ -32,3 +37,12 @@ class ArchiveStoreTests(unittest.TestCase):
             path = store.write_report("m2")
             self.assertTrue(path.is_file())
             self.assertTrue((path.parent / "m2.json").is_file())
+
+    def test_event_insert_uses_full_schema_and_capture_can_be_unassigned(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ArchiveStore(Path(directory) / "archive")
+            store.upsert_inspection("manual", mission_id=None, device_id="UNASSIGNED", device_type="unknown", status="CAPTURED")
+            asset = store.add_media(b"capture", kind="raw_image", inspection_id="manual", extension="jpg")
+            event_id = store.add_event("manual_capture", {"asset_id": asset["asset_id"]}, inspection_id="manual", monotonic_ns=123)
+            self.assertTrue(event_id.startswith("event_"))
+            store.close()

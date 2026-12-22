@@ -146,7 +146,15 @@ class ArchiveStore:
         return {"asset_id": asset_id, "path": str(path), "sha256": digest, "size_bytes": len(data), "mime_type": mime_type}
 
     def add_detection(self, inspection_id: str, result: Mapping[str, Any], asset_id: Optional[str] = None) -> str:
-        result_id = str(result.get("result_id") or f"result_{uuid.uuid4().hex}")
+        if result.get("result_id"):
+            result_id = str(result["result_id"])
+        else:
+            # Perception feedback can arrive through both the synchronous
+            # service response and the ROS result topic.  Derive the default
+            # identity from the inspection and payload so those retries are
+            # idempotent instead of creating duplicate detections.
+            canonical = json.dumps({"inspection_id": inspection_id, **dict(result)}, ensure_ascii=False, sort_keys=True)
+            result_id = f"result_{hashlib.sha256(canonical.encode()).hexdigest()[:20]}"
         with self._lock, self._db:
             self._db.execute(
                 "INSERT OR IGNORE INTO detection_results(result_id,inspection_id,asset_id,detected_type,device_state,anomaly_type,confidence,result_json,created_utc) VALUES(?,?,?,?,?,?,?,?,?)",
@@ -157,13 +165,19 @@ class ArchiveStore:
     def add_review(self, inspection_id: str, reviewer: str, decision: str, comment: str = "") -> str:
         review_id = f"review_{uuid.uuid4().hex}"
         with self._lock, self._db:
-            self._db.execute("INSERT INTO review_records VALUES(?,?,?,?,?,?)", (review_id, inspection_id, reviewer, decision, comment, utc_now()))
+            self._db.execute(
+                "INSERT INTO review_records(review_id,inspection_id,reviewer,decision,comment,created_utc) VALUES(?,?,?,?,?,?)",
+                (review_id, inspection_id, reviewer, decision, comment, utc_now()),
+            )
         return review_id
 
     def add_event(self, event_type: str, payload: Mapping[str, Any], *, mission_id: Optional[str] = None, inspection_id: Optional[str] = None, ros_time: Optional[float] = None, monotonic_ns: Optional[int] = None) -> str:
         event_id = f"event_{uuid.uuid4().hex}"
         with self._lock, self._db:
-            self._db.execute("INSERT INTO event_records VALUES(?,?,?,?,?,?,?)", (event_id, mission_id, inspection_id, event_type, utc_now(), ros_time, monotonic_ns, json.dumps(dict(payload), ensure_ascii=False)))
+            self._db.execute(
+                "INSERT INTO event_records(event_id,mission_id,inspection_id,event_type,event_utc,ros_time,monotonic_ns,payload_json) VALUES(?,?,?,?,?,?,?,?)",
+                (event_id, mission_id, inspection_id, event_type, utc_now(), ros_time, monotonic_ns, json.dumps(dict(payload), ensure_ascii=False)),
+            )
         return event_id
 
     def list_missions(self) -> list[dict[str, Any]]:

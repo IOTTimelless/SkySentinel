@@ -6,6 +6,13 @@
 
 # 更新记录
 
+## GCS-3-R1 真实运行复验（2026-12-22）
+
+- 在隔离 Gazebo KINEMATIC 实例中验证真实 RGB、拍照、连续帧录像、T1/T2 识别请求、raw/annotated 媒体归档、人工复核、HTML/JSON 报告和 Gateway 重启恢复。
+- 修复首次拍照的 SQLite 外键顺序、事件记录列数、任务档案生命周期和重复 Perception 反馈幂等；`NOT_DETECTED` 不再返回识别成功。
+- 前端巡检档案增加按设备拍照识别、历史任务详情、媒体预览和人工复核入口。
+- 真实多目标运动被地图扫掠球体净空拒绝；GCS-3-R1 标记 BLOCKED，详见 `docs/validation/GCS-3_R1_requirement_matrix.md` 和 `docs/validation/GCS-3_R1_final_validation.md`。
+
 ## GCS-3 载荷与档案基础（2026-12-22）
 
 - 新增 `apps/ground_station/gateway/archive_store.py`：SQLite 任务/巡检/媒体/检测/复核/事件记录，SHA-256 内容寻址、幂等归档、完整性扫描和 HTML/JSON 报告。

@@ -173,7 +173,13 @@ class GatewayNode(BaseNode):
  def info(self,m):
   record('camera_info', '/drone/camera/camera_info', m, {'fx': float(m.k[0]), 'fy': float(m.k[4])},
          'sensor_msgs/msg/CameraInfo')
- def mission_msg(self,m): record('mission','/sky_sentinel/mission/summary',m,{'mission_id':m.mission_id,'mission_state':m.mission_state,'total_devices':m.total_devices,'completed_devices':m.completed_devices,'abnormal_devices':m.abnormal_devices,'failed_devices':m.failed_devices,'skipped_devices':m.skipped_devices,'report_markdown_path':m.report_markdown_path},'sky_sentinel_msgs/msg/MissionSummary')
+ def mission_msg(self,m):
+  payload = {'mission_id':m.mission_id,'mission_state':m.mission_state,'total_devices':m.total_devices,'completed_devices':m.completed_devices,'abnormal_devices':m.abnormal_devices,'failed_devices':m.failed_devices,'skipped_devices':m.skipped_devices,'report_markdown_path':m.report_markdown_path}
+  record('mission','/sky_sentinel/mission/summary',m,payload,'sky_sentinel_msgs/msg/MissionSummary')
+  if archive is not None and m.mission_id:
+   terminal = str(m.mission_state).upper()
+   if terminal in ('COMPLETED', 'FAILED', 'ABORTED', 'CANCELLED'):
+    archive.finish_mission(m.mission_id, terminal, ros_time=snapshot().get('clock'))
  def mission_state(self,m):
   try: payload=json.loads(m.data)
   except (TypeError,json.JSONDecodeError): payload={'raw':m.data}
@@ -356,6 +362,8 @@ class GatewayNode(BaseNode):
    with manifest.open('x', encoding='utf-8') as handle:
     yaml.safe_dump(config, handle, sort_keys=False)
    req.mission_config_path = str(manifest.resolve())
+   if archive is not None:
+    archive.upsert_mission(req.mission_id, status='RUNNING', source_mode=MODE, ros_time=snapshot().get('clock'), metadata={'target_ids': wanted, 'manifest': str(manifest)})
    self.commands[request_id] = command
    self.pending_plan = None
    with lock:
@@ -552,6 +560,9 @@ class GatewayNode(BaseNode):
   device_type = str(payload.get('device_type') or 'unknown')
   if archive is None:
    raise ControlRejection('archive store is unavailable')
+  # Create the inspection row before attaching media so SQLite's foreign-key
+  # constraint is satisfied for a first capture without a mission record.
+  archive.upsert_inspection(inspection_id, mission_id=mission_id, device_id=device_id, device_type=device_type, status='CAPTURED', result={})
   asset = archive.add_media(jpeg, kind='raw_image', mission_id=mission_id, inspection_id=inspection_id, extension='.jpg', mime_type='image/jpeg', ros_time=source.get('ros_time'), monotonic_ns=int(source.get('received_monotonic', time.monotonic()) * 1e9), frame_id=source.get('frame_id',''), width=meta.get('width'), height=meta.get('height'), metadata={'source_topic': source.get('topic')})
   archive.upsert_inspection(inspection_id, mission_id=mission_id, device_id=device_id, device_type=device_type, status='CAPTURED', result={'asset_id': asset['asset_id']})
   archive.add_event('manual_capture', {'asset_id': asset['asset_id']}, mission_id=mission_id, inspection_id=inspection_id, ros_time=source.get('ros_time'), monotonic_ns=int(time.monotonic_ns()))
@@ -560,7 +571,7 @@ class GatewayNode(BaseNode):
    if not ROS or not self.inspect_client.wait_for_service(timeout_sec=1.0):
     response['inspection'] = {'success': False, 'message': 'perception_service_unavailable'}
    else:
-    request = InspectDevice.Request(); request.inspection_id = inspection_id; request.device_id = device_id; request.expected_device_type = device_type; request.save_artifacts = False; request.output_dir = ''
+    request = InspectDevice.Request(); request.inspection_id = inspection_id; request.device_id = device_id; request.expected_device_type = device_type; request.save_artifacts = True; request.output_dir = str(archive.root / 'perception')
     future = self.inspect_client.call_async(request); deadline = time.monotonic() + 8.0
     while not future.done() and time.monotonic() < deadline: time.sleep(0.02)
     if not future.done():
@@ -568,9 +579,17 @@ class GatewayNode(BaseNode):
     else:
      result = future.result(); msg = result.result
      result_data = {'inspection_id': msg.inspection_id, 'device_id': msg.device_id, 'device_type': msg.device_type, 'detection_status': msg.detection_status, 'device_state': msg.device_state, 'anomaly_type': msg.anomaly_type, 'diagnostic_status': msg.diagnostic_status, 'confidence': float(msg.confidence), 'diagnostic_message': msg.diagnostic_message, 'image_timestamp_sec': float(msg.image_timestamp.sec) + float(msg.image_timestamp.nanosec) * 1e-9}
-     archive.upsert_inspection(inspection_id, mission_id=mission_id, device_id=device_id, device_type=device_type, status='ANOMALY_DETECTED' if msg.device_state == 'ABNORMAL' else 'COMPLETED' if result.success else 'FAILED', result=result_data, diagnostic_status=msg.diagnostic_status, confidence=msg.confidence)
+     detected = msg.detection_status == 'DETECTED' and msg.diagnostic_status in ('NORMAL', 'ANOMALY_SUSPECTED')
+     inspection_status = 'ANOMALY_DETECTED' if msg.device_state == 'ABNORMAL' and detected else 'COMPLETED' if detected else 'FAILED'
+     archive.upsert_inspection(inspection_id, mission_id=mission_id, device_id=device_id, device_type=device_type, status=inspection_status, result=result_data, diagnostic_status=msg.diagnostic_status, confidence=msg.confidence)
      archive.add_detection(inspection_id, result_data, asset['asset_id'])
-     response['inspection'] = {'success': bool(result.success), 'message': result.message, 'result': result_data}
+     annotated_path = Path(getattr(msg, 'annotated_image_path', '') or '')
+     if annotated_path.is_file():
+      annotated = archive.add_media(annotated_path.read_bytes(), kind='annotated_image', mission_id=mission_id, inspection_id=inspection_id, extension='.jpg', mime_type='image/jpeg', ros_time=result_data['image_timestamp_sec'], frame_id=source.get('frame_id', ''), metadata={'source': 'sky_sentinel_perception'})
+      archive.add_event('annotated_image_archived', {'asset_id': annotated['asset_id']}, mission_id=mission_id, inspection_id=inspection_id, ros_time=result_data['image_timestamp_sec'], monotonic_ns=time.monotonic_ns())
+      response['annotated_asset'] = annotated
+     detected = msg.detection_status == 'DETECTED' and msg.diagnostic_status in ('NORMAL', 'ANOMALY_SUSPECTED')
+     response['inspection'] = {'success': bool(result.success and detected), 'message': result.message, 'result': result_data}
   return response
 def snapshot():
  with lock:

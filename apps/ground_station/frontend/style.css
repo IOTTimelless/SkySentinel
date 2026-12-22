@@ -4,3 +4,5 @@
 .wp-edit{grid-template-columns:40px repeat(4,minmax(0,1fr)) 25px 25px}
 #sources{white-space:pre-line;font-family:ui-monospace,monospace;font-size:12px}
 #motion{line-height:1.6}.card pre{overflow:auto;max-height:18rem;font-size:12px;white-space:pre-wrap}
+
+.archive-thumb{width:120px;height:68px;object-fit:contain;background:#050a10;border:1px solid var(--border);margin:5px;}

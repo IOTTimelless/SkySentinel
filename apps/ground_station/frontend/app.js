@@ -51,7 +51,7 @@ function planner() {
       '<pre id="exploration"></pre>')}</div></div>`;
 }
 function archive() {
-  return `<div class="archive-grid">${card(T("巡检设备", "Inspection targets"), '<div id="targets"></div>')}
+  return `<div class="archive-grid">${card(T("巡检设备", "Inspection targets"), '<div id="targets"></div><p id="archive-capture-result" class="caption"></p>')}
     ${card(T("任务状态", "Mission status"), '<pre id="mission"></pre>' + controls("mission", [
       ["START", "启动多设备任务", "Start mission"], ["PAUSE", "暂停", "Pause"],
       ["RESUME", "恢复", "Resume"], ["CANCEL", "取消", "Cancel"],
@@ -131,8 +131,36 @@ async function loadArchive() {
   try {
     const response = await fetch("/api/archive/missions", {signal: AbortSignal.timeout(1500)});
     const data = await response.json();
-    box.innerHTML = (data.missions || []).map(m => `<div class="target-row"><b>${m.mission_id}</b> · ${m.status} · ${m.started_utc}</div>`).join("") || "N/A";
+    box.innerHTML = (data.missions || []).map(m => `<div class="target-row"><button data-open-mission="${m.mission_id}">${m.mission_id}</button> · ${m.status} · ${m.started_utc}</div>`).join("") || "N/A";
+    box.querySelectorAll("[data-open-mission]").forEach(button => button.onclick = () => loadMission(button.dataset.openMission));
   } catch { box.textContent = "N/A"; }
+}
+
+async function loadMission(missionId) {
+  const box = byId("archive-list");
+  try {
+    const response = await fetch(`/api/archive/mission/${encodeURIComponent(missionId)}`, {signal: AbortSignal.timeout(2000)});
+    const mission = await response.json();
+    box.innerHTML = `<button id="archive-back">← ${T('返回任务列表', 'Back to missions')}</button><h3>${mission.mission_id} · ${mission.status}</h3>`;
+    (mission.inspections || []).forEach(item => {
+      const row = document.createElement("div");
+      row.className = "target-row";
+      row.innerHTML = `<b>${item.device_id}</b> · ${item.device_type} · ${item.status} · ${item.diagnostic_status || "N/A"} · ${fmt(Number(item.confidence))}`;
+      (item.media || []).forEach(media => {
+        if (String(media.mime_type || '').startsWith('image/')) {
+          const image = document.createElement('img'); image.className = 'archive-thumb'; image.alt = `${item.device_id} ${media.kind}`;
+          image.src = `/api/archive/media/${encodeURIComponent(media.asset_id)}`; row.appendChild(image);
+        }
+      });
+      if (item.status === 'FAILED' || item.status === 'ANOMALY_DETECTED') {
+        const review = document.createElement('button'); review.textContent = T('人工复核通过', 'Accept review');
+        review.onclick = () => submit('/api/archive/review', {inspection_id: item.inspection_id, reviewer: 'operator', decision: 'ACCEPT', comment: 'Reviewed in GCS'});
+        row.appendChild(review);
+      }
+      box.appendChild(row);
+    });
+    byId('archive-back').onclick = loadArchive;
+  } catch { box.textContent = T('任务详情不可用', 'Mission details unavailable'); }
 }
 
 function addWaypoint(pose) {
@@ -184,6 +212,11 @@ function drawTargets() {
       update();
     };
     row.append(input, document.createTextNode(`${target.device_id} · ${target.device_type}`));
+    const capture = document.createElement('button'); capture.textContent = T('拍照识别', 'Capture & inspect');
+    capture.onclick = event => { event.preventDefault(); submit('/api/payload/capture', {device_id: target.device_id, device_type: target.device_type, inspect: true}, result => {
+      const box = byId('archive-capture-result'); if (box) box.textContent = result.inspection ? `${target.device_id} · ${result.inspection.result?.detection_status || result.inspection.message}` : (result.error || 'capture failed');
+    }); };
+    row.appendChild(capture);
     box.append(row);
   });
 }
