@@ -1,3 +1,26 @@
+## P2-Final Acceptance & Contract Closure (2026-12-23)
+
+- **End-to-end `mission_id` contract**: Appended optional `string mission_id` to `InspectDevice.srv` request and `PerceptionResult.msg`; wired through Mission → Perception → Gateway → SQLite ArchiveStore; removed active-`mission_state` fallback in `gateway.py` (unknown IDs archive with `mission_id=None` + `perception_unknown_mission_id` audit event). Added `tests/gcs/test_perception_correlation.py`.
+- **C++ & runtime hardening**: Added `lifecycle_mutex_` + `shutting_down_` teardown guard in `ground_truth_plugin.cpp` (disconnecting outside mutex first); added validated non-mutating `apply_profile_overrides()` + 5 CLI override flags to `scripts/skysentinel_runtime.py` and `scripts/run_reliability_soak.py`; added `tests/p2/test_fault_and_concurrency.py`.
+- **Full build & test verification**: Rebuilt 8/8 packages (`8.66s`), `INTERFACE_CHECK_OK: True True`, C++ gtest `6/6`, L0 `PASS`, L1 `33/33` files (`189 passed`), L2 `43 passed in 15.13s`.
+- **10-minute isolated KINEMATIC acceptance (`605.1s`, `ROS_DOMAIN_ID=231`, `GCS_PORT=8791`)**:
+  - 3/3 `COMPLETED` auto-inspections: `gcs2_59963c95f1d04c5dae51570d0830e556` (`26.65s`), `gcs2_046e2cb5fdfb4f7fb310234710a74198` (`26.75s`), `gcs2_3f8b036699214b68bf64dcbe1609a001` (`26.71s`).
+  - SQLite: `4` missions (`3 COMPLETED`, `1 ABORTED`), `6` inspections (`null_mission_inspections=[]`), `6` detections, `10` media (`sha256_match=true`), `/api/archive/integrity` `issues=[]`.
+  - Cancel: `gcs2_c28688aa78f649e2a6dc35aabe1df56a` → `ABORTED` in `1.05s`.
+  - Gateway restart: `ids_match=true`, truthful fail-closed `ok=false` after supervisor tore down child stack; clean stop (`NO_OWNED_ORPHANS`).
+  - **60-minute continuous soak**: marked `OUT_OF_SCOPE`.
+
+## P2 Reliability, Concurrency & Observability Hardening (2026-12-23)
+
+- **Live baseline & fault injection (isolated `zone_c` KINEMATIC)**: Startup ready in `10.63s`, idle `/api/health` avg `14.03ms` (P95 `25.66ms`), mission `START` `HTTP 202` in `49.6ms`, `SIGINT` shutdown `13.09s` (`exit_rc=0`, zero orphans), and 3× repeat-cycle leak check (`gazebo` `+0.0 MB`, `overlay` `+0.2 MB`, `gateway` `+0.3 MB`, `tmp_files` `0→0`). Found & fixed missing `--map` pre-spawn timeout bug in `scripts/gcs2_kinematic_start.py`.
+- **Reliability & concurrency fixes**:
+  - `inspection_mission_node.py`: added `self._stop_event`, `stop_worker(timeout=5.0)` invoked from both `destroy_node()` and `main()` `finally:`, and lock-guarded `scheduler`/`state` reads.
+  - `archive_store.py` / `gateway.py`: enabled `PRAGMA busy_timeout=5000`, restricted `finish_mission()` to `ended_utc IS NULL`, added `inspection_mission_id()`, and prevented inactive/stale perception results from attaching to a newer mission (optional `string mission_id` `.msg` contract change deferred awaiting user approval).
+  - C++ RAII & bounds: `ground_truth_plugin.cpp` resets `update_connection_` before publishers/`node_` in `~GroundTruthPlugin()`; `read_tree.cpp` adds `std::isfinite` bounds check (`exit 5`) and early output-stream check (`exit 6`).
+  - Observability & soak runner: `health.py` adds backwards-compatible `reason` field on offline entries; `skysentinel_runtime.py stop()` reports `escalation`; added opt-in `scripts/run_reliability_soak.py` (documented in `tests/README.md`).
+- **Verification**: Independent diff review 0 defects; incremental build `3/3` (`sky_sentinel_mapping`, `sky_sentinel_mission`, `sky_sentinel_gt_plugin`, `30.0s`); C++ gtest `6/6`; L0 `PASS`; L1 clean non-ROS `31/31` files (`179 passed`); L2 `43 passed in 15.00s`; ASan/UBSan on `read_tree.cpp` `0 findings`.
+- **Status note**: **60-minute continuous soak & 3× full auto-inspection loop remain `PARTIAL`** (reusable `scripts/run_reliability_soak.py` ready; short 3× repeat-cycle leak check passed).
+
 ## P1-Final Architecture Hardening (2026-12-23)
 
 - **Snapshot `core/` decoupling**: Replaced ROS duck-typing in `sky_sentinel_mapping/core/snapshot.py` with pure `BinaryOctreeSnapshot` + `save_snapshot_bytes()`; moved `octomap_msgs/Octomap` conversion and default provenance to `ros_interface/octomap_adapter.py`. Retained `motion -> mapping` as a clean acyclic pure-core DAG.

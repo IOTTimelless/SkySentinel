@@ -28,6 +28,26 @@
 - 缺少 `pytest` 或 ROS 2 / Gazebo 依赖时，`scripts/run_tests.sh` 直接返回非零退出码（`3`），**不会静默跳过**。
 - L3 门禁与 L4 授权门禁在未获显式开启时返回非零退出码（`4`）。
 
+## 可选可靠性 / 长稳 Runner（非默认 CI）
+
+[`scripts/run_reliability_soak.py`](../scripts/run_reliability_soak.py) 为显式启用的 KINEMATIC 长稳采样工具（不纳入默认 CI），直接复用 `scripts/skysentinel_runtime.py` 并在每轮采集 `/api/health` 与 `/proc/<pid>` 的 RSS/线程/FD 指标，退出时屏蔽 `SIGINT`/`SIGTERM` 确保清理并输出 JSON 摘要；支持隔离覆盖参数 `--ros-domain-id`、`--gcs-port`、`--gazebo-master-uri`、`--archive-dir`、`--evidence-dir`：
+
+```bash
+python3 scripts/run_reliability_soak.py \
+  --profile zone_c_inspection \
+  --duration-s 300 \
+  --interval-s 10 \
+  --ros-domain-id 231 \
+  --gcs-port 8791 \
+  --gazebo-master-uri http://127.0.0.1:11631 \
+  --archive-dir /tmp/skysentinel_soak/archive \
+  --evidence-dir /tmp/skysentinel_soak/evidence \
+  --runtime-dir /tmp/skysentinel_soak \
+  --output-json /tmp/skysentinel_soak/summary.json
+```
+
+新增 L1 回归测试已纳入 `scripts/run_tests.sh`：`tests/gcs/test_perception_correlation.py`、`tests/p2/test_fault_and_concurrency.py`（当前 L1 共 33 文件 / 189 用例）。
+
 ## 当前已知测试缺口
 
 1. **C++ 单元测试缺失**：由 P0-Final 独立任务补齐 `ament_cmake_gtest` 基线。
