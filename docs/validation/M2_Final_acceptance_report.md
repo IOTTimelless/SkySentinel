@@ -3,7 +3,7 @@
 
 ## 边界与基线
 
-2026-12-15，main / 32ea283 起。见[测试前冻结标准](M2_Final_protocol.md)。在已有 skysentinel-dev 使用 ROS 2 Humble，原工程挂载 ro；测试域 94/97、干净检出 95/98，localhost，Gazebo 端口 11494/11497/11495/11498。没有连接飞控，没有启动 Offboard 或向 FMU 输入发布。M0.6.2 只做单测；此处唯一运动源是 /planning/pos_cmd → M1 运动学驱动 → /set_entity_state。控制器检查发布者数量、GT 和点云时效，记录反馈来自 /get_entity_state，非只读回目标值。
+2026-12-15，main / 32ea283 起。**冻结标准（原 `M2_Final_protocol.md`，已整合）**：A 区两次静止障碍、仿真时间配对（GT 插值 ≤ `0.10 s`）、传感器位置 P95 ≤ `0.03 m` / 5m 内 Visual P95 ≤ `0.062 m` / 0.15m 体素中心 P95 ≤ `0.192 m`、扫掠半径 `0.454 m` / 步长 ≤ `0.03 m` / UNKNOWN 禁行、跟踪峰值 ≤ `0.10 m`、到达 ≤ `0.02 m`、参考速度 ≤ `0.30 m/s`。在已有 skysentinel-dev 使用 ROS 2 Humble，原工程挂载 ro；测试域 94/97、干净检出 95/98，localhost，Gazebo 端口 11494/11497/11495/11498。没有连接飞控，没有启动 Offboard 或向 FMU 输入发布。M0.6.2 只做单测；此处唯一运动源是 /planning/pos_cmd → M1 运动学驱动 → /set_entity_state。控制器检查发布者数量、GT 和点云时效，记录反馈来自 /get_entity_state，非只读回目标值。
 
 沿用 tunnel.bt 作已知三态底图；新增占据来自 /livox/lidar/pointcloud → /cloud_registered → 原 LocalCostVolumeAPF 的 /mode_b/local_cost_points。按实测落格生成增量，不改原 bt。试验窗口围绕插入物，命中后取占据快照，只加不删；没有验证任意地点、连续移动或障碍消失。APF 轨迹由同一原算法对实测注册帧有限积分，不是在线逐拍速度伺服。第一处受阻尝试 R1 有界恢复；第二处 APF 失败后按试验策略走 GlobalReplanManager → DDS worker → 原六层 A*，即便另有局部候选也做全局接管。请求带当前位置、目标和地图版本，响应核对版本、摘要、端点、坐标系及每段净空。故意重复请求并让 worker 实算过期版本，旧包和重复包均不得覆盖活动路径。
 

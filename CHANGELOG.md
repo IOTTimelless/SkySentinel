@@ -1,3 +1,13 @@
+## P3-Final Document Consolidation & Asset Governance (2026-12-23)
+
+- **Restored unique SSE probe**: Restored `scripts/gcs3_sse_probe.py` after verifying `scripts/run_reliability_soak.py` samples `/api/health` rather than `/events` SSE cadence directly.
+- **Consolidated 14 superseded/process Markdown docs** (zero `archive/` dump; unique root causes, failure records, and frozen thresholds merged into canonical final reports):
+  - GCS-3 series (`GCS-3_acceptance_report.md`, `GCS-3_R2_root_cause_analysis.md`, `GCS-3_R2_final_validation.md`, `GCS-3_R3_event_stream_analysis.md`) → `docs/validation/GCS-3_R3_final_validation.md`.
+  - M0.6.1-R1 micro-reports (`M0.6.1-R1_{dry_run,fix,geometry,localization,px4_safety}_report.md`) → `docs/validation/M0.6.1-R2_localization_root_cause.md`.
+  - Frozen protocol stubs (`M2_Final_protocol.md`, `M3_protocol.md`) → `M2_Final_acceptance_report.md` / `M3_acceptance_report.md`.
+  - Superseded governance snapshots (`docs/development/documentation_audit.md`, `docs/development/repository_cleanup_report.md`, `docs/validation/V1.0_documentation_governance_report.md`).
+- **SHA-256 evidence index & P4 release plan**: Expanded `docs/validation/evidence_index.md` with exact size, SHA-256, and reproduction method for all 8 MP4 + 2 PDF assets (`93.92 MiB` retained in Git; no `gh` CLI or Release authorization yet).
+
 ## P3 Repository Governance & Documentation Slimming (2026-12-23)
 
 - **Removed legacy Mission skeleton & duplicate configs**: Deleted `mission_orchestrator_node.py`, `launch/mission.launch.py`, `config/mission_default.yaml`, its `setup.py` entry, unreferenced `config/m061r1/px4_safety.json`, and duplicate `config/m061r2/px4_safety_policy.json` (SSOT: `drone_ws/src/sky_sentinel_motion/config/px4_safety_policy.json`); updated `tests/p1/test_runtime_config.py` to validate the SSOT directly.

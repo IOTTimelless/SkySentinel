@@ -48,3 +48,9 @@ returned_home=true
 GCS-3 在 KINEMATIC 仿真范围内达到关闭条件。R2 已提供三轮真实 T2→T1 自动巡检通过证据，R3 提供真实浏览器创建任务、实时状态、异常识别、人工复核、报告入口、录像归档和动态 RGB 采样证据。本轮保留的两次失败运行分别为 `endpoint outside safe volume` 和 `path_timeout:45.0s`，没有覆盖已通过的基线，也没有被写成成功。
 
 最终状态：**PASS（KINEMATIC）**。PX4 SITL、ARM、Offboard、真实飞行和动力学飞行验收仍不在本阶段范围内。
+
+## 历史轮次与根因汇总（R1 → R2 → R3，已整合）
+
+- **GCS-3-R1（`BLOCKED`）**：完成 SQLite 档案核心、真实 RGB 拍照/录像、SHA-256 完整性、人工复核与 Gateway 重启恢复；但自动 T2→T1 巡检因 `endpoint outside safe volume` 阻塞，且 60 秒采样中相机 `54/60` 在线、浏览器 8765 未映射。
+- **GCS-3-R2（根因修复 + 3× T2→T1 `PASS`）**：根因为地图快照与任务场景错配——R1 误用 Zone A 探索快照 `docs/validation/m3/r18/snapshot.bt`（净空 `-0.454 m`），切换回 Zone C `config/maps/zone_c/tunnel.bt` 后 home/T2/T1 净空分别为 `1.1332 / 0.9365 / 1.0109 m`。`scripts/gcs2_kinematic_start.py` 新增 `--mission-config` 统一向 Mission 与 Gateway 下发清单。
+- **GCS-3-R3（事件流与标注图归档）**：`scripts/gcs3_local_proxy.py` 负责宿主回环 TCP → 容器代理及子进程生命周期，`scripts/gcs3_sse_probe.py` 测量 `/events` 10 分钟稳定性（2271 events / `600.27 s` / max `0.587 s`）；修复 Mission 级 Perception 回调缺失 `annotated_image_path` 入库 `media_assets` 的缺口，并保留失败运行（`endpoint outside safe volume` 与 `path_timeout:45.0s`）。
