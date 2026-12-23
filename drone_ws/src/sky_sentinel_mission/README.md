@@ -25,13 +25,13 @@ Mission (sky_sentinel_mission)
 
 ```text
 sky_sentinel_mission/
-├── config/                    # mission_default.yaml, inspection_mission_default.yaml, sitl_inspection_mission.yaml
-├── launch/                    # mission.launch.py, inspection_mission.launch.py, skysentinel_full_system.launch.py
+├── config/                    # inspection_mission_default.yaml, sitl_inspection_mission.yaml
+├── launch/                    # inspection_mission.launch.py, skysentinel_full_system.launch.py
 ├── rviz/                      # skysentinel_full_mission.rviz
 └── sky_sentinel_mission/
     ├── core/                  # 零 ROS 依赖：lifecycle.py, inspection_models.py, inspection_scheduler.py, observation_planner.py, report_generator.py
     ├── application/           # inspection_executor.py (DeviceInspectionExecutor, InspectionMissionEngine)
-    └── ros_interface/         # mission_orchestrator_node.py, inspection_mission_node.py, visualizer.py
+    └── ros_interface/         # inspection_mission_node.py, visualizer.py
 ```
 
 ## 4. 核心业务流程
@@ -43,7 +43,7 @@ sky_sentinel_mission/
 
 ## 5. 对外接口
 
-- **Executables**：`mission_orchestrator_node`、`inspection_mission_node`
+- **Executables**：`inspection_mission_node`
 - **Services**：`/sky_sentinel/mission/trigger`（`sky_sentinel_msgs/srv/TriggerMission`）
 - **Publishes**：`/sky_sentinel/mission/summary`（`sky_sentinel_msgs/msg/MissionSummary`）、RViz 态势覆盖层
 

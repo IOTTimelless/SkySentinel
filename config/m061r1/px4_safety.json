@@ -1,8 +1,0 @@
-{
-  "enabled": false,
-  "apply_on_start": false,
-  "source_version": "v1.14.3-dirty; runtime binary version unverified",
-  "observed_static_run": {"COM_OF_LOSS_T": 1.0, "COM_OBL_RC_ACT": 0, "COM_POSCTL_NAVL": 0, "EKF2_EV_CTRL": 11, "NAV_RCL_ACT": 2, "NAV_DLL_ACT": 0},
-  "proposed_parameters": {"COM_OF_LOSS_T": null, "COM_OBL_RC_ACT": null, "COM_POSCTL_NAVL": null, "NAV_RCL_ACT": null, "NAV_DLL_ACT": null},
-  "reason": "No automatic writes: failure-action choices and position/RC availability have not been verified in the running target. Historical observations are not desired settings."
-}

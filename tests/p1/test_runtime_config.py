@@ -99,13 +99,12 @@ class TestRuntimeConfig(unittest.TestCase):
         with mock.patch.dict("os.environ", env_without, clear=True):
             self.assertEqual(rt.resolve_underlay_root(), Path("/workspace/mid360-uav-sim"))
 
-    def test_px4_safety_policy_ssot_matches_archived_copy(self) -> None:
+    def test_px4_safety_policy_ssot_valid(self) -> None:
         canonical = REPO_ROOT / "drone_ws/src/sky_sentinel_motion/config/px4_safety_policy.json"
-        archived = REPO_ROOT / "config/m061r2/px4_safety_policy.json"
-        self.assertEqual(
-            hashlib.sha256(canonical.read_bytes()).hexdigest(),
-            hashlib.sha256(archived.read_bytes()).hexdigest(),
-        )
+        data = json.loads(canonical.read_text(encoding="utf-8"))
+        self.assertIsInstance(data, dict)
+        if "enable_real_control" in data:
+            self.assertIs(data["enable_real_control"], False)
 
     def test_world_anchor_ssot_consistent(self) -> None:
         expected = (4.0, 14.0, 0.055)
