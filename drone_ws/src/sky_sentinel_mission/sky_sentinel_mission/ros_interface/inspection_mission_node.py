@@ -2,7 +2,7 @@
 import json
 import math
 from pathlib import Path
-from threading import Lock
+from threading import Lock, Thread
 import time
 from typing import List, Optional, Tuple
 
@@ -112,6 +112,7 @@ class InspectionMissionNode(Node):
 
         self._lock = Lock()
         self._mission_active = False
+        self._mission_thread: Optional[Thread] = None
         self._cb_group = ReentrantCallbackGroup()
         self._current_pose: Optional[Tuple[float, float, float, float]] = None
         self._latest_motion_status: Optional[MotionStatus] = None
@@ -187,6 +188,7 @@ class InspectionMissionNode(Node):
         while not fut.done() and time.monotonic() < deadline:
             time.sleep(0.02)
         if not fut.done():
+            self._motion_cmd_client.remove_pending_request(fut)
             return False, f'motion_command_timeout:{command}'
         resp = fut.result()
         return bool(resp.accepted), str(resp.message)
@@ -286,6 +288,7 @@ class InspectionMissionNode(Node):
         while not fut.done() and time.monotonic() < req_deadline:
             time.sleep(0.02)
         if not fut.done():
+            self._motion_exec_client.remove_pending_request(fut)
             return False, 'execute_path_call_timeout'
         resp = fut.result()
         if not resp.accepted:
@@ -358,7 +361,10 @@ class InspectionMissionNode(Node):
         wait_deadline = time.monotonic() + 10.0
         while not fut.done() and time.monotonic() < wait_deadline:
             time.sleep(0.02)
-        resp = fut.result() if fut.done() else None
+        if not fut.done():
+            self._perc_client.remove_pending_request(fut)
+            return PerceptionSnapshot(success=False, inspection_id=inspection_id, diagnostic_message='perception_service_timeout')
+        resp = fut.result()
         if resp is None:
             return PerceptionSnapshot(success=False, inspection_id=inspection_id, diagnostic_message='perception_service_timeout')
         r = resp.result
@@ -624,30 +630,51 @@ class InspectionMissionNode(Node):
                 response.current_state = self._mission_state
                 return response
             with self._lock:
-                if self._mission_active:
+                if self._mission_active or (self._mission_thread is not None and self._mission_thread.is_alive()):
                     response.accepted = False
                     response.message = 'mission_already_running'
                     response.current_state = self._mission_state
                     return response
                 self._mission_active = True
-            out_dir = Path(str(self.get_parameter('output_dir').value))
-            try:
-                report, _ = self.run_mission_from_config(cfg_path, out_dir)
-                response.accepted = True
-                response.message = f'mission_{report.mission_state.lower()}'
-                response.current_state = report.mission_state
-            except Exception as exc:
-                self._mission_state = 'FAILED'
-                response.message = f'mission_failed:{exc}'
-                response.current_state = self._mission_state
-            finally:
-                with self._lock:
-                    self._mission_active = False
+                self._mission_state = 'INSPECTING'
+                out_dir = Path(str(self.get_parameter('output_dir').value))
+                worker = Thread(
+                    target=self._run_mission_worker,
+                    args=(cfg_path, out_dir),
+                    name='sky_sentinel_mission_worker',
+                    daemon=False,
+                )
+                self._mission_thread = worker
+            worker.start()
+            response.accepted = True
+            response.message = 'mission_started'
+            response.current_state = 'INSPECTING'
             return response
         response.accepted = False
         response.message = f'unsupported_command: {cmd}'
         response.current_state = self._mission_state
         return response
+
+    def _run_mission_worker(self, cfg_path: Path, out_dir: Path) -> None:
+        try:
+            self.run_mission_from_config(cfg_path, out_dir)
+        except Exception as exc:
+            self._mission_state = 'FAILED'
+            self.get_logger().error(f'mission_failed:{exc}')
+        finally:
+            with self._lock:
+                self._mission_active = False
+                self._mission_thread = None
+
+    def destroy_node(self):
+        with self._lock:
+            scheduler = self._active_scheduler
+            worker = self._mission_thread
+        if scheduler is not None:
+            scheduler.cancel()
+        if worker is not None and worker.is_alive():
+            worker.join(timeout=5.0)
+        return super().destroy_node()
 
 
 def main(args=None) -> None:
