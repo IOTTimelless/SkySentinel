@@ -11,7 +11,7 @@ from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
 from std_srvs.srv import Trigger
 
-from ..core.snapshot import save_snapshot
+from .octomap_adapter import save_octomap_msg
 
 
 class MapSnapshotNode(Node):
@@ -57,7 +57,7 @@ class MapSnapshotNode(Node):
             result = future.result()
             if result is None:
                 raise RuntimeError("empty octomap_binary response")
-            meta = save_snapshot(
+            meta = save_octomap_msg(
                 result.map,
                 out_path,
                 world_from_map_xyz=self._world_xyz,

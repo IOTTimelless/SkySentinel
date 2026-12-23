@@ -1,6 +1,7 @@
 """SkySentinel mapping: transforms, tri-state voxel map, EDT clearance, and versioned snapshots."""
 from .core import (
     AlignmentResult,
+    BinaryOctreeSnapshot,
     CELL_FREE,
     CELL_OCCUPIED,
     CELL_UNKNOWN,
@@ -34,7 +35,7 @@ from .core import (
     ned_frd_to_enu_flu_quat,
     ned_to_enu_pos,
     pose,
-    save_snapshot,
+    save_snapshot_bytes,
     stable_anchor,
     transform_point,
     verify_snapshot_metadata,
@@ -42,6 +43,7 @@ from .core import (
 
 __all__ = [
     'AlignmentResult',
+    'BinaryOctreeSnapshot',
     'CELL_FREE',
     'CELL_OCCUPIED',
     'CELL_UNKNOWN',
@@ -75,7 +77,7 @@ __all__ = [
     'ned_frd_to_enu_flu_quat',
     'ned_to_enu_pos',
     'pose',
-    'save_snapshot',
+    'save_snapshot_bytes',
     'stable_anchor',
     'transform_point',
     'verify_snapshot_metadata',

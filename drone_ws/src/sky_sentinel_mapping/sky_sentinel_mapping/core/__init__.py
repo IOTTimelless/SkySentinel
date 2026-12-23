@@ -1,6 +1,6 @@
 """Core mapping algorithms: transforms, time alignment, tri-state volume, geometry, and snapshots."""
 from .geometry import aabb, audit, compose, gap, geometry_half, pose
-from .snapshot import save_snapshot, verify_snapshot_metadata
+from .snapshot import BinaryOctreeSnapshot, save_snapshot_bytes, verify_snapshot_metadata
 from .time_align import AlignmentResult, SeriesAudit, align_by_sim_timestamp, audit_timestamps
 from .transforms import (
     C_ENU_TO_NED,
@@ -34,6 +34,7 @@ from .world_math import anchor_from_sample, stable_anchor
 
 __all__ = [
     'AlignmentResult',
+    'BinaryOctreeSnapshot',
     'CELL_FREE',
     'CELL_OCCUPIED',
     'CELL_UNKNOWN',
@@ -67,7 +68,7 @@ __all__ = [
     'ned_frd_to_enu_flu_quat',
     'ned_to_enu_pos',
     'pose',
-    'save_snapshot',
+    'save_snapshot_bytes',
     'stable_anchor',
     'transform_point',
     'verify_snapshot_metadata',

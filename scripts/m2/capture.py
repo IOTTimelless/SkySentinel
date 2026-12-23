@@ -6,7 +6,7 @@ from pathlib import Path
 import rclpy
 from octomap_msgs.srv import GetOctomap
 
-from sky_sentinel_mapping.core.snapshot import save_snapshot
+from sky_sentinel_mapping.ros_interface.octomap_adapter import save_octomap_msg
 
 
 def main():
@@ -25,7 +25,7 @@ def main():
         rclpy.spin_until_future_complete(node, future, timeout_sec=10)
         if not future.done() or future.result() is None:
             raise TimeoutError("octomap_binary did not respond")
-        save_snapshot(future.result().map, args.output)
+        save_octomap_msg(future.result().map, args.output)
     finally:
         node.destroy_node()
         rclpy.shutdown()

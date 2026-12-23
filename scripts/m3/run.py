@@ -21,7 +21,7 @@ from octomap_msgs.srv import GetOctomap
 from ament_index_python.packages import get_package_prefix
 from visualization_msgs.msg import Marker
 
-from sky_sentinel_mapping.core.snapshot import save_snapshot
+from sky_sentinel_mapping.ros_interface.octomap_adapter import save_octomap_msg
 from sky_sentinel_mapping.core.volume import RADIUS
 from sky_sentinel_mission.core.lifecycle import MissionLifecycle
 from sky_sentinel_mission.ros_interface.visualizer import publish_mission_overlay as show
@@ -92,7 +92,7 @@ class Mission(Trial):
             elif future.result() is not None:
                 msg=future.result().map
                 if abs(self.clock-stamp(msg))<=.6:
-                    self.compute(save_snapshot,msg,path)
+                    self.compute(save_octomap_msg,msg,path)
                     return
             self.event('snapshot_retry',attempt=attempt+1,name=path.name)
         raise RuntimeError('MAP_CAPTURE_FAILED')
