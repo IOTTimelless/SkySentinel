@@ -1,0 +1,90 @@
+{
+  "timestamp_wall_elapsed_s": 181.26,
+  "sim_time_s": 174.0,
+  "enable_real_control": false,
+  "triggered": false,
+  "terminated": false,
+  "handover_pending": false,
+  "termination_reason": "NONE",
+  "termination_detail": "",
+  "counts": {
+    "odom": 3448,
+    "cloud_registered": 1343,
+    "sdf_map_local": 3570,
+    "bspline": 0,
+    "pos_cmd": 0
+  },
+  "active_frontier_clusters": 6,
+  "active_frontier_cells": 2156,
+  "last_pos_cmd_speed_mps": 0.0,
+  "last_pos_cmd_flag": 0,
+  "latest_odom_world": [
+    4.0,
+    14.0,
+    1.505
+  ],
+  "isolation_audit": {
+    "ok": true,
+    "enable_real_control": false,
+    "px4_control_publishers": {
+      "/fmu/in/offboard_control_mode": 0,
+      "/fmu/in/trajectory_setpoint": 0,
+      "/fmu/in/vehicle_command": 0
+    },
+    "conflicting_nodes": [],
+    "reasons": []
+  },
+  "coverage": {
+    "covered_2d_cells": 166,
+    "total_box_2d_cells": 180,
+    "covered_area_m2": 41.5,
+    "total_box_area_m2": 45.0,
+    "coverage_ratio": 0.9222,
+    "occupied_3d_voxels": 280,
+    "occupied_volume_m3": 4.375,
+    "path_length_m": 0.0,
+    "elapsed_s": 181.26,
+    "efficiency_m2_per_s": 0.229,
+    "efficiency_m2_per_m": 0.0,
+    "visited_zones": [
+      "A"
+    ],
+    "zone_coverage": {
+      "A": {
+        "name": "takeoff_landing",
+        "covered_area_m2": 25.0,
+        "box_zone_area_m2": 25.0,
+        "coverage_ratio": 1.0,
+        "robot_samples": 3448
+      },
+      "B": {
+        "name": "main_corridor",
+        "covered_area_m2": 16.0,
+        "box_zone_area_m2": 16.0,
+        "coverage_ratio": 1.0,
+        "robot_samples": 0
+      }
+    }
+  },
+  "history": {
+    "trajectory_count": 0,
+    "unique_traj_ids": [],
+    "unique_target_zones": [],
+    "zone_transitions": [
+      {
+        "timestamp_s": 0.064,
+        "from_zone": "INIT",
+        "to_zone": "A",
+        "world_xyz": [
+          4.0,
+          14.0,
+          1.505
+        ]
+      }
+    ],
+    "frontier_snapshot_count": 32411,
+    "max_active_frontier_clusters": 7,
+    "trajectories": [],
+    "events": []
+  }
+}

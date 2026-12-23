@@ -1,0 +1,63 @@
+{
+  "generated_utc": "2026-12-23T02:35:00Z",
+  "scope": "current owned Mode A Underlay shutdown observation",
+  "safety_boundary": {
+    "profile": "KINEMATIC",
+    "px4_started": false,
+    "arm_or_offboard": false,
+    "underlay_modified": false,
+    "process_ownership": "instance launched by this validation run only"
+  },
+  "runtime": {
+    "ros_domain_id": 229,
+    "command": "source scripts/env.sh && python3 scripts/gcs2_kinematic_start.py --no-gateway --log-dir /tmp/gcs4-underlay-shutdown-20261223 --exploration --spawn-world 4.0 14.0 1.505",
+    "container": "skysentinel-dev",
+    "container_project": "/workspace/SkySentinel",
+    "underlay": "/workspace/mid360-uav-sim",
+    "run_log_dir_in_container": "/tmp/gcs4-underlay-shutdown-20261223",
+    "ros_launch_log_dir_in_container": "/home/sim/.ros/log/2026-12-23-02-30-19-879475-71285b7c256c-71285b7c256c-755026",
+    "sigint_observed_utc_window": "2026-12-23T02:30Z..2026-12-23T02:31Z"
+  },
+  "exit_observation": {
+    "fuel_input_bridge": {
+      "exit_code": -2,
+      "clean_exit": false,
+      "evidence": "container launch output and python3_754831_1797992919892.log.gz"
+    },
+    "exploration_supervisor": {
+      "exit_code": -2,
+      "clean_exit": false,
+      "evidence": "container launch output"
+    },
+    "exploration_node": {
+      "exit_code": 0,
+      "clean_exit": true,
+      "evidence": "container launch output and exploration_node_754835_1797992919482.log.gz"
+    },
+    "waypoint_generator": {
+      "exit_code": -6,
+      "clean_exit": false,
+      "evidence": "container launch output and waypoint_generator_755029_1797993020002.log.gz"
+    },
+    "traj_server": {
+      "exit_code": -11,
+      "clean_exit": false,
+      "evidence": "container launch output and traj_server_755033_1797993020002.log.gz"
+    }
+  },
+  "observed_errors": [
+    "fuel_input_bridge raised KeyboardInterrupt during SIGINT cleanup",
+    "exploration_supervisor raised KeyboardInterrupt during destroy_node()",
+    "waypoint_generator triggered __pthread_tpp_change_priority assertion",
+    "traj_server emitted Fast DDS cleanup errors and segmentation fault"
+  ],
+  "evidence_files": [
+    "underlay_shutdown_owned_run_20261223/exploration.json",
+    "underlay_shutdown_owned_run_20261223/mode_a_exploration.log.gz",
+    "underlay_shutdown_owned_run_20261223/ros_log/python3_754831_1797992919892.log.gz",
+    "underlay_shutdown_owned_run_20261223/ros_log/exploration_node_754835_1797992919482.log.gz",
+    "underlay_shutdown_owned_run_20261223/ros_log/waypoint_generator_755029_1797993020002.log.gz",
+    "underlay_shutdown_owned_run_20261223/ros_log/traj_server_755033_1797993020033.log.gz"
+  ],
+  "conclusion": "Current owned Mode A run reproduced shutdown-time Underlay faults. This is evidence of an unresolved lifecycle defect, not a PASS result. SkySentinel Overlay did not modify the Underlay."
+}

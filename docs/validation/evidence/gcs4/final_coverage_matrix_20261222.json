@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-12-23T02:30:00Z",
+  "generated_utc": "2026-12-23T02:35:00Z",
   "scope": "GCS-4 KINEMATIC acceptance audit",
   "status": "PARTIAL",
   "items": [
@@ -141,9 +141,10 @@
       "id": "underlay_shutdown_evidence",
       "status": "PARTIAL",
       "evidence": [
-        "underlay_exit_analysis_20261223.json"
+        "underlay_exit_analysis_20261223.json",
+        "underlay_shutdown_owned_run_20261223.json"
       ],
-      "note": "Historical Zone A shutdown logs prove fuel_input_bridge exit 1 and waypoint_generator/traj_server exit -11 after SIGINT. Current Zone C KINEMATIC does not launch these nodes, so current exit behavior remains unobserved."
+      "note": "Historical Zone A logs and a current owned Mode A run both show shutdown-time Underlay faults. The current run observed fuel_input_bridge and exploration_supervisor exit -2, waypoint_generator exit -6, and traj_server exit -11 after SIGINT. The item remains PARTIAL because the lifecycle defect is reproduced and unresolved."
     },
     {
       "id": "storage_failure_matrix",

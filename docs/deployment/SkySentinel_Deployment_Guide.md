@@ -55,7 +55,7 @@ python3 scripts/gcs2_loopback.py --port 18765 --gateway-port 8769
 
 Open `http://127.0.0.1:18765/` in a browser. The proxy binds only to host loopback and does not expose ROS or the Gateway outside the machine. Historical GCS2/GCS3 instances are not adopted or stopped by this entry point.
 
-The browser and Gateway were verified with a real KINEMATIC instance. The current GCS-4 evidence remains `PARTIAL / IN PROGRESS` because historical Underlay shutdown behavior is only partially represented by current owned-runtime evidence. Browser-visible archive initialization failure and same-port Gateway recovery are covered.
+The browser and Gateway were verified with a real KINEMATIC instance. The current GCS-4 evidence remains `PARTIAL / IN PROGRESS` because a current owned Mode A run reproduced unresolved Underlay shutdown faults. Browser-visible archive initialization failure and same-port Gateway recovery are covered.
 
 ## Readiness and browser verification
 
@@ -141,4 +141,4 @@ For Zone C, run the preflight and start commands above, wait for the JSON state 
 
 ## Demonstration boundary
 
-The current GCS-4 evidence is `PARTIAL / IN PROGRESS`. Zone A exploration and handover, Zone C inspection, recovery tests, KINEMATIC archive evidence, three continuous browser demonstrations, a real isolated `EROFS` active-write probe, and a 3600-second integrated moving workload are recorded. Historical Underlay shutdown behavior remains only partially represented by current owned-runtime evidence. PX4, ARM, Offboard, and physical flight are outside this deployment guide's verified scope.
+The current GCS-4 evidence is `PARTIAL / IN PROGRESS`. Zone A exploration and handover, Zone C inspection, recovery tests, KINEMATIC archive evidence, three continuous browser demonstrations, a real isolated `EROFS` active-write probe, and a 3600-second integrated moving workload are recorded. The current owned Mode A shutdown evidence reproduces unresolved Underlay lifecycle faults. PX4, ARM, Offboard, and physical flight are outside this deployment guide's verified scope.
