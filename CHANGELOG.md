@@ -1,3 +1,12 @@
+## P0-Final Quality Baseline Closure (2026-12-23)
+
+- Aligned `.github/workflows/consistency.yml` with `./scripts/run_tests.sh --tier L0` and `--tier L1` (27 files / 151 tests, 12 subtests in clean non-ROS venv); remote GitHub Actions remains `PENDING` until pushed.
+- Fixed L2 `ModuleNotFoundError: No module named 'recovery'` in `scripts/m2final/trial.py` (now imports `sky_sentinel_navigation.core.bounded_recovery.recover`); full L2 suite passes (`36 passed in 9.56s`).
+- Wired `scripts/run_tests.sh --tier L3` to `scripts/skysentinel_runtime.py` and verified an isolated headless `zone_c` KINEMATIC regression (`healthy=true`, 10 online sources, clean `SIGINT` exit `0`, zero orphans).
+- Added the first C++ `ament_cmake_gtest` baseline in `sky_sentinel_mapping` (`test/test_read_tree.cpp`, `colcon test-result`: 6 tests, 0 failures).
+- Recorded `UAV Simulation.tar.xz` size (`1913224292` bytes), SHA-256 (`bfdbd0d76783765d74547fce2f2224192250421bfa5345836f764b5314daa29a`), `UAV_ENV_RECORD/` pinned commits, and patch forward/re-apply/reverse idempotency checks in `dependencies/`.
+- Parameterized hardcoded `mid360.csv` path in `scripts/m0_5_start.py` via `SKY_SENTINEL_MID360_SCAN_MODE_CSV`; deferred `core/volume.py` lazy `nav_msgs` adapter decoupling to P1.
+
 ## P0 Engineering Quality Baseline & Reproducibility (2026-12-23)
 
 - **CI 与纯 Python L1 测试修复**：将 `sky_sentinel_mapping/core/volume.py` 顶层 `nav_msgs.msg.OccupancyGrid` 导入下移至 `Volume.layers()`，解除 `core/` 的 ROS 2 导入泄漏；将 `tests/m061r1/test_alignment.py` 从已删除的 `analyze_static.interp` 迁移至现存 `sky_sentinel_mapping.core.time_align.align_by_sim_timestamp`；将 `.github/workflows/consistency.yml` 中 `actions/checkout` 升至 `@v5`、`actions/setup-python` 升至 `@v6`。隔离无 ROS 干净 Python 3.10 venv 实测 `static` exit `0`、`pure-python-tests` `15/15` 通过（77 passed）。远端 GitHub Actions 状态在推送前仍为 **`PENDING`**。

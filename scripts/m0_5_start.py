@@ -190,7 +190,11 @@ def preflight():
     check_processes()
     for port, kind in ((11345, socket.SOCK_STREAM), (4560, socket.SOCK_STREAM), (8888, socket.SOCK_DGRAM), (14560, socket.SOCK_DGRAM), (14580, socket.SOCK_DGRAM), (14280, socket.SOCK_DGRAM), (13030, socket.SOCK_DGRAM), (18570, socket.SOCK_DGRAM)):
         check_port(port, kind)
-    paths = [OLD/'PX4-Autopilot/build/px4_sitl_default/bin/px4', OLD/'PX4-Autopilot/build/px4_sitl_default/etc/init.d-posix/rcS', OLD/'PX4-Autopilot/Tools/simulation/gazebo-classic/sitl_gazebo-classic/models/iris_mid360/iris_mid360.sdf', OLD/'mid360_gazebo11_ws/install/livox_laser_simulation/lib/liblivox_laser_gpu_simulation.so', Path('/home/sim/mid360_gazebo11_ws/install/livox_laser_simulation/share/livox_laser_simulation/scan_mode/mid360.csv'), PROJECT/'drone_ws/install/sky_sentinel_gt_plugin/lib/libsky_sentinel_ground_truth.so']
+    scan_mode_csv = Path(os.environ.get(
+        'SKY_SENTINEL_MID360_SCAN_MODE_CSV',
+        str(OLD / 'mid360_gazebo11_ws/install/livox_laser_simulation/share/livox_laser_simulation/scan_mode/mid360.csv'),
+    ))
+    paths = [OLD/'PX4-Autopilot/build/px4_sitl_default/bin/px4', OLD/'PX4-Autopilot/build/px4_sitl_default/etc/init.d-posix/rcS', OLD/'PX4-Autopilot/Tools/simulation/gazebo-classic/sitl_gazebo-classic/models/iris_mid360/iris_mid360.sdf', OLD/'mid360_gazebo11_ws/install/livox_laser_simulation/lib/liblivox_laser_gpu_simulation.so', scan_mode_csv, PROJECT/'drone_ws/install/sky_sentinel_gt_plugin/lib/libsky_sentinel_ground_truth.so']
     missing = [str(p) for p in paths if not p.is_file()]
     if missing:
         raise RuntimeError('Missing resources: ' + ', '.join(missing))

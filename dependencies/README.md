@@ -11,8 +11,12 @@
 
 **真实来源状态（如实记录，不编造 commit）：**
 
-- `/data/workspace/mid360-uav-sim` **不是 Git 仓库**（无 `.git` / remote / commit），由归档 `UAV Simulation.tar.xz`（1.8G）解压得到。
-- 仅 `PX4-Autopilot/` 具备独立 Git 历史（tag `v1.14.3`，commit `1dacb4cdef`）。
+- `/data/workspace/mid360-uav-sim` **不是 Git 仓库**（无 `.git` / remote / commit），由本地迁移归档 `UAV Simulation.tar.xz` 解压得到（归档本身的远端来源 URL 未知）：
+  - 文件大小：`1913224292` bytes（1.8G）
+  - 修改时间：`2026-12-01 15:16:00 +0800`
+  - SHA-256：`bfdbd0d76783765d74547fce2f2224192250421bfa5345836f764b5314daa29a`
+- `UAV_ENV_RECORD/`（2026-11-03 迁移快照）记录了若干干净子仓的精确 commit（见 `versions.yaml` 的 `uav_env_record_pinned_commits_20261103`：`gazebo_enway`、`sdformat9`、`livox_sdk2`、`livox_ros_driver2`、`nlopt`、`px4_msgs`），以及 `apt_packages.txt` / `python_packages.txt` / `os-release.txt` / `kernel.txt`。
+- 仅 `PX4-Autopilot/` 具备独立 Git 历史（tag `v1.14.3`，commit `1dacb4cdef2d7145754fc788fa8dc482eed74b40`，且含迁移快照记录的本地修改/删除文件）；`Micro-XRCE-DDS-Agent-v2.4.2` 与 `drone_ws/src/` 本地包均为无 Git 历史拷贝。
 - Python 依赖当前为 `unpinned`（`versions.yaml` 仅记录容器内实测版本）。
 - `skysentinel-dev` 容器（镜像 `mid360-uav-sim:humble-jammy`，`sha256:6d761b365c531d82ac71dc806bb14e0579a032494e8b4e386e2c579f058413c8`）将 `/workspace/mid360-uav-sim` 以 **只读（ro）** 方式挂载。
 
@@ -28,11 +32,19 @@
 
 ### 在全新/未打补丁的 Underlay 上应用与增量重建
 
-1. **校验补丁（dry-run，不修改源文件）：**
+1. **前置检查与幂等性判定（dry-run，不修改源文件）：**
+
+   - 未打补丁副本执行 `patch --batch --forward -p1` → 返回 `0`（已于 `/tmp` 副本验证全部 3 个补丁通过）。
+   - 已打补丁副本再次执行 `patch --dry-run --batch --forward -p1` → **不会静默覆盖**，返回 `1` 并提示 `Reversed (or previously applied) patch detected! Skipping patch.`。
+   - 已打补丁副本执行 `patch --dry-run --batch --reverse -p1` → 返回 `0`，可据此确认补丁已生效：
 
    ```bash
    for p in /data/workspace/SkySentinel/dependencies/patches/*.patch; do
-     patch --dry-run -p1 -d /data/workspace/mid360-uav-sim < "$p"
+     if patch --dry-run --batch --reverse -p1 -d /data/workspace/mid360-uav-sim < "$p" >/dev/null 2>&1; then
+       echo "ALREADY APPLIED: $p"
+     else
+       patch --dry-run --batch --forward -p1 -d /data/workspace/mid360-uav-sim < "$p"
+     fi
    done
    ```
 
@@ -40,7 +52,7 @@
 
    ```bash
    for p in /data/workspace/SkySentinel/dependencies/patches/*.patch; do
-     patch -p1 -d /data/workspace/mid360-uav-sim < "$p"
+     patch --batch --forward -p1 -d /data/workspace/mid360-uav-sim < "$p"
    done
    ```
 

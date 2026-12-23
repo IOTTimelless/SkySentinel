@@ -30,17 +30,37 @@ simulation:
   gazebo_classic: "11.10.2"
   px4:
     tag: v1.14.3
-    commit: 1dacb4cdef
+    commit: 1dacb4cdef2d7145754fc788fa8dc482eed74b40
     source_path: /data/workspace/mid360-uav-sim/PX4-Autopilot
   micro_xrce_dds_agent:
     version: v2.4.2
+    vcs_status: unversioned_copy_in_archive
     source_path: /data/workspace/mid360-uav-sim/Micro-XRCE-DDS-Agent-v2.4.2
-  livox_sdk2:
-    source_path: /data/workspace/mid360-uav-sim/Livox-SDK2
-  gazebo_enway:
-    source_path: /data/workspace/mid360-uav-sim/gazebo_enway
-  sdformat9:
-    source_path: /data/workspace/mid360-uav-sim/sdformat9
+  uav_env_record_pinned_commits_20261103:
+    source: /data/workspace/mid360-uav-sim/UAV_ENV_RECORD/REDOWNLOAD_EXACT_VERSIONS.txt
+    gazebo_enway:
+      url: https://github.com/enwaytech/gazebo.git
+      branch: devel-enway
+      commit: dd974c32d2fb6435e224aa6947b7a4c65159cea9
+    sdformat9:
+      url: https://github.com/gazebosim/sdformat.git
+      branch: sdf9
+      commit: 9ee2d4f39691eef6b7c66a68ec195f15751e03b1
+    livox_sdk2:
+      url: https://github.com/Livox-SDK/Livox-SDK2.git
+      branch: master
+      commit: c0796f04c143143899c87a773d9f6b7136453c0b
+    livox_ros_driver2:
+      url: https://github.com/Livox-SDK/livox_ros_driver2.git
+      branch: master
+      commit: 21445540f0d100dc86a6947b7a4c65159cea9
+    nlopt:
+      url: https://github.com/stevengj/nlopt.git
+      commit: 09b3c2a6da71cabcb98d2c8facc6b83d2321ed71
+    px4_msgs:
+      url: https://github.com/PX4/px4_msgs.git
+      branch: release/1.14
+      commit: ffb6e80e1c17e5714395611a020c282a87af8fa4
 
 python:
   version: "3.10.12"
@@ -60,7 +80,14 @@ underlay:
   host_path: /data/workspace/mid360-uav-sim
   env_override: SKY_SENTINEL_UNDERLAY_ROOT
   vcs_status: unversioned_archive
-  archive_file: "UAV Simulation.tar.xz (1.8G, no .git repository or remote)"
+  archive:
+    filename: "UAV Simulation.tar.xz"
+    size_bytes: 1913224292
+    size_human: "1.8G"
+    mtime: "2026-12-01 15:16:00 +0800"
+    sha256: bfdbd0d76783765d74547fce2f2224192250421bfa5345836f764b5314daa29a
+    origin_note: "No .git repository or remote; unpacked migration archive containing UAV_ENV_RECORD/ snapshot dated 2026-11-03 (upstream download URL for archive itself is unknown)."
+  env_record_dir: /data/workspace/mid360-uav-sim/UAV_ENV_RECORD
   build_command: "colcon build --symlink-install"
   backup_dir: /data/workspace/SkySentinel/logs/underlay_backup_20261223
   local_patches:
