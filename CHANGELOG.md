@@ -1,3 +1,10 @@
+## P3 Repository Governance & Documentation Slimming (2026-12-23)
+
+- **Removed legacy Mission skeleton & duplicate configs**: Deleted `mission_orchestrator_node.py`, `launch/mission.launch.py`, `config/mission_default.yaml`, its `setup.py` entry, unreferenced `config/m061r1/px4_safety.json`, and duplicate `config/m061r2/px4_safety_policy.json` (SSOT: `drone_ws/src/sky_sentinel_motion/config/px4_safety_policy.json`); updated `tests/p1/test_runtime_config.py` to validate the SSOT directly.
+- **Removed unreferenced scripts, duplicate binaries & prompt handouts**: Deleted `scripts/gcs3_sse_probe.py`, `scripts/m2r1/live.rviz`, `docs/validation/m2final/demo1/rviz.mp4` (`9.17 MiB`), duplicate JSONs (`baseline_geometry.json`, `live_geometry.json`), 9 duplicate `docs/validation/m3/r{8..15,17}/scene.world.gz` copies, `docs/gcs/next_stage_prompt.md`, and `docs/gcs/root_agents_addendum.md`.
+- **Hardened `.gitignore` & synced docs**: Added `.pytest_cache/`, `.coverage`, `*.sqlite3*`, `*.db`, and `*.partial` to `.gitignore`; updated `docs/roadmap/current_status.md`, `tests/README.md`, `docs/gcs/README.md`, `docs/architecture/runtime_dataflow.md`, and `docs/architecture/SkySentinel_System_Architecture.md`.
+- **Clarified P2-Final acceptance boundary**: Explicitly distinguished 3/3 auto-inspections (`PASS`), 10-minute mixed-lifecycle stability (`PASS`), continuous 10-minute full-stack online (not fully verified because Gateway restart triggered fail-closed supervisor teardown), and 60-minute soak (`OUT_OF_SCOPE`).
+
 ## P2-Final Acceptance & Contract Closure (2026-12-23)
 
 - **End-to-end `mission_id` contract**: Appended optional `string mission_id` to `InspectDevice.srv` request and `PerceptionResult.msg`; wired through Mission → Perception → Gateway → SQLite ArchiveStore; removed active-`mission_state` fallback in `gateway.py` (unknown IDs archive with `mission_id=None` + `perception_unknown_mission_id` audit event). Added `tests/gcs/test_perception_correlation.py`.
@@ -7,7 +14,7 @@
   - 3/3 `COMPLETED` auto-inspections: `gcs2_59963c95f1d04c5dae51570d0830e556` (`26.65s`), `gcs2_046e2cb5fdfb4f7fb310234710a74198` (`26.75s`), `gcs2_3f8b036699214b68bf64dcbe1609a001` (`26.71s`).
   - SQLite: `4` missions (`3 COMPLETED`, `1 ABORTED`), `6` inspections (`null_mission_inspections=[]`), `6` detections, `10` media (`sha256_match=true`), `/api/archive/integrity` `issues=[]`.
   - Cancel: `gcs2_c28688aa78f649e2a6dc35aabe1df56a` → `ABORTED` in `1.05s`.
-  - Gateway restart: `ids_match=true`, truthful fail-closed `ok=false` after supervisor tore down child stack; clean stop (`NO_OWNED_ORPHANS`).
+  - Gateway restart: `ids_match=true`, truthful fail-closed `ok=false` after supervisor tore down child stack; clean stop (`NO_OWNED_ORPHANS`). Note: this was a **mixed-lifecycle** 10-minute run, not continuous 10-minute full-stack uptime.
   - **60-minute continuous soak**: marked `OUT_OF_SCOPE`.
 
 ## P2 Reliability, Concurrency & Observability Hardening (2026-12-23)

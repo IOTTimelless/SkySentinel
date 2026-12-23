@@ -3,7 +3,6 @@
 - 项目设计书：project_design.md
 - 原型移交：prototype_handoff.md
 - GCS-1 验收协议：GCS-1_acceptance_protocol.md
-- 根规则增量：root_agents_addendum.md
 - [地面站 REST / SSE 接口](../interfaces/ground_station_api.md)
 
 GCS-0 prototype 是视觉参考，正式运行链路为 `frontend → gateway → ROS 2`。
@@ -22,6 +21,6 @@ GCS-0 prototype 是视觉参考，正式运行链路为 `frontend → gateway �
 - [GCS-4 系统集成验收](../validation/GCS-4_acceptance_report.md)
 - [GCS-4 部署指南](../deployment/SkySentinel_Deployment_Guide.md)
 
-GCS-3 在 KINEMATIC 范围内补齐了 RGB、视觉识别、媒体归档、人工复核、报告和 SSE 事件流。GCS-4 已落地 profile 生命周期入口、`READY/DEGRADED/ERROR` 健康状态、原子媒体归档、独立源断流恢复、Gateway 重启恢复、Zone A 探索交接、Zone C 连续巡检和 3600 秒综合移动负载证据。当前验收仍为 `PARTIAL`，因为 Zone A 完整连续演示录像、异常/复核/断开/恢复完整连续演示录像，以及生产文件系统写入中途故障验证尚未完成。
+GCS-3 在 KINEMATIC 范围内补齐了 RGB、视觉识别、媒体归档、人工复核、报告和 SSE 事件流。GCS-4（KINEMATIC 边界）已于 2026-12-23 验证全部 5 个 Mode A 节点干净退出（`0`）并标记为 `PASS`；PX4 SITL、ARM、Offboard 与真机飞行不属于 GCS-4 验收范围。
 
 新增的生命周期与归档保证见 [系统架构](../architecture/SkySentinel_System_Architecture.md) 和 [部署指南](../deployment/SkySentinel_Deployment_Guide.md)。完整逐项状态以 [GCS-4 验收报告](../validation/GCS-4_acceptance_report.md) 及 [验收矩阵](../validation/evidence/gcs4/final_coverage_matrix_20261222.json) 为准。

@@ -16,8 +16,8 @@
 | 层级 | 目标 | 环境要求 | 覆盖文件 |
 | --- | --- | --- | --- |
 | **L0** | 语法、配置、架构边界与文档链接一致性 | `python3`、`pyyaml`（可选跳过 YAML）、`bash` | `compileall`（`drone_ws/src scripts tests apps/ground_station/tests`）、`scripts/check_engineering_consistency.py`、`bash -n scripts/*.sh scripts/**/*.sh` |
-| **L1** | 纯逻辑 / ROS 无关单元测试 | `python3`、`pytest` 及纯 Python 依赖 | `tests/assets/test_model_assets.py`、`tests/gcs/test_archive_store.py`、`tests/gcs/test_runtime_profile.py`、`tests/m061r1/*.py`、`tests/m061r2/*.py`、`tests/m062/{test_health_monitor,test_motion_state_machine,test_px4_adapter,test_safety_and_trajectory}.py`、`tests/m1/test_mode_a_integration.py`、`tests/m4/test_perception_pipeline.py`、`tests/m5/test_inspection_mission.py`、`tests/phase2/test_architecture_boundaries.py`、`tests/test_m05*.py`、`apps/ground_station/tests/*.py`、`drone_ws/src/sky_sentinel_world/test/test_*.py`（27 个文件，无 ROS `all-ci` 实测全绿） |
-| **L2** | ROS 2 节点、消息与服务集成测试 | `skysentinel-dev` 内 `source scripts/env.sh`（含 `rclpy`、`octomap_msgs`、`sensor_msgs_py`） | `tests/m062/test_observe_only_node.py`、`tests/m063/test_session.py`、`tests/m2/test_navigation.py`、`tests/m2r1/test_geometry.py`、`tests/m3/test_mission.py`、`tests/mapping/test_sensor_rays.py`、`tests/mapping/test_snapshot_service.py`、`tests/phase1/*.py`、`tests/phase2/test_mission_navigator.py`、`tests/phase2/test_unified_motion.py`（12 个文件，实测 `36 passed in 9.56s`） |
+| **L1** | 纯逻辑 / ROS 无关单元测试 | `python3`、`pytest` 及纯 Python 依赖 | `tests/assets/test_model_assets.py`、`tests/gcs/*.py`、`tests/m061r1/*.py`、`tests/m061r2/*.py`、`tests/m062/{test_health_monitor,test_motion_state_machine,test_px4_adapter,test_safety_and_trajectory}.py`、`tests/m1/test_mode_a_integration.py`、`tests/m4/test_perception_pipeline.py`、`tests/m5/test_inspection_mission.py`、`tests/p1/test_runtime_config.py`、`tests/p2/test_fault_and_concurrency.py`、`tests/phase1/{test_snapshot_core,test_volume_slices}.py`、`tests/phase2/test_architecture_boundaries.py`、`tests/test_m05*.py`、`apps/ground_station/tests/*.py`、`drone_ws/src/sky_sentinel_world/test/test_*.py`（33 个文件 / 189 用例，无 ROS `all-ci` 实测全绿） |
+| **L2** | ROS 2 节点、消息与服务集成测试 | `skysentinel-dev` 内 `source scripts/env.sh`（含 `rclpy`、`octomap_msgs`、`sensor_msgs_py`） | `tests/m062/test_observe_only_node.py`、`tests/m063/test_session.py`、`tests/m2/test_navigation.py`、`tests/m2r1/test_geometry.py`、`tests/m3/test_mission.py`、`tests/mapping/test_sensor_rays.py`、`tests/mapping/test_snapshot_service.py`、`tests/phase1/{test_mapping_package,test_mission_and_exploration,test_mission_quick_accept,test_navigation_package}.py`、`tests/phase2/{test_mission_navigator,test_unified_motion}.py`（13 个文件，实测 `43 passed`） |
 | **L3** | Gazebo 仿真与 KINEMATIC 闭环验证 | `gzserver` + `ros2` + `SKY_SENTINEL_RUN_L3=1` | `scripts/run_tests.sh --tier L3` 直接复用 `scripts/skysentinel_runtime.py` 执行 `preflight` → `start` → `status`/Gateway `/api/health` 校验 → `stop`（默认 profile：`zone_c_inspection`，可通过 `SKY_SENTINEL_L3_PROFILE` 切换） |
 | **L4** | PX4 SITL、ARM、Offboard 与实机 | 独立授权 | 门禁阻断（`exit 4`），P0 阶段不运行 |
 
@@ -50,6 +50,6 @@ python3 scripts/run_reliability_soak.py \
 
 ## 当前已知测试缺口
 
-1. **C++ 单元测试缺失**：由 P0-Final 独立任务补齐 `ament_cmake_gtest` 基线。
-2. **L3 profile 端口固定**：`scripts/run_tests.sh --tier L3` 直接复用 `scripts/skysentinel_runtime.py`；当容器中已有历史进程占用 `8769`/`8770` 时，`preflight` 按 fail-closed 阻断（不杀外部进程）。如需隔离端口与域 ID 回归，可设 `ROS_DOMAIN_ID<=232`、`GAZEBO_MASTER_URI` 与 `GCS_PORT` 直接调用 `scripts/gcs2_kinematic_start.py`。
-3. **纯逻辑测试与 CI 对齐**：`L1` 按文件独立执行（避免 `tests/m061r1/test_geometry.py` 与 `tests/m2r1/test_geometry.py` 同名模块冲突），与 `.github/workflows/consistency.yml` 对齐（27 文件 / 151 用例）。
+1. **C++ 单元测试**：`sky_sentinel_mapping` 已建立 `ament_cmake_gtest` 基线（`test/test_read_tree.cpp`，6 tests passed）。
+2. **L3 profile 端口固定**：`scripts/run_tests.sh --tier L3` 直接复用 `scripts/skysentinel_runtime.py`；当容器中已有历史进程占用 `8769`/`8770` 时，`preflight` 按 fail-closed 阻断（不杀外部进程）。如需隔离端口与域 ID 回归，可使用 `scripts/run_reliability_soak.py` 的隔离覆盖参数或直接调用 `scripts/gcs2_kinematic_start.py`。
+3. **纯逻辑测试与 CI 对齐**：`L1` 按文件独立执行（避免 `tests/m061r1/test_geometry.py` 与 `tests/m2r1/test_geometry.py` 同名模块冲突），与 `.github/workflows/consistency.yml` 对齐（33 文件 / 189 用例）。

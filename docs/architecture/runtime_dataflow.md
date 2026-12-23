@@ -25,7 +25,6 @@ flowchart LR
 
   subgraph MISS_MOD["Mission"]
     INSP["inspection_mission_node\nSrv: /sky_sentinel/mission/trigger\nPub: /sky_sentinel/mission/summary"]
-    ORCH["mission_orchestrator_node\nSrv: /sky_sentinel/mission/{status,cancel}\nPub: /sky_sentinel/mission/state"]
   end
 
   subgraph PERC_MOD["Perception (Zero GT)"]
@@ -86,4 +85,3 @@ flowchart LR
 | `lio_px4_bridge_node` | `sky_sentinel_motion/.../backends/px4_sitl/lio_px4_bridge.py` | `/Odometry` (`Odometry`) | `/fmu/in/vehicle_visual_odometry` (`VehicleOdometry`) | — | — |
 | `perception_node` | `sky_sentinel_perception/.../ros_interface/perception_node.py` | `/camera/image_raw` (`Image`), `/camera/camera_info` (`CameraInfo`) | `/sky_sentinel/perception/result` (`PerceptionResult`), `/sky_sentinel/perception/annotated_image` (`Image`), `/sky_sentinel/perception/markers` (`MarkerArray`) | `/sky_sentinel/perception/inspect_device` (`InspectDevice`) | `/camera/capture` (`Trigger`) |
 | `inspection_mission_node` | `sky_sentinel_mission/.../ros_interface/inspection_mission_node.py` | `/Odometry`, `/sky_sentinel/motion/status` (`MotionStatus`) | `/sky_sentinel/mission/summary` (`MissionSummary`), `/sky_sentinel/mission/inspection_markers`, `/sky_sentinel/mission/planned_path` | `/sky_sentinel/mission/trigger` (`TriggerMission`) | `/sky_sentinel/perception/inspect_device`, `/sky_sentinel/motion/command`, `/sky_sentinel/motion/execute_path` |
-| `mission_orchestrator_node` | `sky_sentinel_mission/.../ros_interface/mission_orchestrator_node.py` | `/clock`, `/sky_sentinel/mode_a/status` | `/sky_sentinel/mission/state` (`String`), `/m3/view` (`Marker`) | `/sky_sentinel/mission/cancel`, `/sky_sentinel/mission/status` (`Trigger`) | `/octomap_binary` (`GetOctomap`) |

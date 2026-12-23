@@ -166,11 +166,9 @@ Implemented in the current codebase (reflecting actual code, not idealized targe
 
 ### Known Remaining Technical Debt
 
-- `PerceptionResult.msg` does not yet carry an explicit `mission_id` field (message-contract change deferred).
 - `InspectionMissionNode` uses an in-process `MissionNavigator` rather than routing every plan through `RoutePlannerNode`.
 - Long-running navigation/mission operations still use ROS 2 `.srv` interfaces (mitigated in `inspection_mission_node.py` via quick-accept + tracked background worker thread rather than migrating to `.action`).
 - Four independent `camera_init <-> world` transform helpers remain across `tunnel_zones.py`, `mission_navigator.py`, `driver_node.py`, and `world_anchor_node.py`.
-- Historical/unreferenced configs (`config/m061r2/px4_safety_policy.json`, `config/m061r1/px4_safety.json`) and legacy `mission_orchestrator_node.py` archival cleanup are deferred to P3.
 
 ## P1-Final Architecture Hardening (2026-12-23)
 
@@ -186,3 +184,18 @@ Implemented in the current codebase (reflecting actual code, not idealized targe
 - **End-to-end `mission_id` correlation contract (closed)**: `InspectDevice.srv` request and `PerceptionResult.msg` append optional `string mission_id`, wired end-to-end through `inspection_mission_node.py` → `sky_sentinel_perception` → `gateway.py` → `archive_store.py`. Active-`mission_state` fallback inference has been removed; `gateway.py` strictly preserves existing DB bindings for `inspection_id`, validates explicit `mission_id`, and archives unknown IDs with `mission_id=None` plus a `perception_unknown_mission_id` audit event.
 - **C++ RAII teardown & bounds hardening**: `sky_sentinel_gt_plugin/src/ground_truth_plugin.cpp` disconnects `update_connection_` outside `lifecycle_mutex_` first (avoiding lock-order inversion), then sets `shutting_down_ = true` under `lifecycle_mutex_` before resetting publishers and `node_` to serialize against in-flight `OnWorldUpdate()` callbacks; `sky_sentinel_mapping/src/read_tree.cpp` adds `std::isfinite` bounds check (`exit 5`) and early output-stream check (`exit 6`).
 - **Lightweight observability, fail-fast CLI & isolated soak overrides**: `apps/ground_station/gateway/health.py` adds backwards-compatible `reason` strings (`stale:`/`missing:`/`service_missing:`) on offline entries; `scripts/skysentinel_runtime.py stop()` reports `escalation` (`SIGINT`/`SIGTERM`/`SIGKILL`) and adds `apply_profile_overrides()` (`--ros-domain-id`, `--gcs-port`, `--gazebo-master-uri`, `--archive-dir`, `--evidence-dir`, validated non-mutating); `scripts/run_reliability_soak.py` forwards all 5 override flags; `scripts/gcs2_kinematic_start.py` fails fast if `--map` does not exist before spawning `gzserver`.
+
+### P2-Final Acceptance Boundary (Clarified in P3)
+
+- **3/3 full auto-inspections (`T1` + `T2`, `returned_home=true`)**: `PASS`.
+- **10-minute mixed-lifecycle stability (`605.1s`)**: `PASS` (includes 3 inspections, active cancel, recording, and Gateway restart/recovery).
+- **Continuous 10-minute full-stack online**: **NOT fully verified** — killing the supervisor-owned `gateway` child intentionally triggered fail-closed teardown of Gazebo + Overlay; the restarted standalone `gateway` truthfully reported `ok=false` with flat RSS (`156.9 -> 156.93 MB`).
+- **60-minute continuous soak**: `OUT_OF_SCOPE`.
+
+## P3 Repository Governance & Slimming (2026-12-23)
+
+- Removed legacy `mission_orchestrator_node.py`, `launch/mission.launch.py`, and `config/mission_default.yaml` (canonical runtime Mission node is `inspection_mission_node.py`).
+- Removed unreferenced `config/m061r1/px4_safety.json` and duplicate `config/m061r2/px4_safety_policy.json` (SSOT: `drone_ws/src/sky_sentinel_motion/config/px4_safety_policy.json`).
+- Removed unreferenced scripts (`scripts/gcs3_sse_probe.py`, `scripts/m2r1/live.rviz`), unreferenced intermediate media (`docs/validation/m2final/demo1/rviz.mp4`, `9.17 MiB`), duplicate JSONs (`baseline_geometry.json`, `live_geometry.json`), 9 duplicate `m3/r{8..15,17}/scene.world.gz` copies, and obsolete GCS-0 prompt handouts (`docs/gcs/next_stage_prompt.md`, `docs/gcs/root_agents_addendum.md`).
+- Hardened `.gitignore` with `.pytest_cache/`, `.coverage`, `*.sqlite3*`, `*.db`, and `*.partial`.
+- Updated `tests/README.md`, `docs/roadmap/current_status.md`, `docs/gcs/README.md`, and `docs/architecture/runtime_dataflow.md` to match current源码与验证结果.
