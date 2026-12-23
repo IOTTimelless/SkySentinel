@@ -1,3 +1,9 @@
+## GCS-4 current Underlay lifecycle evidence (2026-12-23)
+
+- 复现并保存当前拥有 Mode A KINEMATIC 运行的退出证据。`fuel_input_bridge` 与 `exploration_supervisor` 退出 `-2`，`waypoint_generator` 退出 `-6`，`traj_server` 退出 `-11`，`exploration_node` 正常退出。
+- 更新 GCS-4 验收报告、覆盖矩阵、架构文档、README 和部署指南，明确连续浏览器演示与真实 `EROFS` 写入失败已经有证据，当前唯一未关闭的核心项是 Underlay 退出生命周期异常。
+- 证据见 `docs/validation/evidence/gcs4/underlay_shutdown_owned_run_20261223.json`。
+
 ## GCS-4 KINEMATIC 集成复验增量（2026-12-22）
 
 - 修复 Zone C 正式地图缺少 `tunnel.json` sidecar 导致 `route_planner` 和 MissionNavigator 启动失败的问题，并让统一 profile preflight 检查地图元数据。

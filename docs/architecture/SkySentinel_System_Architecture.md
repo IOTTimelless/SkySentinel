@@ -138,7 +138,7 @@ READY/DEGRADED -> STOPPING -> STOPPED
 
 The Gateway exposes `system_state`, source age, sequence, ROS timestamp, frame, service readiness, and module-specific reasons through `/api/health` and the SSE stream. Archive mutations are disabled when ArchiveStore is unavailable. A browser may continue to display read-only telemetry while the system is `DEGRADED`, but it must not show a control operation as successful without the corresponding robot-side terminal feedback.
 
-The current KINEMATIC profiles do not launch historical Mode A Underlay shutdown nodes such as traj_server, waypoint_generator, or fuel_input_bridge. Their historical abnormal exits are retained as separate evidence and are not represented as current Zone C behavior.
+The formal Zone C KINEMATIC profile does not launch the historical Mode A Underlay nodes. A separate current owned Mode A KINEMATIC run does launch them and reproduced shutdown-time faults in fuel_input_bridge, exploration_supervisor, waypoint_generator, and traj_server. These faults are retained as an unresolved lifecycle limitation and do not change the Zone C inspection profile claim.
 
 ## Safety boundaries
 
@@ -153,4 +153,4 @@ The current KINEMATIC profiles do not launch historical Mode A Underlay shutdown
 
 ## Evidence boundary
 
-GCS-4 currently remains PARTIAL. The repository contains evidence for profile lifecycle, exploration handover, KINEMATIC inspection, pause/resume, recording, reporting, source recovery, archive initialization recovery, fresh checkout build/runtime, and a 3600-second moving workload. Complete continuous Zone A and recovery/review demonstrations, and an archive filesystem failure occurring during an active write, remain unverified. The authoritative status is docs/validation/GCS-4_acceptance_report.md and its coverage matrix.
+GCS-4 currently remains PARTIAL. The repository contains evidence for profile lifecycle, exploration handover, KINEMATIC inspection, pause/resume, recording, reporting, source recovery, archive initialization recovery, fresh checkout build/runtime, a 3600-second moving workload, continuous Zone A and Zone C browser demonstrations, and an isolated real EROFS failure during an active archive write. The unresolved item is the Underlay shutdown lifecycle fault reproduced in a current owned Mode A run. The authoritative status is docs/validation/GCS-4_acceptance_report.md and its coverage matrix.
