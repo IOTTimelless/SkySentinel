@@ -1,0 +1,23 @@
+{
+  "generated_utc": "2026-12-23T02:45:00Z",
+  "scope": "Underlay shutdown transport isolation probe",
+  "profile": "KINEMATIC Mode A exploration",
+  "ros_domain_id": 226,
+  "gazebo_master_uri": "http://127.0.0.1:11626",
+  "environment": {
+    "FASTDDS_BUILTIN_TRANSPORTS": "UDPv4",
+    "underlay_modified": false
+  },
+  "command": "python3 scripts/gcs2_kinematic_start.py --no-gateway --log-dir /tmp/gcs4-fastdds-udp-20261223 --exploration --spawn-world 4.0 14.0 1.505",
+  "result": {
+    "traj_server_exit_code": -6,
+    "waypoint_generator_exit_code": -9,
+    "fuel_input_bridge_exit_code": 1,
+    "exploration_node_clean_exit": true,
+    "overlay_parent_cleanup": "completed"
+  },
+  "conclusion": "Forcing UDPv4 transport did not produce a clean Underlay shutdown. The same lifecycle defect remains, so transport selection alone is not a sufficient fix.",
+  "evidence_files": [
+    "underlay_fastdds_udp_probe_20261223/mode_a_exploration.log.gz"
+  ]
+}

@@ -150,9 +150,10 @@
       "status": "PARTIAL",
       "evidence": [
         "underlay_exit_analysis_20261223.json",
-        "underlay_shutdown_owned_run_20261223.json"
+        "underlay_shutdown_owned_run_20261223.json",
+        "underlay_fastdds_udp_probe_20261223.json"
       ],
-      "note": "Historical Zone A logs and a current owned Mode A run both show shutdown-time Underlay faults. The current run observed fuel_input_bridge and exploration_supervisor exit -2, waypoint_generator exit -6, and traj_server exit -11 after SIGINT. The item remains PARTIAL because the lifecycle defect is reproduced and unresolved."
+      "note": "Historical Zone A logs, a current owned Mode A run, and an isolated UDPv4 transport probe all show shutdown-time Underlay faults. The current run observed fuel_input_bridge and exploration_supervisor exit -2 or 1, waypoint_generator exit -6 or -9, and traj_server exit -11 or -6. The Overlay parent cleanup is fixed, but Underlay clean shutdown remains unresolved, so this item stays PARTIAL."
     },
     {
       "id": "storage_failure_matrix",
