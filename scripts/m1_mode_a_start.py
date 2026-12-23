@@ -154,24 +154,33 @@ class ProcessGroupSupervisor:
                 return name, code
         return None
 
-    def stop_all(self) -> None:
+    def _wait_all(self, timeout_s: float) -> None:
+        deadline = time.monotonic() + timeout_s
         for _name, proc, _lf in reversed(self.procs):
             if proc.poll() is None:
-                try:
-                    os.killpg(proc.pid, signal.SIGTERM)
-                except ProcessLookupError:
-                    pass
-        deadline = time.monotonic() + 6.0
-        for _name, proc, _lf in reversed(self.procs):
-            rem = max(0.1, deadline - time.monotonic())
-            if proc.poll() is None:
+                rem = max(0.05, deadline - time.monotonic())
                 try:
                     proc.wait(timeout=rem)
                 except subprocess.TimeoutExpired:
-                    try:
-                        os.killpg(proc.pid, signal.SIGKILL)
-                    except ProcessLookupError:
-                        pass
+                    pass
+
+    def _signal_alive(self, sig: int) -> None:
+        for _name, proc, _lf in reversed(self.procs):
+            if proc.poll() is None:
+                try:
+                    os.killpg(proc.pid, sig)
+                except ProcessLookupError:
+                    pass
+
+    def stop_all(self, sigint_timeout_s: float = 12.0, sigterm_timeout_s: float = 6.0) -> None:
+        self._signal_alive(signal.SIGINT)
+        self._wait_all(sigint_timeout_s)
+        if any(proc.poll() is None for _name, proc, _lf in self.procs):
+            self._signal_alive(signal.SIGTERM)
+            self._wait_all(sigterm_timeout_s)
+        if any(proc.poll() is None for _name, proc, _lf in self.procs):
+            self._signal_alive(signal.SIGKILL)
+            self._wait_all(2.0)
         for _name, _proc, lf in self.procs:
             try:
                 lf.close()

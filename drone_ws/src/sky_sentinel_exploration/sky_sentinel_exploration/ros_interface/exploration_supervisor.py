@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import math
 from pathlib import Path
+import signal
 import time
 from typing import Dict, List, Optional, Tuple
 
@@ -463,10 +464,16 @@ def main(args: Optional[List[str]] = None) -> None:
     except KeyboardInterrupt:
         pass
     finally:
-        node.write_report()
-        node.destroy_node()
-        if rclpy.ok():
-            rclpy.shutdown()
+        prev_sigint = signal.signal(signal.SIGINT, signal.SIG_IGN)
+        prev_sigterm = signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        try:
+            node.write_report()
+            node.destroy_node()
+            if rclpy.ok():
+                rclpy.shutdown()
+        finally:
+            signal.signal(signal.SIGINT, prev_sigint)
+            signal.signal(signal.SIGTERM, prev_sigterm)
 
 
 if __name__ == "__main__":
