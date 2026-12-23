@@ -121,16 +121,26 @@ class ArchiveStore:
     def _recover_open_missions(self) -> None:
         """Close missions left open by a Gateway/process interruption.
 
-        A new Gateway cannot prove that an old RUNNING mission is still active.
-        Preserve its records and make the interruption explicit so the UI and
-        reports never present an abandoned task as live.
+        A new Gateway cannot prove that an old REQUESTED/RUNNING mission is
+        still active. Preserve its records and make the interruption explicit
+        so the UI and reports never present an abandoned task as live.
         """
         with self._lock, self._db:
             self._db.execute(
                 "UPDATE mission_records SET status='INTERRUPTED', ended_utc=? "
-                "WHERE status='RUNNING' AND ended_utc IS NULL",
+                "WHERE status IN ('REQUESTED','RUNNING') AND ended_utc IS NULL",
                 (utc_now(),),
             )
+
+    def promote_mission_running(self, mission_id: str) -> bool:
+        """Transition a REQUESTED mission to RUNNING without overwriting terminal states."""
+        with self._lock, self._db:
+            cursor = self._db.execute(
+                "UPDATE mission_records SET status='RUNNING' "
+                "WHERE mission_id=? AND status='REQUESTED' AND ended_utc IS NULL",
+                (mission_id,),
+            )
+            return cursor.rowcount > 0
 
     def upsert_mission(self, mission_id: str, *, status: str = "RUNNING", source_mode: str = "KINEMATIC", ros_time: Optional[float] = None, metadata: Optional[Mapping[str, Any]] = None) -> None:
         with self._lock, self._db:

@@ -163,6 +163,87 @@ class MediaServiceTests(unittest.TestCase):
             self.assertEqual(len(mission['inspections'][0]['detections']), 1)
             archive.close()
 
+    def test_recover_requested_missions_and_promote_guards_terminal_state(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'archive'
+            store = ArchiveStore(root)
+            store.upsert_mission('m_req', status='REQUESTED', source_mode='KINEMATIC')
+            store.upsert_mission('m_done', status='REQUESTED', source_mode='KINEMATIC')
+            store.finish_mission('m_done', 'COMPLETED', ros_time=10.0)
+            self.assertFalse(store.promote_mission_running('m_done'))
+            self.assertEqual(store.mission('m_done')['status'], 'COMPLETED')
+            self.assertTrue(store.promote_mission_running('m_req'))
+            self.assertEqual(store.mission('m_req')['status'], 'RUNNING')
+
+            # Simulate restart with a still-REQUESTED mission left open.
+            store.upsert_mission('m_crashed_req', status='REQUESTED', source_mode='KINEMATIC')
+            store.close()
+            reopened = ArchiveStore(root)
+            self.assertEqual(reopened.mission('m_crashed_req')['status'], 'INTERRUPTED')
+            self.assertIsNotNone(reopened.mission('m_crashed_req')['ended_utc'])
+            self.assertEqual(reopened.mission('m_req')['status'], 'INTERRUPTED')
+            self.assertEqual(reopened.mission('m_done')['status'], 'COMPLETED')
+            reopened.close()
+
+    def test_recorder_uses_unique_temp_filenames_across_sessions(self):
+        class _DummyWriter:
+            def isOpened(self):
+                return True
+            def write(self, _frame):
+                pass
+            def release(self):
+                pass
+
+        class _DummyCv2:
+            @staticmethod
+            def VideoWriter(*_args, **_kwargs):
+                return _DummyWriter()
+            @staticmethod
+            def VideoWriter_fourcc(*_args):
+                return 0
+
+        with tempfile.TemporaryDirectory() as tmp:
+            recorder = MediaRecorder()
+            base = Path(tmp) / 'recording.tmp.mp4'
+            meta = {'available': True, 'width': 4, 'height': 4}
+            source = {'sequence': 1}
+            r1 = recorder.start(
+                meta=meta, source=source, output_path=base,
+                get_frame=lambda: (None, meta, source), cv2_mod=_DummyCv2, np_mod=object(),
+            )
+            recorder.shutdown()
+            r2 = recorder.start(
+                meta=meta, source=source, output_path=base,
+                get_frame=lambda: (None, meta, source), cv2_mod=_DummyCv2, np_mod=object(),
+            )
+            recorder.shutdown()
+            self.assertNotEqual(r1['path'], r2['path'])
+            self.assertTrue(r1['path'].endswith('.mp4'))
+            self.assertTrue(r2['path'].endswith('.mp4'))
+
+    def test_payload_capture_invalidates_integrity_cache_without_inspect(self):
+        from unittest.mock import patch
+        import apps.ground_station.gateway.gateway as gw
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = ArchiveStore(Path(tmp) / 'archive')
+            cache = IntegrityScanCache(ttl_s=60.0)
+            counting = _CountingArchive(issues=[])
+            # Prime cache via module_health and verify invalidate resets it.
+            module_health({'sources': {}}, {}, archive=counting, integrity_cache=cache)
+            self.assertEqual(counting.calls, 1)
+            cache.check(store, now=100.0)
+            node = object.__new__(gw.GatewayNode)
+            node._camera_jpeg = lambda: (
+                b'fake-jpeg', {'width': 4, 'height': 4},
+                {'topic': '/drone/camera/image_raw', 'ros_time': 1.0, 'received_monotonic': 1.0, 'frame_id': 'cam'},
+            )
+            with patch.object(gw, 'archive', store), patch.object(gw, 'integrity_cache', cache):
+                res = node.payload_capture({'device_id': 'T2', 'device_type': 'valve', 'inspect': False})
+            self.assertIn('asset', res)
+            self.assertIsNone(cache._result)
+            store.close()
+
 
 if __name__ == '__main__':
     unittest.main()

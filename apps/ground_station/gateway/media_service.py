@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import threading
 import time
+import uuid
 from pathlib import Path
 from typing import Any, Callable, Mapping, Optional
 
@@ -80,9 +81,12 @@ class MediaRecorder:
             if self._recording is not None:
                 raise ControlRejection('recording is already active')
             output_path.parent.mkdir(parents=True, exist_ok=True)
+            session_path = output_path.with_name(
+                f"{output_path.stem}.{uuid.uuid4().hex[:8]}{output_path.suffix or '.mp4'}"
+            )
             width, height = int(meta['width']), int(meta['height'])
             writer = cv2_mod.VideoWriter(
-                str(output_path),
+                str(session_path),
                 cv2_mod.VideoWriter_fourcc(*'mp4v'),
                 float(fps),
                 (width, height),
@@ -117,14 +121,14 @@ class MediaRecorder:
             self._recording = {
                 'stop': stop_event,
                 'thread': thread,
-                'path': output_path,
+                'path': session_path,
                 'started': time.monotonic(),
                 'meta': dict(meta),
             }
             thread.start()
             return {
                 'recording': True,
-                'path': str(output_path),
+                'path': str(session_path),
                 'started_monotonic_ns': time.monotonic_ns(),
             }
 

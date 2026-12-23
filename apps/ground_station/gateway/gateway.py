@@ -448,11 +448,13 @@ class GatewayNode(BaseNode):
     )
     if archive is not None and mission_id:
      if response.accepted:
-      archive.upsert_mission(mission_id, status='RUNNING', source_mode=MODE, ros_time=snapshot().get('clock'))
+      archive.promote_mission_running(mission_id)
      else:
       archive.finish_mission(mission_id, 'FAILED', ros_time=snapshot().get('clock'))
    except Exception:
     state['mission_request']['state'] = 'RESULT_UNKNOWN'
+    if archive is not None and mission_id:
+     archive.finish_mission(mission_id, 'RESULT_UNKNOWN', ros_time=snapshot().get('clock'))
  @staticmethod
  def _pose(point):
   if not isinstance(point, dict):
@@ -589,6 +591,7 @@ class GatewayNode(BaseNode):
   # constraint is satisfied for a first capture without a mission record.
   archive.upsert_inspection(inspection_id, mission_id=mission_id, device_id=device_id, device_type=device_type, status='CAPTURED', result={})
   asset = archive.add_media(jpeg, kind='raw_image', mission_id=mission_id, inspection_id=inspection_id, extension='.jpg', mime_type='image/jpeg', ros_time=source.get('ros_time'), monotonic_ns=int(source.get('received_monotonic', time.monotonic()) * 1e9), frame_id=source.get('frame_id',''), width=meta.get('width'), height=meta.get('height'), metadata={'source_topic': source.get('topic')})
+  integrity_cache.invalidate()
   archive.upsert_inspection(inspection_id, mission_id=mission_id, device_id=device_id, device_type=device_type, status='CAPTURED', result={'asset_id': asset['asset_id']})
   archive.add_event('manual_capture', {'asset_id': asset['asset_id']}, mission_id=mission_id, inspection_id=inspection_id, ros_time=source.get('ros_time'), monotonic_ns=int(time.monotonic_ns()))
   response = {'inspection_id': inspection_id, 'asset': asset, 'source': {'topic': source.get('topic'), 'ros_time': source.get('ros_time'), 'frame_id': source.get('frame_id')}}
