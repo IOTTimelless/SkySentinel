@@ -26,7 +26,20 @@
     "motion": "READY_HOVER · SUCCEEDED",
     "pointcloud": "visible, 9707 pts, world frame",
     "rgb": "visible",
-    "status": "real browser accessibility tree observed after Gateway restart"
+    "status": "real browser accessibility tree observed after Gateway restart",
+    "diagnostics": "expanded in real browser: OK, all required sources and services ready; gazebo, mid360, fast_lio, navigation, mission, perception, imu, sse, archive_store online",
+    "source_ages_s": {
+      "motion": 0.07,
+      "odom": 0.07,
+      "camera_info": 0.13,
+      "imu": 0.01,
+      "pointcloud": 0.23,
+      "clock": 0.07,
+      "camera": 0.62,
+      "mission_state": 0.3,
+      "map_slice": 0.3,
+      "tf": 0.0
+    }
   },
   "result": "PASS",
   "boundary": "This verifies the current Gateway lifecycle state is rendered by a real browser after replacing the stale Gateway process. It does not close the separate GCS-4 continuous Demo A/Demo C recording requirements or production filesystem failure test."
