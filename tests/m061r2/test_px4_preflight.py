@@ -39,7 +39,7 @@ class Px4PreflightTests(unittest.TestCase):
         return {'PX4 git-hash': '1dacb4cdef2d7145754fc788fa8dc482eed74b40'}
 
     def test_policy_file_keeps_real_control_disabled_and_no_auto_write(self):
-        policy = json.loads((ROOT / 'config/m061r2/px4_safety_policy.json').read_text())
+        policy = json.loads((ROOT / 'drone_ws/src/sky_sentinel_motion/config/px4_safety_policy.json').read_text())
         self.assertFalse(policy['enable_real_control'])
         self.assertFalse(policy['auto_write_px4_parameters'])
         self.assertTrue(all(v is None for v in policy['required_safety_parameters'].values()))

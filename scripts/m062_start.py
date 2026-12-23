@@ -25,7 +25,7 @@ if str(PKG_SRC) not in sys.path:
 
 PID_FILE = REPO_ROOT / 'logs/m062_launcher.pids.json'
 DEFAULT_TRAJ = PKG_SRC / 'config/candidate_trajectory.json'
-DEFAULT_POLICY = REPO_ROOT / 'config/m061r2/px4_safety_policy.json'
+DEFAULT_POLICY = PKG_SRC / 'config/px4_safety_policy.json'
 
 
 def _is_pid_alive(pid: int) -> bool:

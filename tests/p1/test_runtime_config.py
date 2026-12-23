@@ -1,11 +1,14 @@
 """Pure unit tests for runtime profile schema validation and Underlay root resolution."""
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 import sys
 import unittest
 from unittest import mock
+
+import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
@@ -95,6 +98,52 @@ class TestRuntimeConfig(unittest.TestCase):
         env_without = {k: v for k, v in dict(__import__("os").environ).items() if k != "SKY_SENTINEL_UNDERLAY_ROOT"}
         with mock.patch.dict("os.environ", env_without, clear=True):
             self.assertEqual(rt.resolve_underlay_root(), Path("/workspace/mid360-uav-sim"))
+
+    def test_px4_safety_policy_ssot_matches_archived_copy(self) -> None:
+        canonical = REPO_ROOT / "drone_ws/src/sky_sentinel_motion/config/px4_safety_policy.json"
+        archived = REPO_ROOT / "config/m061r2/px4_safety_policy.json"
+        self.assertEqual(
+            hashlib.sha256(canonical.read_bytes()).hexdigest(),
+            hashlib.sha256(archived.read_bytes()).hexdigest(),
+        )
+
+    def test_world_anchor_ssot_consistent(self) -> None:
+        expected = (4.0, 14.0, 0.055)
+        tunnel = json.loads((REPO_ROOT / "config/maps/zone_c/tunnel.json").read_text(encoding="utf-8"))
+        mapping = yaml.safe_load(
+            (REPO_ROOT / "drone_ws/src/sky_sentinel_mapping/config/mapping_default.yaml").read_text(encoding="utf-8")
+        )
+        motion = yaml.safe_load(
+            (REPO_ROOT / "drone_ws/src/sky_sentinel_motion/config/motion_default.yaml").read_text(encoding="utf-8")
+        )
+        mode_a = yaml.safe_load(
+            (REPO_ROOT / "drone_ws/src/sky_sentinel_exploration/config/mode_a_tunnel.yaml").read_text(encoding="utf-8")
+        )
+        self.assertEqual(tuple(float(v) for v in tunnel["world_from_map_xyz"]), expected)
+        self.assertEqual(
+            tuple(float(v) for v in mapping["sky_sentinel_map_snapshot"]["ros__parameters"]["world_from_map_xyz"]),
+            expected,
+        )
+        kin = motion["sky_sentinel_kinematic_driver"]["ros__parameters"]
+        self.assertEqual((float(kin["origin_x"]), float(kin["origin_y"]), float(kin["origin_z"])), expected)
+        anchor = mode_a["mode_a_adaptation"]["world_anchor"]
+        self.assertEqual((float(anchor["origin_x"]), float(anchor["origin_y"]), float(anchor["origin_z"])), expected)
+
+    def test_lidar_z_offsets_ssot_consistent(self) -> None:
+        extrinsics = yaml.safe_load(
+            (REPO_ROOT / "drone_ws/src/sky_sentinel_description/config/sensor_extrinsics.yaml").read_text(
+                encoding="utf-8"
+            )
+        )
+        mode_a = yaml.safe_load(
+            (REPO_ROOT / "drone_ws/src/sky_sentinel_exploration/config/mode_a_tunnel.yaml").read_text(encoding="utf-8")
+        )
+        mid360 = extrinsics["frames"]["mid360_link"]
+        adapt = mode_a["mode_a_adaptation"]
+        self.assertEqual(float(mid360["lidar_to_imu_z_offset_m"]), 0.14)
+        self.assertEqual(float(mid360["lidar_to_base_z_offset_m"]), 0.16)
+        self.assertEqual(float(adapt["lidar_to_imu_z_offset_m"]), float(mid360["lidar_to_imu_z_offset_m"]))
+        self.assertEqual(float(adapt["lidar_to_base_z_offset_m"]), float(mid360["lidar_to_base_z_offset_m"]))
 
 
 if __name__ == "__main__":

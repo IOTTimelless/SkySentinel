@@ -23,7 +23,7 @@ from sky_sentinel_motion.core.trajectory_manager import (
 )
 
 TRAJ_CFG = PKG_SRC / 'config/candidate_trajectory.json'
-POLICY_CFG = REPO_ROOT / 'config/m061r2/px4_safety_policy.json'
+POLICY_CFG = PKG_SRC / 'config/px4_safety_policy.json'
 
 
 def _healthy_snapshot():
