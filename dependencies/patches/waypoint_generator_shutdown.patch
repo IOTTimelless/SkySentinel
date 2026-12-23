@@ -1,0 +1,13 @@
+--- a/drone_ws/src/FUEL/uav_simulator/Utils/waypoint_generator/src/waypoint_generator.cpp
++++ b/drone_ws/src/FUEL/uav_simulator/Utils/waypoint_generator/src/waypoint_generator.cpp
+@@ -254,5 +254,10 @@
+   trigged_time = ros::Time(0);
+ 
+   ros::spin();
++
++  pub1 = ros::Publisher();
++  pub2 = ros::Publisher();
++  pub3 = ros::Publisher();
++
+   return 0;
+ }

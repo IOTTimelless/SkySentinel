@@ -1,19 +1,108 @@
-# Only versions evidenced by repository documentation are listed. Unknown values stay explicit.
+# Authoritative dependency and version manifest for SkySentinel (verified 2026-12-23).
+# Unknown or unversioned upstream sources are recorded explicitly; no commit hashes are invented.
+
+container:
+  name: skysentinel-dev
+  image_tag: mid360-uav-sim:humble-jammy
+  image_id: sha256:6d761b365c531d82ac71dc806bb14e0579a032494e8b4e386e2c579f058413c8
+  image_created: "2026-12-13T16:48:31Z"
+  user: sim
+  underlay_mount_mode: read-only
+  overlay_mount_mode: read-write
+
 os:
-  distribution: Ubuntu 22.04
+  distribution: Ubuntu 22.04.5 LTS
+
 ros:
-  distribution: Humble
+  distribution: humble
+  rmw_implementation: rmw_fastrtps_cpp
+  packages:
+    ros-humble-ros-base: 0.10.0-1jammy.20260804.204550
+    ros-humble-rclcpp: 16.0.19-1jammy.20260724.021311
+    ros-humble-rclpy: 3.3.21-1jammy.20260724.022150
+    ros-humble-rmw-fastrtps-cpp: 6.2.10-1jammy.20260724.002510
+    ros-humble-fastrtps: 2.6.12-1jammy.20260723.233918
+    ros-humble-gazebo-ros-pkgs: 3.9.0-1jammy.20261110.113910
+    ros-humble-cv-bridge: 3.2.1-1jammy.20261105.211131
+    ros-humble-octomap-server: 2.3.1-1jammy.20261110.114927
+
 simulation:
-  gazebo_classic: "11 (recorded; verify on target host)"
-  px4: "v1.14.3 (recorded in Phase 2 evidence; verify binary before SITL_CONTROL)"
-  micro_xrce_dds_agent: "v2.4.2 (recorded path; verify installation)"
-algorithms:
-  fast_lio2: recorded_underlay
-  fuel: recorded_underlay
-  octomap: recorded_underlay
-  layered_global_planner: recorded_underlay
+  gazebo_classic: "11.10.2"
+  px4:
+    tag: v1.14.3
+    commit: 1dacb4cdef
+    source_path: /data/workspace/mid360-uav-sim/PX4-Autopilot
+  micro_xrce_dds_agent:
+    version: v2.4.2
+    source_path: /data/workspace/mid360-uav-sim/Micro-XRCE-DDS-Agent-v2.4.2
+  livox_sdk2:
+    source_path: /data/workspace/mid360-uav-sim/Livox-SDK2
+  gazebo_enway:
+    source_path: /data/workspace/mid360-uav-sim/gazebo_enway
+  sdformat9:
+    source_path: /data/workspace/mid360-uav-sim/sdformat9
+
 python:
+  version: "3.10.12"
   lock_status: unpinned
-notes:
-  - Unknown Underlay commits are intentionally not invented.
-  - See dependencies/README.md for clean-overlay and fresh-environment boundaries.
+  observed_key_packages:
+    numpy: 1.21.5
+    scipy: 1.8.0
+    PyYAML: 5.4.1
+    Pillow: 9.0.1
+    pytest: 6.2.5
+    colcon-core: 0.21.1
+    colcon-cmake: 0.2.30
+    colcon-ros: 0.5.0
+
+underlay:
+  root_default: /workspace/mid360-uav-sim
+  host_path: /data/workspace/mid360-uav-sim
+  env_override: SKY_SENTINEL_UNDERLAY_ROOT
+  vcs_status: unversioned_archive
+  archive_file: "UAV Simulation.tar.xz (1.8G, no .git repository or remote)"
+  build_command: "colcon build --symlink-install"
+  backup_dir: /data/workspace/SkySentinel/logs/underlay_backup_20261223
+  local_patches:
+    - id: traj_server_shutdown
+      patch_file: dependencies/patches/traj_server_shutdown.patch
+      target_file: drone_ws/src/FUEL/fuel_planner/plan_manage/src/traj_server.cpp
+      ros_package: plan_manage
+      reason: Release global ros::Publisher handles and percep_utils_ before static destruction to prevent Fast DDS std::system_error abort (-6/-11) on SIGINT.
+    - id: waypoint_generator_shutdown
+      patch_file: dependencies/patches/waypoint_generator_shutdown.patch
+      target_file: drone_ws/src/FUEL/uav_simulator/Utils/waypoint_generator/src/waypoint_generator.cpp
+      ros_package: waypoint_generator
+      reason: Release global ros::Publisher handles before static destruction to prevent __pthread_tpp_change_priority abort (-6) or SIGKILL hang (-9) on SIGINT.
+    - id: fuel_input_bridge_shutdown
+      patch_file: dependencies/patches/fuel_input_bridge_shutdown.patch
+      target_file: drone_ws/src/my_mission/my_mission/fuel_input_bridge.py
+      ros_package: my_mission
+      reason: Guard rclpy.shutdown() with if rclpy.ok() and mask SIGINT/SIGTERM during finally cleanup to prevent RCLError (1) and KeyboardInterrupt (-2).
+  overlay_package_dependencies:
+    sky_sentinel_exploration:
+      direct_reuse: [bspline, exploration_manager, quadrotor_msgs]
+      locally_patched: [plan_manage, waypoint_generator, my_mission]
+    sky_sentinel_motion:
+      direct_reuse: [lio_px4_bridge, px4_msgs, quadrotor_msgs]
+    sky_sentinel_navigation:
+      direct_reuse: [quadrotor_msgs]
+      locally_patched: [my_mission]
+    other_runtime_underlay_components:
+      - fast_lio (FAST-LIO2 odometry and point cloud)
+      - fuel_ros2_compat (ROS 1-to-ROS 2 shim header)
+      - octomap_height_layer_server (present in Underlay, not declared in Overlay package.xml)
+      - layered_map_planner (present in Underlay, not declared in Overlay package.xml)
+
+overlay:
+  packages:
+    - sky_sentinel_description
+    - sky_sentinel_exploration
+    - sky_sentinel_gt_plugin
+    - sky_sentinel_mapping
+    - sky_sentinel_mission
+    - sky_sentinel_motion
+    - sky_sentinel_msgs
+    - sky_sentinel_navigation
+    - sky_sentinel_perception
+    - sky_sentinel_world

@@ -1,0 +1,13 @@
+--- a/drone_ws/src/FUEL/fuel_planner/plan_manage/src/traj_server.cpp
++++ b/drone_ws/src/FUEL/fuel_planner/plan_manage/src/traj_server.cpp
+@@ -630,5 +630,10 @@
+   ROS_WARN("[Traj server]: ready.");
+   ros::spin();
+ 
++  cmd_vis_pub = ros::Publisher();
++  pos_cmd_pub = ros::Publisher();
++  traj_pub = ros::Publisher();
++  percep_utils_.reset();
++
+   return 0;
+ }
