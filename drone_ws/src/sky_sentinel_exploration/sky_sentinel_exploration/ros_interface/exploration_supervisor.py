@@ -252,7 +252,7 @@ class ModeAExplorationSupervisor(Node):
             displacement_m=disp,
         )
         self.history.record_trajectory(rec)
-        self.termination.notify_trajectory(now_s)
+        self.termination.notify_trajectory(now_s, displacement_m=disp)
         self.get_logger().info(
             "FUEL B-spline #%d: %s -> %s (disp=%.2fm, pts=%d, world_end=(%.2f,%.2f,%.2f))"
             % (

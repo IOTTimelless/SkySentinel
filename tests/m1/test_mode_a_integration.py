@@ -97,6 +97,30 @@ class TestM1TerminationAndHistory(unittest.TestCase):
         self.assertTrue(done)
         self.assertEqual(reason, TerminationReason.NO_FRONTIER_IDLE)
 
+    def test_zero_displacement_trajectories_trigger_planning_stall(self) -> None:
+        ev = TerminationEvaluator(
+            TerminationConfig(
+                max_duration_s=0.0,
+                no_frontier_idle_s=18.0,
+                planning_stall_s=30.0,
+                min_exploration_s_before_idle_stop=10.0,
+                min_trajectory_displacement_m=0.05,
+            )
+        )
+        ev.start(0.0)
+        ev.notify_frontiers(6)
+        ev.notify_trajectory(5.0, displacement_m=0.8)
+        for t in (10.0, 20.0, 30.0, 34.0):
+            ev.notify_trajectory(t, displacement_m=0.0)
+        done, reason, _ = ev.evaluate(now_s=34.0, coverage_ratio=0.31)
+        self.assertFalse(done)
+        self.assertEqual(reason, TerminationReason.NONE)
+
+        ev.notify_trajectory(35.5, displacement_m=0.02)
+        done, reason, _ = ev.evaluate(now_s=35.5, coverage_ratio=0.31)
+        self.assertTrue(done)
+        self.assertEqual(reason, TerminationReason.PLANNING_STALL)
+
     def test_coverage_target_terminates(self) -> None:
         ev = TerminationEvaluator(TerminationConfig(coverage_target_ratio=0.75))
         ev.start(0.0)

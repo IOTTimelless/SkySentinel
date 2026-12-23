@@ -452,6 +452,13 @@ def runtime_environment(root: Path, profile: dict, log_dir: Path) -> dict[str, s
         "GCS_EVIDENCE_DIR": str(evidence_dir),
         "PYTHONUNBUFFERED": "1",
     })
+    models_dir = profile.get("models_dir")
+    if models_dir:
+        models_path = (root / models_dir).resolve()
+        existing_gmp = env.get("GAZEBO_MODEL_PATH", "")
+        env["GAZEBO_MODEL_PATH"] = f"{models_path}:{existing_gmp}" if existing_gmp else str(models_path)
+        existing_grp = env.get("GAZEBO_RESOURCE_PATH", "")
+        env["GAZEBO_RESOURCE_PATH"] = f"{models_path.parent}:{existing_grp}" if existing_grp else str(models_path.parent)
     return env
 
 
@@ -466,7 +473,15 @@ def _sim_command(root: Path, profile: dict, log_dir: Path, *, no_gateway: bool =
             "--map", str(root / profile["map"]),
         ]
     else:
-        command += ["--exploration"]
+        command += ["--exploration", "--keep-alive-after-explore"]
+    if profile.get("world_file"):
+        command += ["--world-file", str((root / profile["world_file"]).resolve())]
+    if profile.get("models_dir"):
+        command += ["--gz-cwd", str((root / profile["models_dir"]).resolve().parent)]
+    if profile.get("world_anchor"):
+        command += ["--world-anchor", *[str(value) for value in profile["world_anchor"]]]
+    if profile.get("explore_bounds_local"):
+        command += ["--explore-bounds", *[str(value) for value in profile["explore_bounds_local"]]]
     command += ["--spawn-world", *[str(value) for value in profile["spawn_world"]]]
     return command
 
@@ -772,7 +787,7 @@ class RuntimeManager:
                 if sim_rc is None and bridge_rc is None:
                     continue
                 # Check Mode A clean terminal exit.
-                if sim_rc == 0 and profile_name == "zone_a_exploration":
+                if sim_rc == 0 and profile_name in ("zone_a_exploration", "aws_warehouse", "ltu_cave"):
                     report_path = log_dir / "exploration.json"
                     try:
                         report = json.loads(report_path.read_text(encoding="utf-8"))

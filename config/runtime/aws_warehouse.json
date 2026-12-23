@@ -11,6 +11,10 @@
   "gcs_port": 8769,
   "map": "",
   "mission_config": "",
+  "world_file": ".cache/external_worlds/aws_warehouse/worlds/small_warehouse/small_warehouse.world",
+  "models_dir": ".cache/external_worlds/aws_warehouse/models",
+  "world_anchor": [0.0, 0.0, 0.0],
+  "explore_bounds_local": [-6.0, -9.5, 0.5, 6.0, 9.5, 2.8],
   "map_frame": "world",
   "navigation_config": "drone_ws/src/sky_sentinel_navigation/config/navigation_default.yaml",
   "camera_topic": "/drone/camera/image_raw",
@@ -22,6 +26,6 @@
   "expected_frame": "world",
   "license": "MIT-0",
   "source_url": "https://github.com/aws-robotics/aws-robomaker-small-warehouse-world",
-  "external_ready": false,
-  "status": "external_cataloged"
+  "external_ready": true,
+  "status": "ready"
 }

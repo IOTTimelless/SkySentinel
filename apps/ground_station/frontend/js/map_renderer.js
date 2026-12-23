@@ -405,7 +405,8 @@ export class TacticalMap {
       ctx.setLineDash([]);
       ctx.fillStyle = "rgba(34, 184, 207, 0.85)";
       ctx.font = "11px monospace";
-      ctx.fillText(`地图有效范围 X[${b.x_min.toFixed(1)}, ${b.x_max.toFixed(1)}] Y[${b.y_min.toFixed(1)}, ${b.y_max.toFixed(1)}]`, sx0 + 6, Math.max(14, sy0 - 6));
+      const labelY = sy0 < 66 ? Math.min(sy1 - 8, sy0 + 16) : sy0 - 6;
+      ctx.fillText(`地图有效范围 X[${b.x_min.toFixed(1)}, ${b.x_max.toFixed(1)}] Y[${b.y_min.toFixed(1)}, ${b.y_max.toFixed(1)}]`, sx0 + 6, labelY);
       ctx.restore();
     } else if (this.layersData && layer && this.view === "3D") {
       // 3D 模式下绘制地图边界底框 + 占据体素
@@ -448,7 +449,29 @@ export class TacticalMap {
       }
     }
 
-    // 2. 探索区域多边形/矩形覆盖层
+    // 2. 探索区域：先绘制允许绘制的物理边界参考框，再绘制用户选定区域
+    if (state.page === "explore" && state.exploreBounds && this.view === "2D") {
+      const eb = state.exploreBounds;
+      const [ex0, ey0] = tf.project(eb.x_min, eb.y_max, 1.5);
+      const [ex1, ey1] = tf.project(eb.x_max, eb.y_min, 1.5);
+      const w = ex1 - ex0, h = ey1 - ey0;
+      const maxArea = ((eb.x_max - eb.x_min) * (eb.y_max - eb.y_min)).toFixed(0);
+      ctx.save();
+      ctx.fillStyle = "rgba(229, 154, 40, 0.05)";
+      ctx.fillRect(ex0, ey0, w, h);
+      ctx.strokeStyle = "rgba(229, 154, 40, 0.85)";
+      ctx.setLineDash([6, 4]);
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(ex0, ey0, w, h);
+      ctx.setLineDash([]);
+      ctx.fillStyle = "rgba(245, 194, 107, 0.95)";
+      ctx.font = "11px monospace";
+      const labelY = ey0 < 66 ? Math.min(ey1 - 8, ey0 + 16) : ey0 - 6;
+      ctx.fillText(`可绘制探索范围 X[${eb.x_min.toFixed(1)}, ${eb.x_max.toFixed(1)}] Y[${eb.y_min.toFixed(1)}, ${eb.y_max.toFixed(1)}] (最大 ${maxArea} m²)`, ex0 + 6, labelY);
+      ctx.restore();
+    }
+
+    // 2b. 用户绘制的探索区域多边形/矩形覆盖层
     if (this.showExploreZone && state.exploreZone && state.exploreZone.points?.length >= 2) {
       const pts = state.exploreZone.points;
       ctx.save();

@@ -93,6 +93,8 @@ RUNTIME_ALLOWED_ACTIONS = ('START', 'STOP', 'SWITCH', 'RESTART')
 DEFAULT_ALLOWED_PROFILES = (
  {'id': 'zone_c_inspection', 'label_zh': 'C区工业巡检', 'label_en': 'Zone C Inspection'},
  {'id': 'zone_a_exploration', 'label_zh': 'A区自主探索', 'label_en': 'Zone A Exploration'},
+ {'id': 'aws_warehouse', 'label_zh': 'AWS 工业仓储', 'label_en': 'AWS Warehouse'},
+ {'id': 'ltu_cave', 'label_zh': 'LTU 复杂洞穴', 'label_en': 'LTU Cave'},
 )
 DEFAULT_ALLOWED_MODES = (
  {'id': 'KINEMATIC', 'label_zh': '运动学仿真', 'label_en': 'Kinematic Sim'},
@@ -1070,27 +1072,60 @@ class Handler(BaseHTTPRequestHandler):
   if self.path=='/api/scenes':
    scenes = []
    cfg_dir = REPO_ROOT / 'config' / 'runtime'
+   ext_manifest = {}
+   manifest_file = REPO_ROOT / 'config' / 'external_worlds' / 'manifest.json'
+   if manifest_file.is_file():
+    try:
+     for w in json.loads(manifest_file.read_text(encoding='utf-8')).get('worlds', []):
+      if isinstance(w, dict) and w.get('id'):
+       ext_manifest[w['id']] = w
+    except (OSError, json.JSONDecodeError):
+     pass
+   ext_cache = Path(os.environ.get('SKY_SENTINEL_EXTERNAL_WORLDS_DIR', str(REPO_ROOT / '.cache' / 'external_worlds')))
    if cfg_dir.is_dir():
     for path in sorted(cfg_dir.glob('*.json')):
      try:
       meta = json.loads(path.read_text(encoding='utf-8'))
       if not isinstance(meta, dict) or not meta.get('profile'):
        continue
+      pid = meta['profile']
+      ext_entry = ext_manifest.get(pid)
+      cached = False
+      world_entry = ''
+      models_dir = ''
+      if ext_entry:
+       world_entry = ext_entry.get('world_entry', '')
+       models_dir = ext_entry.get('models_dir', '')
+       cached = (ext_cache / pid / world_entry).is_file() if world_entry else (ext_cache / pid).is_dir()
+      status = meta.get('status', 'ready')
+      ext_ready = bool(meta.get('external_ready', True))
+      if ext_entry:
+       if cached and bool(meta.get('world_file')):
+        status = 'ready'
+        ext_ready = True
+       elif cached:
+        status = 'external_cached'
+       else:
+        status = 'external_cataloged'
+        ext_ready = False
       scenes.append({
-       'id': meta['profile'],
+       'id': pid,
        'scene': meta.get('scene', ''),
        'scene_version': meta.get('scene_version', ''),
-       'label_zh': meta.get('label_zh') or {'zone_c_inspection': 'C区工业巡检', 'zone_a_exploration': 'A区自主探索', 'aws_warehouse': 'AWS 工业仓储', 'ltu_cave': 'LTU 复杂洞穴'}.get(meta['profile'], meta['profile']),
+       'label_zh': meta.get('label_zh') or {'zone_c_inspection': 'C区工业巡检', 'zone_a_exploration': 'A区自主探索', 'aws_warehouse': 'AWS 工业仓储', 'ltu_cave': 'LTU 复杂洞穴'}.get(pid, pid),
        'description_zh': meta.get('description_zh') or meta.get('description', ''),
        'supports_exploration': bool(meta.get('exploration')),
        'supports_inspection': bool(meta.get('mission')),
        'supports_navigation': bool(meta.get('map') or meta.get('exploration')),
        'map_bound': bool(meta.get('map')),
        'spawn_world': meta.get('spawn_world', []),
-       'status': meta.get('status', 'ready'),
+       'status': status,
        'license': meta.get('license', 'Project Internal'),
        'source_url': meta.get('source_url', ''),
-       'external_ready': bool(meta.get('external_ready', True)),
+       'external_ready': ext_ready,
+       'cached': cached,
+       'world_entry': world_entry,
+       'models_dir': models_dir,
       })
      except (OSError, json.JSONDecodeError):
       continue

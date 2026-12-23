@@ -27,6 +27,7 @@ class TerminationConfig:
     coverage_target_ratio: float = 0.85
     min_exploration_s_before_idle_stop: float = 10.0
     idle_speed_threshold_mps: float = 0.08
+    min_trajectory_displacement_m: float = 0.05
 
 
 @dataclass
@@ -137,7 +138,11 @@ class TerminationEvaluator:
         self.last_traj_at_s = float(now_s)
         self.last_motion_at_s = float(now_s)
 
-    def notify_trajectory(self, now_s: float) -> None:
+    def notify_trajectory(self, now_s: float, displacement_m: Optional[float] = None) -> None:
+        # Ignore zero- or micro-displacement trajectories so planner livelocks still trigger PLANNING_STALL.
+        if displacement_m is not None:
+            if not math.isfinite(displacement_m) or displacement_m < self.config.min_trajectory_displacement_m:
+                return
         self.last_traj_at_s = float(now_s)
         self.last_motion_at_s = float(now_s)
 
@@ -182,7 +187,7 @@ class TerminationEvaluator:
             )
             return (True, self.reason, self.detail)
 
-        if elapsed >= self.config.max_duration_s:
+        if self.config.max_duration_s > 0 and elapsed >= self.config.max_duration_s:
             self.reason = TerminationReason.MAX_DURATION_REACHED
             self.detail = f"elapsed={elapsed:.1f}s >= max_duration={self.config.max_duration_s:.1f}s"
             return (True, self.reason, self.detail)

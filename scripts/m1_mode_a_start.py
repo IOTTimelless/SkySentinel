@@ -56,15 +56,17 @@ def render_kinematic_world(
     *,
     inspection_assets: bool = False,
     device_states: dict[str, str] | None = None,
+    world_src: Path | None = None,
 ) -> Path:
-    """Render SkySentinel tunnel world with gazebo_ros_state enabled (no PX4)."""
+    """Render SkySentinel or external static world with gazebo_ros_state enabled (no PX4)."""
     pkg_dir = PROJECT / "drone_ws/src/sky_sentinel_world"
-    raw = WORLD_SRC.read_text()
+    src_path = Path(world_src) if world_src else WORLD_SRC
+    raw = src_path.read_text(encoding="utf-8")
     raw = raw.replace("package://sky_sentinel_world/", f"file://{pkg_dir}/")
     tree = ET.ElementTree(ET.fromstring(raw))
     world = tree.getroot().find("./world")
     if world is None:
-        raise RuntimeError("Missing <world> element in tunnel world file")
+        raise RuntimeError(f"Missing <world> element in world file: {src_path}")
     if inspection_assets:
         import yaml
 
@@ -134,7 +136,7 @@ class ProcessGroupSupervisor:
         self.log_dir.mkdir(parents=True, exist_ok=True)
         self.procs: list[tuple[str, subprocess.Popen, object]] = []
 
-    def spawn(self, name: str, cmd: list[str], env: dict[str, str] | None = None) -> subprocess.Popen:
+    def spawn(self, name: str, cmd: list[str], env: dict[str, str] | None = None, cwd: Path | str | None = None) -> subprocess.Popen:
         log_file = (self.log_dir / f"{name}.log").open("w", encoding="utf-8")
         proc = subprocess.Popen(
             cmd,
@@ -142,6 +144,7 @@ class ProcessGroupSupervisor:
             stderr=subprocess.STDOUT,
             start_new_session=True,
             env=env or os.environ.copy(),
+            cwd=str(cwd) if cwd else None,
         )
         self.procs.append((name, proc, log_file))
         return proc

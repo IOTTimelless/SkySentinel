@@ -38,3 +38,6 @@ logs/runtime/
 # Local GCS runtime folders
 apps/ground_station/.runtime/
 apps/ground_station/frontend/.vite/
+
+# Downloaded third-party external Gazebo worlds
+.cache/

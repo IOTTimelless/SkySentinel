@@ -25,8 +25,8 @@
       "gazebo_compat": "Gazebo Classic 11 (SDF 1.6-1.7)",
       "role": "complex_3d_exploration",
       "static_only": true,
-      "world_entry": "worlds/cave.world",
-      "models_dir": "models",
+      "world_entry": "worlds/cave_world.world",
+      "models_dir": "worlds/models",
       "status": "cataloged",
       "notes": "具备复杂分支及三维空间特征的地下洞穴探索环境。仅挂载静态 World/Models，不执行第三方启动脚本。"
     },

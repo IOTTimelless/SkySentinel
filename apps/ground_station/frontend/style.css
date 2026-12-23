@@ -989,6 +989,89 @@ select:focus, input:focus { border-color: var(--accent); }
   font-size: 12px;
 }
 
+/* 通知中心按钮 */
+.notify-btn { position: relative; gap: 4px; }
+.notify-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* 飞行监控多视图布局（地图 / 分屏 / 相机 / 画中画） */
+.stage-viewports {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  width: 100%;
+  height: 100%;
+}
+.stage-map-pane {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  display: flex;
+}
+.stage-cam-pane {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  background: #070b11;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-left: 1px solid var(--border);
+}
+.stage-cam-pane canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.map-stage.layout-camera .stage-map-pane { display: none; }
+.map-stage.layout-camera .stage-cam-pane { border-left: 0; }
+.map-stage.layout-pip .stage-cam-pane.is-pip {
+  position: absolute;
+  right: 14px;
+  top: 54px;
+  width: 280px;
+  aspect-ratio: 16 / 10;
+  flex: none;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+  z-index: 7;
+}
+.pip-expand {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong);
+  background: rgba(10, 15, 22, 0.85);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.pip-expand:hover { border-color: var(--accent); color: var(--accent); }
+
 @media (max-width: 1200px) {
   .sidebar { width: 340px; min-width: 300px; }
   .sys-grid, .archive-grid { grid-template-columns: 1fr; }

@@ -25,6 +25,7 @@ const RUNTIME_META = {
 
 const S = {
   page: "flight",
+  flightLayout: "map", // map | split | camera | pip
   sidebarCollapsed: false,
   online: false,
   prevOnline: null,
@@ -145,8 +146,34 @@ async function fetchMapLayers(force = false) {
   finally { S.layersLoading = false; }
 }
 
+const EXPLORE_PROFILES = new Set(["zone_a_exploration", "aws_warehouse", "ltu_cave"]);
+
+function getExploreBounds() {
+  const pid = S.runtime?.active_profile;
+  if (pid === "aws_warehouse") {
+    return { x_min: -6.0, x_max: 6.0, y_min: -9.5, y_max: 9.5, label: "AWS 工业仓储探索边界" };
+  }
+  if (pid === "ltu_cave") {
+    return { x_min: -2.0, x_max: 22.0, y_min: -31.5, y_max: -11.5, label: "LTU 复杂洞穴探索边界" };
+  }
+  if (pid === "zone_a_exploration" || !pid) {
+    return { x_min: 1.0, x_max: 16.0, y_min: 10.0, y_max: 18.0, label: "A区可探索物理边界" };
+  }
+  const b = mapEngine.layersData?.bounds_world;
+  if (b) {
+    return { x_min: b.x_min, x_max: b.x_max, y_min: b.y_min, y_max: b.y_max, label: "当前地图有效范围" };
+  }
+  return { x_min: 1.0, x_max: 16.0, y_min: 10.0, y_max: 18.0, label: "A区参考边界" };
+}
+
 function defaultExplorePoints() {
-  // 与 mode_a_tunnel.yaml 中 A 区包围盒对应 (world: X[2,11], Y[11.5,16.5])
+  const pid = S.runtime?.active_profile;
+  if (pid === "aws_warehouse") {
+    return [{ x: -5.0, y: -8.0 }, { x: 5.0, y: -8.0 }, { x: 5.0, y: 8.0 }, { x: -5.0, y: 8.0 }];
+  }
+  if (pid === "ltu_cave") {
+    return [{ x: 0.0, y: -30.0 }, { x: 20.0, y: -30.0 }, { x: 20.0, y: -13.0 }, { x: 0.0, y: -13.0 }];
+  }
   return [
     { x: 2.0, y: 11.5 }, { x: 11.0, y: 11.5 },
     { x: 11.0, y: 16.5 }, { x: 2.0, y: 16.5 },
@@ -162,10 +189,11 @@ function validateExploreZone(zone) {
   }
   area = Math.abs(area) * 0.5;
   if (area < 2.0) return { valid: false, reason: `所选区域面积过小 (${area.toFixed(1)} m²)，建议 ≥ 2 m²` };
-  if (S.runtime?.active_profile === "zone_a_exploration") {
-    const out = zone.points.filter(p => p.x < 1.0 || p.x > 16.0 || p.y < 10.0 || p.y > 18.0);
+  const eb = getExploreBounds();
+  if (eb && EXPLORE_PROFILES.has(S.runtime?.active_profile)) {
+    const out = zone.points.filter(p => p.x < eb.x_min || p.x > eb.x_max || p.y < eb.y_min || p.y > eb.y_max);
     if (out.length) {
-      return { valid: false, reason: `有 ${out.length} 个顶点超出 A 区默认物理边界 (X:1–16, Y:10–18)` };
+      return { valid: false, reason: `有 ${out.length} 个顶点超出 ${eb.label} (X:${eb.x_min}–${eb.x_max}, Y:${eb.y_min}–${eb.y_max})` };
     }
   }
   return { valid: true, reason: `区域有效 · 面积 ${area.toFixed(1)} m²（注：底层 FUEL 节点当前按启动配置边界运行）` };
@@ -207,6 +235,9 @@ function renderHeader() {
         <span class="pill muted" title="当前活动场景">${escapeHtml(sceneName)}</span>
         <span id="rt-pill" class="pill ${meta.tone}"><span class="dot"></span>${meta.label}</span>
         <span class="pill muted">${modeLabel}</span>
+        <button class="btn btn-sm btn-ghost notify-btn" id="hdr-notify" title="通知与故障记录">
+          通知${errorCenter.history.length ? ` <span class="notify-badge">${Math.min(99, errorCenter.history.length)}</span>` : ""}
+        </button>
         ${["IDLE", "ERROR"].includes(rtState)
           ? `<button class="btn btn-primary btn-sm" id="hdr-start">启动仿真</button>`
           : ["READY"].includes(rtState)
@@ -217,11 +248,12 @@ function renderHeader() {
     <div id="rt-banner" class="rt-banner" hidden></div>`;
 }
 
-function renderMapStage({ pickMode = false, showFlightDock = false } = {}) {
+function renderMapStage({ pickMode = false, showFlightDock = false, showLayoutSwitch = false } = {}) {
   const heights = mapEngine.layersData?.layers || [];
   const activeZ = mapEngine.activeLayer()?.z_world;
+  const layout = showLayoutSwitch ? S.flightLayout : "map";
   return `
-    <section class="map-stage">
+    <section class="map-stage layout-${layout}">
       <div class="map-toolbar">
         <div class="map-tool-group">
           <button class="map-chip ${mapEngine.view === "2D" ? "active" : ""}" id="map-2d">2D 平面</button>
@@ -229,6 +261,13 @@ function renderMapStage({ pickMode = false, showFlightDock = false } = {}) {
           <button class="map-chip" id="map-fit" title="缩放以显示完整地图">适应地图</button>
           <button class="map-chip" id="map-focus" title="居中跟随无人机">聚焦无人机</button>
         </div>
+        ${showLayoutSwitch ? `
+        <div class="map-tool-group" role="group" aria-label="视图布局">
+          <button class="map-chip ${layout === "map" ? "active" : ""}" data-flayout="map">地图</button>
+          <button class="map-chip ${layout === "split" ? "active" : ""}" data-flayout="split">分屏</button>
+          <button class="map-chip ${layout === "camera" ? "active" : ""}" data-flayout="camera">相机</button>
+          <button class="map-chip ${layout === "pip" ? "active" : ""}" data-flayout="pip">画中画</button>
+        </div>` : ""}
         <div class="map-tool-group" id="map-layer-controls">
           <button class="map-chip ${mapEngine.showSafe ? "active" : ""}" id="toggle-safe">可通行区</button>
           <button class="map-chip ${mapEngine.showUnknown ? "active" : ""}" id="toggle-unknown">未知区</button>
@@ -241,13 +280,24 @@ function renderMapStage({ pickMode = false, showFlightDock = false } = {}) {
           </select>
         </div>
       </div>
-      <canvas id="tactical-map" class="${pickMode ? "mode-pick" : ""} ${S.exploreDrawTool ? "mode-draw" : ""}" aria-label="世界坐标战术地图"></canvas>
+      <div class="stage-viewports">
+        <div class="stage-map-pane">
+          <canvas id="tactical-map" class="${pickMode ? "mode-pick" : ""} ${S.exploreDrawTool ? "mode-draw" : ""}" aria-label="世界坐标战术地图"></canvas>
+        </div>
+        ${showLayoutSwitch && layout !== "map" ? `
+        <div class="stage-cam-pane ${layout === "pip" ? "is-pip" : ""}">
+          <canvas id="rgb-frame-stage" hidden></canvas>
+          <div id="camera-empty-stage" class="camera-empty">相机画面暂不可用<br><span class="muted">请确认仿真已就绪</span></div>
+          <span class="camera-badge" id="cam-res-stage" hidden>RGB</span>
+          ${layout === "pip" ? `<button class="pip-expand" data-flayout="camera" title="切换为相机主视图">⤢</button>` : ""}
+        </div>` : ""}
+      </div>
       ${showFlightDock ? `
         <div class="flight-dock" role="toolbar" aria-label="飞行控制栏">
           <button class="btn btn-sm" data-cmd="TAKEOFF">起飞</button>
-          <button class="btn btn-sm btn-primary" data-cmd="HOVER">悬停</button>
-          <button class="btn btn-sm" data-cmd="PAUSE">暂停</button>
-          <button class="btn btn-sm" data-cmd="RESUME">恢复</button>
+          <button class="btn btn-sm btn-primary" data-cmd="HOVER" title="中断当前航线并在当前位置原地悬停就绪（不可恢复，需重新规划）">悬停</button>
+          <button class="btn btn-sm" data-cmd="PAUSE" title="暂停当前航线，稍后可点击“恢复”继续">暂停</button>
+          <button class="btn btn-sm" data-cmd="RESUME" title="从暂停位置继续执行当前航线">恢复</button>
           <button class="btn btn-sm btn-danger" data-cmd="CANCEL_PATH">取消航线</button>
           <button class="btn btn-sm" data-cmd="LAND">降落</button>
         </div>` : ""}
@@ -287,7 +337,7 @@ function renderFlightSidebar() {
             <div class="metric"><div class="metric-label">地图版本</div><div class="metric-val" id="m-map">—</div></div>
             <div class="metric"><div class="metric-label">航线进度</div><div class="metric-val" id="m-wp">—</div></div>
           </div>
-          <div class="muted" style="font-size:11px;">说明：当前 KINEMATIC 仿真出生即悬停（READY_HOVER），无垂直起降台时“起飞/降落”默认锁定。</div>
+          <div id="motion-guide" class="muted" style="font-size:11px;line-height:1.45;">当前 KINEMATIC 仿真出生即悬停（READY_HOVER），无垂直起降台时“起飞/降落”默认锁定。</div>
         </div>
       </section>
       <section class="panel">
@@ -347,10 +397,12 @@ function renderPlanSidebar() {
 }
 
 function renderExploreSidebar() {
-  const isZoneA = S.runtime?.active_profile === "zone_a_exploration";
+  const isZoneA = EXPLORE_PROFILES.has(S.runtime?.active_profile);
   const exp = S.data.exploration || {};
   const cov = exp.coverage?.coverage_ratio != null ? `${(exp.coverage.coverage_ratio * 100).toFixed(1)}%` : "—";
   const ho = S.data.map_handover?.state || "未开始";
+  const eb = getExploreBounds();
+  const maxArea = ((eb.x_max - eb.x_min) * (eb.y_max - eb.y_min)).toFixed(0);
   return `
     <aside class="sidebar wide ${S.sidebarCollapsed ? "collapsed" : ""}">
       <section class="panel">
@@ -382,6 +434,11 @@ function renderExploreSidebar() {
               </div>
             </div>` : `
             <div class="callout ok">当前处于 <b>A区自主探索</b> 场景，可直接使用默认区域一键探索或绘制边界预览。</div>`}
+          <div class="callout" style="font-size:11.5px;line-height:1.55;">
+            <strong>可绘制区域说明</strong>（地图黄色虚线框已标出）<br>
+            · ${escapeHtml(eb.label)}：<span class="mono">X: ${eb.x_min.toFixed(1)}–${eb.x_max.toFixed(1)} m</span> · <span class="mono">Y: ${eb.y_min.toFixed(1)}–${eb.y_max.toFixed(1)} m</span>（最大 <span class="mono">${maxArea} m²</span>）<br>
+            · 推荐默认：<span class="mono">X: 2.0–11.0 m</span> · <span class="mono">Y: 11.5–16.5 m</span>（<span class="mono">45.0 m²</span>），最小有效面积 <span class="mono">≥ 2.0 m²</span>
+          </div>
           <div class="btn-row">
             <button class="btn btn-sm" id="ez-default">默认探索区域</button>
             <button class="btn btn-sm ${S.exploreDrawTool === "rect" ? "btn-primary" : ""}" id="ez-rect">绘制矩形</button>
@@ -390,8 +447,8 @@ function renderExploreSidebar() {
           </div>
           <div class="callout ${S.exploreZone.valid ? "" : "danger"}" id="ez-status">${escapeHtml(S.exploreZone.reason || "未设置自定义区域")}</div>
           <div class="btn-row">
-            <button class="btn btn-sm btn-primary" id="btn-explore-start">启动自主探索</button>
-            <button class="btn btn-sm btn-danger" id="btn-explore-cancel">取消探索</button>
+            <button class="btn btn-sm btn-primary" id="btn-explore-start" ${isZoneA ? "" : `disabled title="请先切换至 A区自主探索 场景"`}>启动自主探索</button>
+            <button class="btn btn-sm btn-danger" id="btn-explore-cancel" ${isZoneA ? "" : `disabled title="当前场景未加载 Mode A 探索栈"`}>取消探索</button>
           </div>
         </div>
       </section>
@@ -558,12 +615,13 @@ function renderSystemPage() {
           <div class="scene-grid">
             ${sceneCards.map(sc => {
               const isActive = rt?.active_profile === sc.id;
+              const isCachedExternal = sc.status === "external_cached" || (sc.external_ready === false && sc.cached);
               const isExternal = sc.external_ready === false;
               return `
                 <div class="scene-card ${isActive ? "active" : ""}">
                   <div style="display:flex;justify-content:space-between;align-items:center;">
                     <strong style="font-size:13.5px;">${escapeHtml(sc.label_zh || sc.id)}</strong>
-                    ${isActive ? `<span class="pill ok">运行中</span>` : isExternal ? `<span class="pill warn">待拉取资源</span>` : `<span class="pill muted">可用</span>`}
+                    ${isActive ? `<span class="pill ok">运行中</span>` : isCachedExternal ? `<span class="pill accent">已拉取·待接入</span>` : isExternal ? `<span class="pill warn">待拉取资源</span>` : `<span class="pill muted">可用</span>`}
                   </div>
                   <div class="muted" style="font-size:11.5px;">${escapeHtml(sc.description_zh || "标准仿真场景")}</div>
                   <div class="scene-tags">
@@ -574,7 +632,7 @@ function renderSystemPage() {
                   </div>
                   <div class="btn-row" style="margin-top:auto;">
                     ${isExternal
-                      ? `<button class="btn btn-sm" data-scene-info="${escapeHtml(sc.id)}">查看获取指引</button>`
+                      ? `<button class="btn btn-sm" data-scene-info="${escapeHtml(sc.id)}">${isCachedExternal ? "查看资源与接入说明" : "查看获取指引"}</button>`
                       : isActive
                       ? `<button class="btn btn-sm" disabled>当前场景</button>`
                       : `<button class="btn btn-sm btn-primary" data-scene-switch="${escapeHtml(sc.id)}" ${["STARTING", "SWITCHING", "STOPPING"].includes(rtState) ? "disabled" : ""}>${rtState === "READY" ? "切换至此场景" : "启动此场景"}</button>`}
@@ -661,7 +719,7 @@ function renderStatusBar() {
 
 function render() {
   let body = "";
-  if (S.page === "flight") body = `<main class="workspace">${renderMapStage({ showFlightDock: true })}${renderFlightSidebar()}</main>`;
+  if (S.page === "flight") body = `<main class="workspace">${renderMapStage({ showFlightDock: true, showLayoutSwitch: true })}${renderFlightSidebar()}</main>`;
   else if (S.page === "plan") body = `<main class="workspace">${renderMapStage({ pickMode: true })}${renderPlanSidebar()}</main>`;
   else if (S.page === "explore") body = `<main class="workspace">${renderMapStage({})}${renderExploreSidebar()}</main>`;
   else if (S.page === "inspect") body = `<main class="workspace">${renderMapStage({})}${renderInspectSidebar()}</main>`;
@@ -680,7 +738,11 @@ function bindEvents() {
   });
   byId("hdr-start")?.addEventListener("click", () => requestRuntimeAction("START", S.runtime?.active_profile || "zone_c_inspection", S.runtime?.active_mode || "KINEMATIC"));
   byId("hdr-stop")?.addEventListener("click", () => requestRuntimeAction("STOP"));
+  byId("hdr-notify")?.addEventListener("click", openNotificationModal);
   byId("sidebar-toggle")?.addEventListener("click", () => { S.sidebarCollapsed = !S.sidebarCollapsed; render(); });
+  app.querySelectorAll("[data-flayout]").forEach(btn => {
+    btn.onclick = () => { S.flightLayout = btn.dataset.flayout; render(); };
+  });
 
   // 地图工具栏
   byId("map-2d")?.addEventListener("click", () => { mapEngine.view = "2D"; render(); });
@@ -702,7 +764,29 @@ function bindEvents() {
 
   // 飞行控制
   app.querySelectorAll("[data-cmd]").forEach(btn => {
-    btn.onclick = () => submitPost("/api/control/command", { command: btn.dataset.cmd, request_id: crypto.randomUUID() }, "飞行控制");
+    btn.onclick = () => {
+      const cmd = btn.dataset.cmd;
+      const wasExecuting = S.data.motion?.motion_state === "EXECUTING_PATH";
+      submitPost("/api/control/command", { command: cmd, request_id: crypto.randomUUID() }, "飞行控制", res => {
+        if (res.accepted) {
+          if (cmd === "HOVER") {
+            S.activeRoute = null;
+            errorCenter.toast(
+              "已原地悬停就绪",
+              "info",
+              wasExecuting ? "原航线已中断，可前往「任务规划」重新规划或「自动巡检」启动任务" : "当前处于悬停待命状态，可前往「任务规划」选点飞行",
+            );
+          } else if (cmd === "PAUSE") {
+            errorCenter.toast("航线已暂停", "warn", "点击下方「恢复」按钮可继续执行当前航线");
+          } else if (cmd === "RESUME") {
+            errorCenter.toast("航线已恢复执行", "ok");
+          } else if (cmd === "CANCEL_PATH") {
+            S.activeRoute = null;
+            errorCenter.toast("航线已取消", "info");
+          }
+        }
+      });
+    };
   });
   byId("capture-frame")?.addEventListener("click", () => {
     submitPost("/api/payload/capture", { device_id: "UNASSIGNED", inspect: true }, "拍照归档", res => {
@@ -827,17 +911,64 @@ function bindEvents() {
   app.querySelectorAll("[data-scene-info]").forEach(btn => {
     btn.onclick = () => {
       const sc = S.scenes.find(s => s.id === btn.dataset.sceneInfo);
+      const isCached = Boolean(sc?.cached);
       errorCenter.confirm({
         title: `${sc?.label_zh || btn.dataset.sceneInfo} · 外部场景资源`,
-        body: "该开源场景体积较大，按仓库规范不直接提交至 Git 主分支，需通过脚本按需拉取至本地缓存目录。",
-        consequences: [
-          `来源仓库: ${sc?.source_url || "见 config/external_worlds/manifest.json"}`,
-          `开源许可: ${sc?.license || "详见外部仓库 LICENSE"}`,
-          `拉取命令: ./scripts/fetch_external_world.sh ${sc?.id || ""}`,
-        ],
+        body: isCached
+          ? "该开源静态场景资源已拉取至本地缓存目录（.cache/external_worlds/），但尚未绑定 SkySentinel 地图与 KINEMATIC 启动适配器，因此暂不可直接一键切换。"
+          : "该开源场景体积较大，按仓库规范不直接提交至 Git 主分支，需通过脚本按需拉取至本地缓存目录。",
+        consequences: isCached
+          ? [
+              `缓存目录: .cache/external_worlds/${sc?.id || ""}`,
+              `World 文件: ${sc?.world_entry || "见 config/external_worlds/manifest.json"}`,
+              `Models 目录: ${sc?.models_dir || "见 manifest.json"}`,
+              `开源许可: ${sc?.license || "详见外部仓库 LICENSE"}`,
+            ]
+          : [
+              `来源仓库: ${sc?.source_url || "见 config/external_worlds/manifest.json"}`,
+              `开源许可: ${sc?.license || "详见外部仓库 LICENSE"}`,
+              `拉取命令: ./scripts/fetch_external_world.sh ${sc?.id || ""}`,
+            ],
         confirmLabel: "知道了",
       });
     };
+  });
+}
+
+function openNotificationModal() {
+  const root = byId("modal-root");
+  if (!root) return;
+  const items = errorCenter.history || [];
+  root.hidden = false;
+  root.onclick = null;
+  root.innerHTML = `
+    <div class="modal-backdrop" id="notif-close-bg"></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="通知与故障记录">
+      <div class="modal-head">
+        <h3>通知中心 (${items.length})</h3>
+        <div class="btn-row">
+          ${items.length ? `<button class="btn btn-sm btn-ghost" id="notif-clear">清空</button>` : ""}
+          <button class="icon-btn" id="notif-close" aria-label="关闭">×</button>
+        </div>
+      </div>
+      <div class="modal-body" style="max-height:55vh;overflow-y:auto;">
+        ${items.length ? items.map(e => `
+          <div class="callout danger" style="padding:8px 10px;">
+            <div style="display:flex;justify-content:space-between;gap:8px;">
+              <strong>${escapeHtml(e.title)}</strong>
+              <span class="mono muted" style="font-size:10.5px;">${escapeHtml(e.time)}</span>
+            </div>
+            <div class="muted" style="font-size:11.5px;margin-top:3px;">${escapeHtml(e.summary)}</div>
+          </div>`).join("") : `<div class="empty-state">当前无异常或故障通知</div>`}
+      </div>
+    </div>`;
+  const close = () => { root.hidden = true; root.innerHTML = ""; };
+  byId("notif-close")?.addEventListener("click", close);
+  byId("notif-close-bg")?.addEventListener("click", close);
+  byId("notif-clear")?.addEventListener("click", () => {
+    errorCenter.history = [];
+    close();
+    render();
   });
 }
 
@@ -889,6 +1020,8 @@ function bindMapCanvas() {
       const a = S.rectStart;
       const pts = [{ x: a.x, y: a.y }, { x: wx, y: a.y }, { x: wx, y: wy }, { x: a.x, y: wy }];
       S.exploreZone = { type: "rect", points: pts, ...validateExploreZone({ points: pts }) };
+      const st = byId("ez-status");
+      if (st) { st.textContent = S.exploreZone.reason; st.className = `callout ${S.exploreZone.valid ? "" : "danger"}`; }
       return;
     }
     if (S.dragWpIndex >= 0) {
@@ -1162,6 +1295,16 @@ function updateLiveUI() {
       byId("drone-yaw").textContent = `航向: ${Number.isFinite(yawDeg) ? yawDeg.toFixed(1) + "°" : "—"}`;
     }
     if (byId("drone-goal-status")) byId("drone-goal-status").textContent = `状态: ${m?.goal_status || "—"}`;
+    const guide = byId("motion-guide");
+    if (guide) {
+      if (m?.motion_state === "PAUSED") {
+        guide.textContent = "航线已暂停：点击底部「恢复」可继续原航线，或点击「取消航线」退出。";
+      } else if (m?.motion_state === "EXECUTING_PATH") {
+        guide.textContent = "正在执行航线：点「暂停」可稍后恢复；点「悬停」将直接中断航线并原地待命。";
+      } else {
+        guide.textContent = "当前处于悬停就绪（READY_HOVER）：可前往「任务规划」选点飞行或「自动巡检」启动任务（无垂直起降台时起飞/降落锁定）。";
+      }
+    }
   }
 
   // 按钮状态门控
@@ -1178,15 +1321,15 @@ function updateLiveUI() {
   if (byId("btn-exec")) byId("btn-exec").disabled = !ready || !S.plan;
   if (byId("record-start")) byId("record-start").disabled = !ready || S.recording;
   if (byId("record-stop")) byId("record-stop").disabled = !ready || !S.recording;
-  if (byId("btn-explore-start")) byId("btn-explore-start").disabled = !ready || S.runtime?.active_profile !== "zone_a_exploration";
-  if (byId("btn-explore-cancel")) byId("btn-explore-cancel").disabled = !ready || S.runtime?.active_profile !== "zone_a_exploration";
+  if (byId("btn-explore-start")) byId("btn-explore-start").disabled = !ready || !EXPLORE_PROFILES.has(S.runtime?.active_profile);
+  if (byId("btn-explore-cancel")) byId("btn-explore-cancel").disabled = !ready || !EXPLORE_PROFILES.has(S.runtime?.active_profile);
   if (byId("ms-start")) byId("ms-start").disabled = !ready || !S.selectedTargets.size;
 }
 
 // 动画帧渲染地图与 3D 无人机小窗
 function animLoop() {
   const mapCanvas = byId("tactical-map");
-  if (mapCanvas) mapEngine.draw(mapCanvas, S);
+  if (mapCanvas) mapEngine.draw(mapCanvas, { ...S, exploreBounds: S.page === "explore" ? getExploreBounds() : null });
   const dp = byId("drone-preview");
   if (dp) {
     const ctx = dp.getContext("2d");
@@ -1199,11 +1342,12 @@ function animLoop() {
 }
 requestAnimationFrame(animLoop);
 
-// 相机轮询
+// 相机轮询（同步绘制侧栏小窗与主视图分屏/画中画相机）
 async function cameraTick() {
   const canvas = byId("rgb-frame");
+  const stageCanvas = byId("rgb-frame-stage");
   const pill = byId("cam-status-pill");
-  if (canvas && S.online && S.data.camera?.available) {
+  if ((canvas || stageCanvas) && S.online && S.data.camera?.available) {
     try {
       const r = await fetch("/api/camera/frame", { signal: AbortSignal.timeout(1500) });
       if (!r.ok) throw Error("frame unavailable");
@@ -1217,15 +1361,27 @@ async function cameraTick() {
           rgba[dst] = pixels[src + (bgr ? 2 : 0)]; rgba[dst + 1] = pixels[src + 1]; rgba[dst + 2] = pixels[src + (bgr ? 0 : 2)]; rgba[dst + 3] = 255;
         }
       }
-      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-      canvas.getContext("2d").putImageData(new ImageData(rgba, w, h), 0, 0);
-      canvas.hidden = false;
-      if (byId("camera-empty")) byId("camera-empty").hidden = true;
-      if (byId("cam-res")) { byId("cam-res").hidden = false; byId("cam-res").textContent = `${w}×${h}`; }
+      const img = new ImageData(rgba, w, h);
+      if (canvas) {
+        if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+        canvas.getContext("2d").putImageData(img, 0, 0);
+        canvas.hidden = false;
+        if (byId("camera-empty")) byId("camera-empty").hidden = true;
+        if (byId("cam-res")) { byId("cam-res").hidden = false; byId("cam-res").textContent = `${w}×${h}`; }
+      }
+      if (stageCanvas) {
+        if (stageCanvas.width !== w || stageCanvas.height !== h) { stageCanvas.width = w; stageCanvas.height = h; }
+        stageCanvas.getContext("2d").putImageData(img, 0, 0);
+        stageCanvas.hidden = false;
+        if (byId("camera-empty-stage")) byId("camera-empty-stage").hidden = true;
+        if (byId("cam-res-stage")) { byId("cam-res-stage").hidden = false; byId("cam-res-stage").textContent = `${w}×${h}`; }
+      }
       if (pill) { pill.className = "pill ok"; pill.textContent = "在线"; }
     } catch {
       if (canvas) canvas.hidden = true;
       if (byId("camera-empty")) byId("camera-empty").hidden = false;
+      if (stageCanvas) stageCanvas.hidden = true;
+      if (byId("camera-empty-stage")) byId("camera-empty-stage").hidden = false;
       if (pill) { pill.className = "pill muted"; pill.textContent = "离线"; }
     }
   } else if (pill) {
@@ -1251,6 +1407,7 @@ function applyRuntime(rt) {
     S.plan = null; S.activeRoute = null; S.failedWaypointIndex = null;
     S.recording = false; S.targets = []; S.selectedTargets.clear();
     mapEngine.clearMap(); S.lastLayersVersion = null;
+    S.needAutoFocus = true;
   }
   S.runtimeSessionId = rt.session_id ?? null;
   if (prevState && prevState !== "ERROR" && rt.runtime_state === "ERROR" && rt.error) {
@@ -1302,6 +1459,10 @@ stream.onmessage = ev => {
   }
   if (S.activeRoute && data.motion && data.motion.active_path_revision > S.activeRoute.revision) S.activeRoute = null;
   S.data = data;
+  if (S.needAutoFocus && data.motion?.world_pose) {
+    mapEngine.focusDrone(data.motion);
+    S.needAutoFocus = false;
+  }
   if (data.map_layers_meta?.map_version && data.map_layers_meta.map_version !== S.lastLayersVersion) {
     fetchMapLayers();
   }
