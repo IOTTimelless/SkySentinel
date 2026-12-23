@@ -400,7 +400,36 @@ function renderExploreSidebar() {
   const isZoneA = EXPLORE_PROFILES.has(S.runtime?.active_profile);
   const exp = S.data.exploration || {};
   const cov = exp.coverage?.coverage_ratio != null ? `${(exp.coverage.coverage_ratio * 100).toFixed(1)}%` : "—";
-  const ho = S.data.map_handover?.state || "未开始";
+  const area = exp.coverage?.covered_area_m2 != null && exp.coverage?.total_box_area_m2 != null
+    ? `${exp.coverage.covered_area_m2.toFixed(1)} / ${exp.coverage.total_box_area_m2.toFixed(0)} m²` : "—";
+  const pathLen = exp.coverage?.path_length_m != null ? `${exp.coverage.path_length_m.toFixed(1)} m` : "—";
+  const hoObj = S.data.map_handover || {};
+  const ho = hoObj.state || "未开始";
+  const hoLabelMap = {
+    WAITING_FOR_EXPLORATION: "等待探索结束",
+    PROBING: "正在探测安全交接点",
+    RELEASING: "正在释放控制权",
+    WAITING_FOR_HOVER: "等待悬停交接",
+    CAPTURING: "正在保存地图快照",
+    READY: "交接成功 · 可规划",
+    FAILED: "交接失败",
+  };
+  const hoText = hoLabelMap[ho] || ho;
+  const hoDetail = ho === "FAILED" ? (hoObj.last_probe_error || hoObj.reason || "") : "";
+  const termReason = exp.termination_reason || "";
+  const termMap = {
+    COVERAGE_TARGET_REACHED: ["ok", "探索已完成（达到覆盖率目标）"],
+    NO_FRONTIER_IDLE: ["ok", "探索已完成（无剩余前沿）"],
+    PLANNING_STALL: ["warn", "探索已停止（规划停滞/原地循环）"],
+    MAX_DURATION_REACHED: ["warn", "探索已停止（达到最大时长）"],
+    CANCELLED_BY_GCS: ["warn", "探索已手动取消"],
+    SAFETY_VIOLATION: ["danger", "探索已中止（安全隔离异常）"],
+  };
+  const [expTone, expTitle] = exp.terminated
+    ? (termMap[termReason] || ["warn", `探索已结束（${termReason || "未知原因"}）`])
+    : exp.triggered
+    ? ["", "自主探索运行中…"]
+    : ["", "尚未启动自主探索"];
   const eb = getExploreBounds();
   const maxArea = ((eb.x_max - eb.x_min) * (eb.y_max - eb.y_min)).toFixed(0);
   return `
@@ -455,12 +484,20 @@ function renderExploreSidebar() {
       <section class="panel">
         <div class="panel-head"><h2>探索进度与地图交接</h2></div>
         <div class="panel-body">
+          <div class="callout ${expTone}" id="explore-result-callout" style="font-size:12px;">
+            <strong>${escapeHtml(expTitle)}</strong>
+            ${exp.termination_detail ? `<br><span class="muted">${escapeHtml(exp.termination_detail)}</span>` : ""}
+          </div>
           <div class="telemetry-grid">
-            <div class="metric"><div class="metric-label">覆盖率</div><div class="metric-val accent">${cov}</div></div>
-            <div class="metric"><div class="metric-label">地图交接</div><div class="metric-val" style="font-size:11.5px;">${escapeHtml(ho)}</div></div>
+            <div class="metric"><div class="metric-label">2D覆盖率</div><div class="metric-val accent" id="explore-cov-val">${cov}</div></div>
+            <div class="metric"><div class="metric-label">已覆盖面积</div><div class="metric-val" style="font-size:11px;" id="explore-area-val">${area}</div></div>
+            <div class="metric"><div class="metric-label">飞行距离</div><div class="metric-val" style="font-size:11px;" id="explore-dist-val">${pathLen}</div></div>
+            <div class="metric"><div class="metric-label">地图交接</div><div class="metric-val" style="font-size:11px;" id="explore-ho-val">${escapeHtml(hoText)}</div></div>
             <div class="metric"><div class="metric-label">已知/未知</div><div class="metric-val" style="font-size:11px;">${mapEngine.activeLayer() ? `${mapEngine.activeLayer().free_cells}/${mapEngine.activeLayer().unknown_cells}` : "—"}</div></div>
           </div>
-          <div class="muted" style="font-size:11px;">说明：底层 Mode A/FUEL 当前使用启动配置包围盒作为硬边界；前端自定义绘制用于区域有效性预览与后续边界下发。</div>
+          ${hoDetail ? `<div class="callout danger" style="font-size:11px;">交接失败原因：${escapeHtml(hoDetail)}</div>` : ""}
+          ${ho === "READY" ? `<div class="btn-row"><button class="btn btn-sm btn-primary" onclick="S.page='plan';render();">前往任务规划</button></div>` : ""}
+          <div class="muted" style="font-size:11px;">说明：2D覆盖率按 0.5m 水平栅格与雷达射线计算，不同于 3D 体积探索率；小空间内雷达扫一圈可能快速达标。</div>
         </div>
       </section>
     </aside>`;
@@ -470,26 +507,48 @@ function renderInspectSidebar() {
   const mState = S.data.mission_state?.state || S.data.mission_request?.state || "IDLE";
   const mActive = Boolean(S.data.mission_state?.active) || ["RUNNING", "REQUESTED", "PAUSED"].includes(mState);
   const [mTone, mLabel] = missionStatusMeta(mState);
+  const ho = S.data.map_handover?.state || "";
+  const hoReady = ho === "READY";
+  const customMode = !S.targets.length;
+  const hoLabel = hoReady ? "地图已就绪" : ho === "FAILED" ? "交接失败" : ho ? `交接中 (${ho})` : "待探索建图";
+  const hoTone = hoReady ? "ok" : ho === "FAILED" ? "danger" : "warn";
+  const listHtml = customMode
+    ? `
+      <div class="callout ${hoReady ? "ok" : ho === "FAILED" ? "danger" : ""}" style="margin-bottom:8px;">
+        <strong>本场景巡检模式</strong> · <span class="pill ${hoTone}">${escapeHtml(hoLabel)}</span><br>
+        <span class="muted">${hoReady ? "已绑定本场景探索地图，可直接用地图航点执行自动巡检（导航+悬停+自动返航）。" : "完成本场景自主探索并交接地图（READY）后，即可直接在此场景启动自动巡检。"}</span>
+      </div>
+      ${S.waypoints.length ? S.waypoints.map((w, i) => `
+        <div class="device-card selected">
+          <div class="device-info">
+            <div>
+              <strong>PT${i + 1} · 自定义巡检点</strong>
+              <span>坐标: ${Number(w.x).toFixed(2)}, ${Number(w.y).toFixed(2)}, ${Number(w.z).toFixed(2)} m</span>
+            </div>
+          </div>
+          <button class="btn btn-sm" data-del-insp-wp="${i}">移除</button>
+        </div>`).join("") : `<div class="empty-state">尚未添加巡检点<br><button class="btn btn-sm" id="insp-goto-plan" style="margin-top:8px;">前往任务规划点选</button></div>`}`
+    : S.targets.map(t => {
+        const pos = t.world_position || [];
+        const checked = S.selectedTargets.has(t.device_id);
+        return `
+          <div class="device-card ${checked ? "selected" : ""}">
+            <label class="device-info" style="cursor:pointer;">
+              <input type="checkbox" data-target="${escapeHtml(t.device_id)}" ${checked ? "checked" : ""}>
+              <div>
+                <strong>${escapeHtml(t.device_id)} · ${escapeHtml(t.device_type === "valve" ? "工业阀门" : t.device_type)}</strong>
+                <span>坐标: ${pos.length >= 3 ? pos.slice(0, 3).map(v => Number(v).toFixed(1)).join(", ") : "—"} m</span>
+              </div>
+            </label>
+            <button class="btn btn-sm" data-cap-target="${escapeHtml(t.device_id)}">拍照识别</button>
+          </div>`;
+      }).join("");
   return `
     <aside class="sidebar wide ${S.sidebarCollapsed ? "collapsed" : ""}">
       <section class="panel">
-        <div class="panel-head"><h2>巡检设备清单</h2><span class="muted" style="font-size:11px;">已选 ${S.selectedTargets.size} 个</span></div>
+        <div class="panel-head"><h2>${customMode ? "本场景巡检点" : "巡检设备清单"}</h2><span class="muted" style="font-size:11px;">已选 ${customMode ? S.waypoints.length : S.selectedTargets.size} 个</span></div>
         <div class="panel-body">
-          ${S.targets.length ? S.targets.map(t => {
-            const pos = t.world_position || [];
-            const checked = S.selectedTargets.has(t.device_id);
-            return `
-              <div class="device-card ${checked ? "selected" : ""}">
-                <label class="device-info" style="cursor:pointer;">
-                  <input type="checkbox" data-target="${escapeHtml(t.device_id)}" ${checked ? "checked" : ""}>
-                  <div>
-                    <strong>${escapeHtml(t.device_id)} · ${escapeHtml(t.device_type === "valve" ? "工业阀门" : t.device_type)}</strong>
-                    <span>坐标: ${pos.length >= 3 ? pos.slice(0, 3).map(v => Number(v).toFixed(1)).join(", ") : "—"} m</span>
-                  </div>
-                </label>
-                <button class="btn btn-sm" data-cap-target="${escapeHtml(t.device_id)}">拍照识别</button>
-              </div>`;
-          }).join("") : `<div class="empty-state">当前场景未配置巡检设备<br>请切换至“C区工业巡检”场景</div>`}
+          ${listHtml}
         </div>
       </section>
       <section class="panel">
@@ -501,7 +560,7 @@ function renderInspectSidebar() {
             <button class="btn btn-sm" id="ms-resume" ${mState === "PAUSED" ? "" : "disabled"}>恢复</button>
             <button class="btn btn-sm btn-danger" id="ms-cancel" ${mActive ? "" : "disabled"}>取消任务</button>
           </div>
-          <div class="callout">${S.data.mission_state?.message ? escapeHtml(S.data.mission_state.message) : `当前任务状态：${mLabel}。勾选设备后点击“启动巡检任务”。`}</div>
+          <div class="callout">${S.data.mission_state?.message ? escapeHtml(S.data.mission_state.message) : customMode ? `当前任务状态：${mLabel}。在“任务规划”地图点选巡检点后点击“启动巡检任务”。` : `当前任务状态：${mLabel}。勾选设备后点击“启动巡检任务”。`}</div>
         </div>
       </section>
     </aside>`;
@@ -857,12 +916,35 @@ function bindEvents() {
       errorCenter.toast("拍照识别已返回", res.inspection ? "ok" : "warn", `${btn.dataset.capTarget} · ${res.inspection?.result?.diagnostic_status || res.error || "完成"}`);
     });
   });
+  byId("insp-goto-plan")?.addEventListener("click", () => { S.page = "plan"; render(); });
+  app.querySelectorAll("[data-del-insp-wp]").forEach(btn => {
+    btn.onclick = () => {
+      S.waypoints.splice(Number(btn.dataset.delInspWp), 1);
+      render();
+    };
+  });
   byId("ms-start")?.addEventListener("click", () => {
-    if (!S.selectedTargets.size) {
-      errorCenter.report("unknown or repeated target ID", { context: "启动巡检任务" });
-      return;
+    if (S.targets.length) {
+      if (!S.selectedTargets.size) {
+        errorCenter.report("unknown or repeated target ID", { context: "启动巡检任务" });
+        return;
+      }
+      submitPost("/api/control/mission", { command: "START", request_id: crypto.randomUUID(), target_ids: [...S.selectedTargets] }, "启动巡检任务");
+    } else {
+      if (!S.waypoints.length) {
+        errorCenter.report("custom_targets must contain 1..64 points", { context: "启动巡检任务" });
+        return;
+      }
+      const custom_targets = S.waypoints.map((w, i) => ({
+        device_id: `PT${i + 1}`,
+        device_type: "waypoint",
+        x: Number(w.x),
+        y: Number(w.y),
+        z: Number(w.z),
+        yaw: Number(w.yaw || 0),
+      }));
+      submitPost("/api/control/mission", { command: "START", request_id: crypto.randomUUID(), custom_targets }, "启动巡检任务");
     }
-    submitPost("/api/control/mission", { command: "START", request_id: crypto.randomUUID(), target_ids: [...S.selectedTargets] }, "启动巡检任务");
   });
   byId("ms-pause")?.addEventListener("click", () => submitPost("/api/control/mission", { command: "PAUSE", request_id: crypto.randomUUID() }, "暂停任务"));
   byId("ms-resume")?.addEventListener("click", () => submitPost("/api/control/mission", { command: "RESUME", request_id: crypto.randomUUID() }, "恢复任务"));
@@ -1323,7 +1405,55 @@ function updateLiveUI() {
   if (byId("record-stop")) byId("record-stop").disabled = !ready || !S.recording;
   if (byId("btn-explore-start")) byId("btn-explore-start").disabled = !ready || !EXPLORE_PROFILES.has(S.runtime?.active_profile);
   if (byId("btn-explore-cancel")) byId("btn-explore-cancel").disabled = !ready || !EXPLORE_PROFILES.has(S.runtime?.active_profile);
-  if (byId("ms-start")) byId("ms-start").disabled = !ready || !S.selectedTargets.size;
+  // 实时刷新自主探索进度与结果（避免仅在切换标签页时渲染一次）
+  if (byId("explore-cov-val")) {
+    const exp = S.data.exploration || {};
+    const hoObj = S.data.map_handover || {};
+    const ho = hoObj.state || "未开始";
+    const hoLabelMap = {
+      WAITING_FOR_EXPLORATION: "等待探索结束",
+      PROBING: "正在探测安全交接点",
+      RELEASING: "正在释放控制权",
+      WAITING_FOR_HOVER: "等待悬停交接",
+      CAPTURING: "正在保存地图快照",
+      READY: "交接成功 · 可规划",
+      FAILED: "交接失败",
+    };
+    byId("explore-cov-val").textContent = exp.coverage?.coverage_ratio != null ? `${(exp.coverage.coverage_ratio * 100).toFixed(1)}%` : "—";
+    if (byId("explore-area-val")) {
+      byId("explore-area-val").textContent = (exp.coverage?.covered_area_m2 != null && exp.coverage?.total_box_area_m2 != null)
+        ? `${exp.coverage.covered_area_m2.toFixed(1)} / ${exp.coverage.total_box_area_m2.toFixed(0)} m²` : "—";
+    }
+    if (byId("explore-dist-val")) {
+      byId("explore-dist-val").textContent = exp.coverage?.path_length_m != null ? `${exp.coverage.path_length_m.toFixed(1)} m` : "—";
+    }
+    if (byId("explore-ho-val")) {
+      byId("explore-ho-val").textContent = hoLabelMap[ho] || ho;
+    }
+    const callout = byId("explore-result-callout");
+    if (callout) {
+      const termReason = exp.termination_reason || "";
+      const termMap = {
+        COVERAGE_TARGET_REACHED: ["ok", "探索已完成（达到覆盖率目标）"],
+        NO_FRONTIER_IDLE: ["ok", "探索已完成（无剩余前沿）"],
+        PLANNING_STALL: ["warn", "探索已停止（规划停滞/原地循环）"],
+        MAX_DURATION_REACHED: ["warn", "探索已停止（达到最大时长）"],
+        CANCELLED_BY_GCS: ["warn", "探索已手动取消"],
+        SAFETY_VIOLATION: ["danger", "探索已中止（安全隔离异常）"],
+      };
+      const [tone, title] = exp.terminated
+        ? (termMap[termReason] || ["warn", `探索已结束（${termReason || "未知原因"}）`])
+        : exp.triggered ? ["", "自主探索运行中…"] : ["", "尚未启动自主探索"];
+      callout.className = `callout ${tone}`;
+      callout.innerHTML = `<strong>${escapeHtml(title)}</strong>${exp.termination_detail ? `<br><span class="muted">${escapeHtml(exp.termination_detail)}</span>` : ""}`;
+    }
+  }
+  if (byId("ms-start")) {
+    const canStart = S.targets.length
+      ? S.selectedTargets.size > 0
+      : (S.data.map_handover?.state === "READY" && S.waypoints.length > 0);
+    byId("ms-start").disabled = !ready || !canStart;
+  }
 }
 
 // 动画帧渲染地图与 3D 无人机小窗

@@ -327,14 +327,17 @@ class GatewayNode(BaseNode):
   if not ROS:
    raise RuntimeError('rclpy and SkySentinel ROS message packages are unavailable; run inside the verified ROS 2 environment')
   super().__init__('sky_sentinel_gcs_gateway')
-  default_cfg=ROOT.parent/'..'/'drone_ws'/'src'/'sky_sentinel_mission'/'config'/'inspection_mission_default.yaml'
-  cfg=Path(os.getenv('GCS_MISSION_MANIFEST', str(default_cfg))).resolve()
-  if yaml and cfg.is_file():
+  cfg_env = os.getenv('GCS_MISSION_MANIFEST', '').strip()
+  cfg = Path(cfg_env).resolve() if cfg_env else None
+  if yaml and cfg is not None and cfg.is_file():
    try:
     data=yaml.safe_load(cfg.read_text()) or {}
     state['mission_target_source']=cfg.name
     state['mission_targets']=[{k:item.get(k) for k in ('device_id','device_type','world_position','observation_pose','priority')} for item in data.get('targets',[])]
    except Exception as exc: self.get_logger().warning(f'failed to load mission targets: {exc}')
+  else:
+   state['mission_target_source']=None
+   state['mission_targets']=[]
   self.policy = ControlPolicy(MODE)
   self.command_client = self.create_client(MotionCommand, '/sky_sentinel/motion/command')
   self.path_client = self.create_client(ExecutePath, '/sky_sentinel/motion/execute_path')
@@ -696,19 +699,64 @@ class GatewayNode(BaseNode):
    if self.mission_future is not None and not self.mission_future.done():
     raise ControlRejection('mission already submitted')
    wanted = payload.get('target_ids')
-   if not isinstance(wanted, list) or not wanted or not all(isinstance(x, str) for x in wanted):
-    raise ValueError('select one or more configured devices')
-   if 'mission_config_path' in payload or not yaml or not self.kinematic_cfg.is_file():
+   custom_targets = payload.get('custom_targets')
+   if 'mission_config_path' in payload or not yaml:
     raise ControlRejection('authoritative target manifest is required')
-   config = yaml.safe_load(self.kinematic_cfg.read_text())
-   known = {row['device_id']: row for row in config['targets']}
-   if len(set(wanted)) != len(wanted) or any(device not in known for device in wanted):
-    raise ControlRejection('unknown or repeated target ID')
-   req.mission_id = 'gcs2_' + uuid.uuid4().hex
-   config['mission_id'] = req.mission_id
-   config['cruise_speed_mps'] = 0.4
-   config['targets'] = [{**known[device], 'waypoints_to_target': []} for device in wanted]
-   config['return_waypoints'] = []
+   if custom_targets is not None:
+    if not isinstance(custom_targets, list) or not 1 <= len(custom_targets) <= 64:
+     raise ValueError('custom_targets must contain 1..64 points')
+    handover = snapshot().get('map_handover') or {}
+    if handover and handover.get('state') not in (None, 'READY'):
+     raise ControlRejection('map handover is not READY yet')
+    # Use Motion's world_pose as the authoritative home_pose in the world frame.
+    wp = (motion.get('world_pose') or {}) if isinstance(motion, dict) else {}
+    home_x = float(wp.get('x', self.home['x'] if self.home else 0.0))
+    home_y = float(wp.get('y', self.home['y'] if self.home else 0.0))
+    home_z = float(wp.get('z', self.home['z'] if self.home else 1.5))
+    if not all(map(math.isfinite, (home_x, home_y, home_z))):
+     raise ValueError('current drone pose is not finite')
+    targets = []
+    wanted_ids = []
+    for idx, pt in enumerate(custom_targets, start=1):
+     if not isinstance(pt, dict):
+      raise ValueError('each custom target must be an object')
+     tx, ty, tz = float(pt['x']), float(pt['y']), float(pt['z'])
+     tyaw = float(pt.get('yaw', 0.0))
+     if not all(map(math.isfinite, (tx, ty, tz, tyaw))):
+      raise ValueError('custom target coordinates must be finite')
+     dev_id = str(pt.get('device_id') or f'PT{idx}').strip()[:32] or f'PT{idx}'
+     wanted_ids.append(dev_id)
+     targets.append({
+      'device_id': dev_id,
+      'device_type': str(pt.get('device_type') or 'waypoint')[:32],
+      'world_position': [tx, ty, tz],
+      'observation_pose': [tx, ty, tz, tyaw],
+      'priority': 1,
+      'waypoints_to_target': [],
+     })
+    req.mission_id = 'gcs2_' + uuid.uuid4().hex
+    config = {
+     'mission_id': req.mission_id,
+     'home_pose': [home_x, home_y, home_z, 0.0],
+     'cruise_speed_mps': 0.4,
+     'return_waypoints': [],
+     'targets': targets,
+    }
+    wanted = wanted_ids
+   else:
+    if not isinstance(wanted, list) or not wanted or not all(isinstance(x, str) for x in wanted):
+     raise ValueError('select one or more configured devices')
+    if self.kinematic_cfg is None or not self.kinematic_cfg.is_file():
+     raise ControlRejection('authoritative target manifest is required')
+    config = yaml.safe_load(self.kinematic_cfg.read_text())
+    known = {row['device_id']: row for row in config['targets']}
+    if len(set(wanted)) != len(wanted) or any(device not in known for device in wanted):
+     raise ControlRejection('unknown or repeated target ID')
+    req.mission_id = 'gcs2_' + uuid.uuid4().hex
+    config['mission_id'] = req.mission_id
+    config['cruise_speed_mps'] = 0.4
+    config['targets'] = [{**known[device], 'waypoints_to_target': []} for device in wanted]
+    config['return_waypoints'] = []
    run_dir = Path(os.getenv('GCS_RUN_DIR', str(ROOT.parent / 'logs' / 'gcs2_missions')))
    run_dir.mkdir(parents=True, exist_ok=True)
    manifest = run_dir / f'{req.mission_id}.yaml'
@@ -974,6 +1022,22 @@ def snapshot():
     data['trajectory'] = []
    if key == 'motion':
     data['world_trajectory'] = []
+ def _load_exploration_report():
+  run_dir = os.getenv('GCS_RUN_DIR', '')
+  if not run_dir:
+   return None
+  report_file = Path(run_dir) / 'exploration.json'
+  if not report_file.is_file():
+   return None
+  try:
+   payload = json.loads(report_file.read_text(encoding='utf-8'))
+  except (OSError, ValueError, TypeError):
+   return None
+  return payload if isinstance(payload, dict) else None
+ if data.get('exploration') is None:
+  final_report = _load_exploration_report()
+  if final_report is not None:
+   data['exploration'] = final_report
  data['runtime'] = rt
  active_mode = (data.get('gateway') or {}).get('mode') or rt.get('active_mode') or MODE
  data['mode'] = active_mode

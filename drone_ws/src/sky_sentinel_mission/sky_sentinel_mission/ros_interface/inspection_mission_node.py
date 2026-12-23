@@ -77,6 +77,7 @@ class InspectionMissionNode(Node):
         self.declare_parameter('auto_takeoff', True)
         self.declare_parameter('auto_land', True)
         self.declare_parameter('map_bt_path', '')
+        self.declare_parameter('use_exploration_snapshot', False)
         self.declare_parameter('require_navigation', False)
         self.declare_parameter('navigation_only', False)
         self.declare_parameter('auto_start', False)
@@ -100,12 +101,15 @@ class InspectionMissionNode(Node):
         self._navigation_only = bool(self.get_parameter('navigation_only').value)
         if self._navigation_only and (not self._require_navigation or self._auto_takeoff or self._auto_land):
             raise ValueError('navigation_only requires certified routes and forbids automatic takeoff and landing')
+        self._use_exploration_snapshot = bool(self.get_parameter('use_exploration_snapshot').value)
+        self._bound_snapshot_path: str = ''
         map_bt = str(self.get_parameter('map_bt_path').value).strip()
         if map_bt and Path(map_bt).is_file():
             try:
                 from sky_sentinel_navigation.application.mission_navigator import MissionNavigator
 
                 self._navigator = MissionNavigator(Path(map_bt), origin_world=self._origin)
+                self._bound_snapshot_path = map_bt
                 self.get_logger().info(f'Loaded Mode B MissionNavigator with OctoMap: {map_bt}')
             except Exception as exc:
                 self.get_logger().warn(f'Failed to initialize MissionNavigator({map_bt}): {exc}')
@@ -135,6 +139,15 @@ class InspectionMissionNode(Node):
         self._motion_status_sub = self.create_subscription(
             MotionStatus, motion_status_topic, self._on_motion_status, 20, callback_group=self._cb_group
         )
+        self._handover_sub = None
+        if self._use_exploration_snapshot and self._navigator is None:
+            self._handover_sub = self.create_subscription(
+                String,
+                '/sky_sentinel/navigation/map_handover',
+                self._on_map_handover,
+                10,
+                callback_group=self._cb_group,
+            )
         self._state_pub = self.create_publisher(String, '/sky_sentinel/mission/state', 10)
         self.create_timer(0.5, self._publish_state, callback_group=self._cb_group)
         self._summary_pub = self.create_publisher(MissionSummary, '/sky_sentinel/mission/summary', 10)
@@ -153,6 +166,40 @@ class InspectionMissionNode(Node):
             f'InspectionMissionNode ready (motion_interface={self._motion_interface}): '
             f'trigger=/sky_sentinel/mission/trigger, motion_status={motion_status_topic}, perception={perc_srv}'
         )
+
+    def _on_map_handover(self, msg: String) -> None:
+        try:
+            payload = json.loads(msg.data)
+        except (TypeError, ValueError):
+            return
+        if payload.get('state') != 'READY':
+            return
+        snapshot_path = str(payload.get('snapshot_path') or '').strip()
+        if not snapshot_path or not Path(snapshot_path).is_file():
+            return
+        with self._lock:
+            if self._mission_active or snapshot_path == self._bound_snapshot_path:
+                return
+        try:
+            from sky_sentinel_navigation.application.mission_navigator import MissionNavigator
+
+            navigator = MissionNavigator(Path(snapshot_path), origin_world=self._origin)
+        except Exception as exc:
+            self.get_logger().warn(f'Failed to bind handover snapshot {snapshot_path}: {exc}')
+            return
+        with self._lock:
+            if self._mission_active:
+                navigator.planner.close()
+                return
+            old_nav = self._navigator
+            self._navigator = navigator
+            self._bound_snapshot_path = snapshot_path
+        if old_nav is not None:
+            try:
+                old_nav.planner.close()
+            except Exception:
+                pass
+        self.get_logger().info(f'Bound exploration handover snapshot for inspection: {snapshot_path}')
 
     def _on_motion_status(self, msg: MotionStatus) -> None:
         p = msg.world_pose.position

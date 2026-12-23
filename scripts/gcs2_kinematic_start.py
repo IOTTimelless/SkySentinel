@@ -123,7 +123,7 @@ def main() -> int:
                 raise RuntimeError(out_txt)
         sup.spawn('static_tf_lidar', ['ros2', 'run', 'tf2_ros', 'static_transform_publisher', '0', '0', '0.16', '0', '0', '0', 'body', 'mid360_s1_sensor'])
         sup.spawn('static_tf_world', ['ros2', 'run', 'tf2_ros', 'static_transform_publisher', str(ax), str(ay), str(az), '0', '0', '0', 'world', 'camera_init'])
-        sup.spawn('kinematic_driver', [
+        kinematic_cmd = [
             'ros2', 'run', 'sky_sentinel_motion', 'kinematic_driver_node', '--ros-args',
             '-p', 'use_sim_time:=true', '-p', 'external_trajectory_enabled:=false',
             '-p', 'enforce_external_ownership:=true',
@@ -131,18 +131,27 @@ def main() -> int:
             '-p', f'origin_x:={ax}', '-p', f'origin_y:={ay}', '-p', f'origin_z:={az}',
             '-p', f'initial_x_cam:={x - ax}', '-p', f'initial_y_cam:={y - ay}',
             '-p', f'initial_hover_z_cam:={z - az}',
-        ])
+        ]
+        if args.exploration:
+            eb = args.explore_bounds
+            env_min_z = min(0.20, eb[2] + az)
+            env_max_z = max(3.40, eb[5] + az)
+            env_bounds = [eb[0] + ax, eb[1] + ay, env_min_z, eb[3] + ax, eb[4] + ay, env_max_z]
+            kinematic_cmd.extend(['-p', f'envelope_bounds:={env_bounds}'])
+        sup.spawn('kinematic_driver', kinematic_cmd)
         if args.map:
             sup.spawn('route_planner', ['ros2', 'run', 'sky_sentinel_navigation', 'route_planner_node', '--ros-args', '-p', 'use_sim_time:=true', '-p', f'map_bt_path:={args.map}'])
         if args.exploration:
             sup.spawn('mapping', [
                 'ros2', 'launch', 'sky_sentinel_mapping', 'mapping.launch.py',
                 'enable_world_anchor:=false', 'enable_live_octomap:=true',
+                f'world_from_map_xyz:={ax},{ay},{az}',
                 f'snapshot_dir:={log_dir.resolve() / "snapshots"}',
             ])
             sup.spawn('route_planner', [
                 'ros2', 'run', 'sky_sentinel_navigation', 'route_planner_node',
                 '--ros-args', '-p', 'use_sim_time:=true', '-p', 'use_exploration_snapshot:=true',
+                '-p', f'expected_origin_xyz:=[{ax}, {ay}, {az}]',
             ])
             # Mode A exploration envelope in camera_init and its corresponding world bounds.
             explorer = [
@@ -171,6 +180,15 @@ def main() -> int:
                 mission_cmd.extend(('navigation_only:=true',
                                     f'mission_config:={Path(args.mission_navigation_only).resolve()}'))
             sup.spawn('inspection_mission', mission_cmd)
+        elif args.exploration and args.keep_alive_after_explore:
+            # Start mission node in standby so this scene can run inspection right after map handover.
+            sup.spawn('inspection_mission', [
+                'ros2', 'launch', 'sky_sentinel_mission', 'inspection_mission.launch.py',
+                'use_sim_time:=true', 'auto_start:=false', 'auto_takeoff:=false', 'auto_land:=false',
+                'require_navigation:=true', 'navigation_only:=true', 'use_exploration_snapshot:=true',
+                f'origin_x:={ax}', f'origin_y:={ay}', f'origin_z:={az}',
+                f'output_dir:={log_dir.resolve() / "mission"}',
+            ])
         if not args.no_gateway:
             env = os.environ.copy()
             env.setdefault('GCS_MODE', 'OBSERVE_ONLY')

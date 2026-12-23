@@ -23,6 +23,10 @@ def generate_launch_description():
         DeclareLaunchArgument('map_bt_path', default_value=''),
         DeclareLaunchArgument('require_navigation', default_value='false'),
         DeclareLaunchArgument('navigation_only', default_value='false'),
+        DeclareLaunchArgument('use_exploration_snapshot', default_value='false'),
+        DeclareLaunchArgument('origin_x', default_value='4.0'),
+        DeclareLaunchArgument('origin_y', default_value='14.0'),
+        DeclareLaunchArgument('origin_z', default_value='0.055'),
         Node(
             package='sky_sentinel_mission',
             executable='inspection_mission_node',
@@ -39,6 +43,10 @@ def generate_launch_description():
                 'map_bt_path': LaunchConfiguration('map_bt_path'),
                 'require_navigation': LaunchConfiguration('require_navigation'),
                 'navigation_only': LaunchConfiguration('navigation_only'),
+                'use_exploration_snapshot': LaunchConfiguration('use_exploration_snapshot'),
+                'origin_x': LaunchConfiguration('origin_x'),
+                'origin_y': LaunchConfiguration('origin_y'),
+                'origin_z': LaunchConfiguration('origin_z'),
             }],
         ),
     ])

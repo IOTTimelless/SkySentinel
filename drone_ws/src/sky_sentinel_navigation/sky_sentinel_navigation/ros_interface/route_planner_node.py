@@ -29,6 +29,8 @@ MODE_A_TRAJECTORY = "/planning/pos_cmd"
 SNAPSHOT_SERVICE = "/sky_sentinel/mapping/save_snapshot"
 SUCCESSFUL_EXPLORATION = {"COVERAGE_TARGET_REACHED", "NO_FRONTIER_IDLE"}
 MIN_HANDOVER_CLEARANCE_M = 0.12
+# Require extra clearance before requesting RELEASE so braking drift does not drop below MIN_HANDOVER_CLEARANCE_M.
+MIN_PROBE_CLEARANCE_M = 0.25
 
 
 class RoutePlannerNode(Node):
@@ -37,9 +39,14 @@ class RoutePlannerNode(Node):
         self.declare_parameter("map_bt_path", "")
         self.declare_parameter("use_exploration_snapshot", False)
         self.declare_parameter("slice_height_m", 2.0)
+        self.declare_parameter("expected_origin_xyz", [4.0, 14.0, 0.055])
         path = str(self.get_parameter("map_bt_path").value).strip()
         self.exploration_snapshot = self.get_parameter("use_exploration_snapshot").value
         self.default_slice_height_m = float(self.get_parameter("slice_height_m").value)
+        raw_origin = self.get_parameter("expected_origin_xyz").value
+        self.expected_origin_xyz = tuple(float(v) for v in raw_origin)
+        if len(self.expected_origin_xyz) != 3:
+            raise ValueError("expected_origin_xyz must contain exactly 3 floats")
         if self.exploration_snapshot == bool(path):
             raise ValueError("set exactly one of map_bt_path and use_exploration_snapshot")
         self.navigator = None
@@ -219,7 +226,7 @@ class RoutePlannerNode(Node):
             return
         clearance = volume.clearance(tuple(p - o for p, o in zip(pose, origin)))
         self.handover_status.update(probe_clearance_m=clearance, probe_world=pose)
-        if clearance <= MIN_HANDOVER_CLEARANCE_M or not self.exploration_client.service_is_ready():
+        if clearance <= MIN_PROBE_CLEARANCE_M or not self.exploration_client.service_is_ready():
             return
         self.release_request = self.exploration_client.call_async(ExplorationCommand.Request(command="RELEASE"))
         self.set_handover_status("RELEASING", "requesting Mode A hold at certified clearance")
@@ -277,8 +284,8 @@ class RoutePlannerNode(Node):
         age = self.get_clock().now().nanoseconds * 1e-9 - (stamp_s + stamp_ns * 1e-9)
         if digest != metadata["version"] or not 0.0 <= age <= 2.0:
             raise ValueError("snapshot digest mismatch or stale map")
-        origin = tuple(metadata["world_from_map_xyz"])
-        if origin != (4.0, 14.0, 0.055) or metadata["world_from_map_yaw_rad"] != 0.0:
+        origin = tuple(float(v) for v in metadata["world_from_map_xyz"])
+        if any(abs(a - b) > 1e-6 for a, b in zip(origin, self.expected_origin_xyz)) or metadata["world_from_map_yaw_rad"] != 0.0:
             raise ValueError("snapshot frame differs from the KINEMATIC world anchor")
         return path, metadata, origin
 
@@ -301,6 +308,7 @@ class RoutePlannerNode(Node):
             navigator.planner.close()
             raise
         self.handover_status["map_version"] = navigator.volume.version_id
+        self.handover_status["snapshot_path"] = str(path)
         self.set_handover_status("READY", "certified exploration snapshot bound")
         self.publish_map_slice()
 

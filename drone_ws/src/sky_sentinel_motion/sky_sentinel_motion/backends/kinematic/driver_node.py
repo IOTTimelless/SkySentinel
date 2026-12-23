@@ -91,6 +91,7 @@ class GazeboKinematicDriver(Node):
         self.declare_parameter("max_z_cam", 3.0)
         self.declare_parameter("vertical_policy", "legacy")
         self.declare_parameter("lidar_topic", "/livox/lidar/pointcloud")
+        self.declare_parameter("envelope_bounds", [0.6, 1.5, 0.20, 39.4, 26.5, 3.40])
 
         self.entity_name = str(self.get_parameter("entity_name").value)
         self.anchor = KinematicAnchor(
@@ -128,8 +129,16 @@ class GazeboKinematicDriver(Node):
         self.set_state_cli = self.create_client(SetEntityState, "/set_entity_state")
 
         # Unified motion interface state (shared contract with sitl_motion_node)
+        raw_env = [float(v) for v in self.get_parameter("envelope_bounds").value]
+        if len(raw_env) == 6 and all(math.isfinite(v) for v in raw_env) and raw_env[0] < raw_env[3] and raw_env[1] < raw_env[4] and raw_env[2] < raw_env[5]:
+            envelope = TunnelEnvelope(
+                min_x=raw_env[0], min_y=raw_env[1], min_z=raw_env[2],
+                max_x=raw_env[3], max_y=raw_env[4], max_z=raw_env[5],
+            )
+        else:
+            envelope = TunnelEnvelope()
         self.tracker = UnifiedPathTracker(
-            envelope=TunnelEnvelope(),
+            envelope=envelope,
             default_max_speed_mps=self.max_speed_mps,
             default_max_vz_mps=max(0.5, self.max_speed_mps * 0.6),
             default_yaw_rate_radps=1.2,

@@ -49,6 +49,7 @@ def generate_launch_description():
             ],
         ),
         DeclareLaunchArgument("snapshot_dir", default_value=""),
+        DeclareLaunchArgument("world_from_map_xyz", default_value=""),
         OpaqueFunction(function=_snapshot_node),
     ])
 
@@ -58,6 +59,12 @@ def _snapshot_node(context):
     output = LaunchConfiguration("snapshot_dir").perform(context)
     if output:
         overrides["output_dir"] = output
+    origin_raw = LaunchConfiguration("world_from_map_xyz").perform(context).strip()
+    if origin_raw:
+        parts = [float(p.strip()) for p in origin_raw.strip("[]").split(",") if p.strip()]
+        if len(parts) != 3:
+            raise ValueError(f"world_from_map_xyz must have 3 floats, got {origin_raw!r}")
+        overrides["world_from_map_xyz"] = parts
     return [Node(
         package="sky_sentinel_mapping",
         executable="map_snapshot_node",
