@@ -62,6 +62,9 @@ class PathRequest:
     timeout_s: float = 60.0
 
 
+GOAL_STATUS_SUCCEEDED = 'SUCCEEDED'
+
+
 @dataclass
 class TrackerTickResult:
     """Single control-step output from UnifiedPathTracker."""

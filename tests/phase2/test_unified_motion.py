@@ -2,8 +2,13 @@
 import math
 import unittest
 
-from sky_sentinel_motion.core.models import AdapterMode, ControlAuthorizationError
-from sky_sentinel_motion.core.path_tracker import PathRequest, TunnelEnvelope, UnifiedPathTracker
+from sky_sentinel_motion.core.models import AdapterMode, ControlAuthorizationError, get_motion_config_dir
+from sky_sentinel_motion.core.path_tracker import (
+    GOAL_STATUS_SUCCEEDED,
+    PathRequest,
+    TunnelEnvelope,
+    UnifiedPathTracker,
+)
 
 
 class TestUnifiedPathTracker(unittest.TestCase):
@@ -104,6 +109,36 @@ class TestUnifiedPathTracker(unittest.TestCase):
         tick = tracker.step((4.0, 14.0, 1.5, 0.0), 0.0, 2.5)
         self.assertEqual(tick.goal_status, 'ABORTED')
         self.assertIn('path_timeout', tick.detail)
+
+    def test_goal_reached_uses_succeeded_constant(self):
+        from pathlib import Path
+        self.assertEqual(GOAL_STATUS_SUCCEEDED, 'SUCCEEDED')
+        root = Path(__file__).resolve().parents[2] / 'drone_ws/src/sky_sentinel_motion/sky_sentinel_motion'
+        for rel in (
+            'backends/kinematic/driver_node.py',
+            'backends/px4_sitl/sitl_motion_node.py',
+        ):
+            src = (root / rel).read_text(encoding='utf-8')
+            self.assertIn('GOAL_STATUS_SUCCEEDED', src, rel)
+            self.assertNotIn("== 'REACHED'", src, rel)
+
+    def test_core_models_has_no_ament_index_import_and_resolves_config(self):
+        import os
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+
+        models_path = (
+            Path(__file__).resolve().parents[2]
+            / 'drone_ws/src/sky_sentinel_motion/sky_sentinel_motion/core/models.py'
+        )
+        self.assertNotIn('ament_index_python', models_path.read_text(encoding='utf-8'))
+        with tempfile.TemporaryDirectory() as td:
+            cfg = Path(td) / 'share' / 'sky_sentinel_motion' / 'config'
+            cfg.mkdir(parents=True)
+            with mock.patch.dict(os.environ, {'AMENT_PREFIX_PATH': td, 'SKY_SENTINEL_INSTALL_ROOT': ''}):
+                self.assertEqual(get_motion_config_dir(), cfg)
+        self.assertTrue(get_motion_config_dir().is_dir())
 
 
 class TestUnifiedMotionInterfaceTypes(unittest.TestCase):

@@ -27,7 +27,13 @@ from tf2_ros import TransformBroadcaster
 
 from dataclasses import dataclass
 
-from ...core.path_tracker import PathRequest, TunnelEnvelope, UnifiedPathTracker, wrap_angle
+from ...core.path_tracker import (
+    GOAL_STATUS_SUCCEEDED,
+    PathRequest,
+    TunnelEnvelope,
+    UnifiedPathTracker,
+    wrap_angle,
+)
 from ...core.ports import MotionBackendMode, MotionFeedback
 
 
@@ -172,7 +178,7 @@ class GazeboKinematicDriver(Node):
             active_waypoint_index=int(self.tracker.waypoint_index),
             total_waypoints=int(self.tracker.total_waypoints),
             goal_status=self.tracker.goal_status,
-            goal_reached=(self.tracker.goal_status == 'REACHED'),
+            goal_reached=(self.tracker.goal_status == GOAL_STATUS_SUCCEEDED),
             control_authorized=True,
             abort_phase='NONE',
             health_ok=True,
@@ -392,7 +398,7 @@ class GazeboKinematicDriver(Node):
             self.target_cam = [cx, cy, max(self.min_z_cam, min(self.max_z_cam, cz))]
             self.target_yaw = syaw
             self._state_detail = tick.detail
-            if tick.goal_status == "SUCCEEDED":
+            if tick.goal_status == GOAL_STATUS_SUCCEEDED:
                 self._motion_state = "READY_HOVER"
             elif tick.goal_status == "ABORTED":
                 self._motion_state = "ABORTED"

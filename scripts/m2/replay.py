@@ -9,6 +9,7 @@ import rclpy
 from geometry_msgs.msg import Point
 from visualization_msgs.msg import Marker,MarkerArray
 from navigation import Volume,HEIGHTS
+from sky_sentinel_mapping.ros_interface.occupancy_grid_adapter import layers_to_occupancy_grids
 
 
 def marker(ns,kind,color,scale):
@@ -41,7 +42,7 @@ def main():
     for val,name,color,stride in [(2,"occupied",(.35,.7,.8,.65),4),(1,"free",(.2,.8,.6,.12),80),(0,"unknown",(.6,.4,.7,.09),130)]:
         inds=np.argwhere(v.cells==val)[::stride,::-1]
         base.append(points(marker(name,Marker.CUBE_LIST,color,(v.res,)*3),v.origin+(inds+.5)*v.res))
-    for z,grid in zip(HEIGHTS,v.layers()):
+    for z,grid in zip(HEIGHTS,layers_to_occupancy_grids(v)):
         iy,ix=np.where(np.asarray(grid.data).reshape(grid.info.height,grid.info.width)==0)
         xyz=np.column_stack([v.origin[0]+(ix+.5)*v.res,v.origin[1]+(iy+.5)*v.res,np.full(len(ix),z)])
         base.append(points(marker(f"layer_{z}",Marker.POINTS,(.4,.7,1,.34),(.045,.045,.045)),xyz[::12]))

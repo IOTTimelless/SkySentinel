@@ -16,6 +16,7 @@ from std_srvs.srv import Trigger
 
 from sky_sentinel_mapping.core.snapshot import verify_snapshot_metadata
 from sky_sentinel_mapping.core.volume import Volume
+from sky_sentinel_mapping.ros_interface.occupancy_grid_adapter import layers_to_occupancy_grids
 from sky_sentinel_msgs.msg import MotionStatus, NavigationMapSlice
 from sky_sentinel_msgs.srv import ExplorationCommand, PlanRoute
 from sky_sentinel_navigation.application.mission_navigator import MissionNavigator
@@ -64,7 +65,7 @@ class RoutePlannerNode(Node):
 
     def bind_map(self, navigator):
         height = 1.25
-        grid = next(navigator.volume.layers(heights=(height,)))
+        grid = next(layers_to_occupancy_grids(navigator.volume, heights=(height,)))
         position = grid.info.origin.position
         position.x, position.y, position.z = navigator.cam_to_world((position.x, position.y, height))
         grid.header.frame_id = "world"
@@ -176,6 +177,8 @@ class RoutePlannerNode(Node):
             self.probe_handover()
             return
         if state == "RELEASING":
+            if self.release_request is None:
+                return
             if self.release_request.done():
                 try:
                     ack = self.release_request.result()

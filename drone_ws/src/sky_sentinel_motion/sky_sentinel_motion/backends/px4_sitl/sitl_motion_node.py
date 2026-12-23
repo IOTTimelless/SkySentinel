@@ -55,7 +55,13 @@ from ...core.models import (
     get_motion_config_dir,
     transform_point,
 )
-from ...core.path_tracker import PathRequest, TunnelEnvelope, UnifiedPathTracker, wrap_angle
+from ...core.path_tracker import (
+    GOAL_STATUS_SUCCEEDED,
+    PathRequest,
+    TunnelEnvelope,
+    UnifiedPathTracker,
+    wrap_angle,
+)
 from ...core.ports import MotionBackendMode, MotionFeedback
 from ...core.safety_guard import SafetyGuard
 from ...core.state_machine import AbortPhase
@@ -879,7 +885,7 @@ class UnifiedSITLMotionNode(Node):
                     self._publish_world_setpoint(tick.setpoint_world, sim_s)
                     self._state_detail = tick.detail
                     if self._motion_state == 'EXECUTING_PATH':
-                        if tick.goal_status == 'SUCCEEDED':
+                        if tick.goal_status == GOAL_STATUS_SUCCEEDED:
                             self._motion_state = 'READY_HOVER'
                         elif tick.goal_status == 'ABORTED':
                             self._enter_abort(tick.detail, sim_s)
@@ -999,7 +1005,7 @@ class UnifiedSITLMotionNode(Node):
             goal_status=self.tracker.goal_status,
             distance_to_goal_m=dist_m,
             yaw_error_rad=yaw_err,
-            goal_reached=(self.tracker.goal_status == 'REACHED'),
+            goal_reached=(self.tracker.goal_status == GOAL_STATUS_SUCCEEDED),
             control_authorized=bool(self.safety_guard.last_verdict.allow_control),
             abort_phase=self._abort_phase.value,
             health_ok=bool(health_ok),

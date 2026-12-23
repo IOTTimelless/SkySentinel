@@ -29,22 +29,19 @@ STEP = 0.03
 
 
 def find_read_tree_binary() -> Path:
-    """Locate the installed C++ read_tree binary via ament_index or build tree."""
+    """Locate the installed C++ read_tree binary via env override, AMENT_PREFIX_PATH, or build tree."""
     env_override = os.environ.get("SKY_SENTINEL_READ_TREE_BIN")
     if env_override:
         p = Path(env_override)
         if p.is_file():
             return p
 
-    try:
-        from ament_index_python.packages import get_package_prefix
-
-        prefix = Path(get_package_prefix("sky_sentinel_mapping"))
-        candidate = prefix / "lib" / "sky_sentinel_mapping" / "read_tree"
+    for prefix_raw in os.environ.get("AMENT_PREFIX_PATH", "").split(os.pathsep):
+        if not prefix_raw:
+            continue
+        candidate = Path(prefix_raw) / "lib" / "sky_sentinel_mapping" / "read_tree"
         if candidate.is_file():
             return candidate
-    except Exception:
-        pass
 
     # Fallback: sibling build directory in development checkout
     for parent in Path(__file__).resolve().parents:
@@ -162,21 +159,14 @@ class Volume:
         # Distance to a closed obstacle is 1-Lipschitz between samples.
         return min(self.clearance(p) for p in np.linspace(a, b, n + 1)) - length / (2 * n)
 
-    def layers(self, edge_margin: float = STEP / 2, heights: Iterable[float] = HEIGHTS):
-        """Yield six-layer OccupancyGrid projections without downgrading UNKNOWN to FREE."""
-        from nav_msgs.msg import OccupancyGrid
+    def slice_arrays(self, edge_margin: float = STEP / 2, heights: Iterable[float] = HEIGHTS):
+        """Yield pure-NumPy 2D projections without downgrading UNKNOWN to FREE.
 
+        Each item is (z, values, resolution, origin_xy, frame_id) where values is
+        an int8 array of shape (height, width) with -1=UNKNOWN, 0=FREE, 100=OCCUPIED.
+        """
         for z in heights:
             k = math.floor((z - self.origin[2]) / self.res)
-            grid = OccupancyGrid()
-            grid.header.frame_id = "camera_init"
-            grid.info.resolution = self.res
-            grid.info.height, grid.info.width = self.cells.shape[1:]
-            grid.info.origin.position.x, grid.info.origin.position.y = (
-                float(self.origin[0]),
-                float(self.origin[1]),
-            )
-            grid.info.origin.orientation.w = 1.0
             values = np.full(self.cells.shape[1:], -1, dtype=np.int8)
             if 0 <= k < len(self.cells):
                 shift = abs(z - self.origin[2] - (k + 0.5) * self.res)
@@ -184,5 +174,10 @@ class Volume:
                 safe = self.dist[k] > RADIUS + self.res * math.sqrt(3) / 2 + shift + edge_margin
                 values[safe] = 0
                 values[self.cells[k] == CELL_OCCUPIED] = 100
-            grid.data.frombytes(values.tobytes())
-            yield grid
+            yield (
+                float(z),
+                values,
+                float(self.res),
+                (float(self.origin[0]), float(self.origin[1])),
+                "camera_init",
+            )

@@ -62,15 +62,22 @@ class IsolatedSITLRuntime(ABC):
 
 
 def get_motion_config_dir() -> Path:
-    """Locate the installed config directory of sky_sentinel_motion via ament_index."""
-    try:
-        from ament_index_python.packages import get_package_share_directory
-
-        cfg_dir = Path(get_package_share_directory('sky_sentinel_motion')) / 'config'
-        if cfg_dir.is_dir():
-            return cfg_dir
-    except Exception:
-        pass
+    """Locate the installed or source config directory of sky_sentinel_motion without ROS runtime imports."""
+    install_root = os.environ.get('SKY_SENTINEL_INSTALL_ROOT', '').strip()
+    prefixes: list[str] = []
+    if install_root:
+        prefixes.append(install_root)
+    ament_prefix = os.environ.get('AMENT_PREFIX_PATH', '').strip()
+    if ament_prefix:
+        prefixes.extend(p for p in ament_prefix.split(os.pathsep) if p)
+    for prefix in prefixes:
+        for rel in (
+            Path('sky_sentinel_motion') / 'share' / 'sky_sentinel_motion' / 'config',
+            Path('share') / 'sky_sentinel_motion' / 'config',
+        ):
+            cfg_dir = Path(prefix) / rel
+            if cfg_dir.is_dir():
+                return cfg_dir
     return Path(__file__).resolve().parents[2] / 'config'
 
 

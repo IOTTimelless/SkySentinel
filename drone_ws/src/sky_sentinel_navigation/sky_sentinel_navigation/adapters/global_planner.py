@@ -14,6 +14,7 @@ from my_mission.layered_global_planner import LayeredGlobalPlanner
 from nav_msgs.msg import Odometry
 
 from sky_sentinel_mapping.core.volume import HEIGHTS, STEP, Volume
+from sky_sentinel_mapping.ros_interface.occupancy_grid_adapter import layers_to_occupancy_grids
 
 
 class Output:
@@ -74,7 +75,7 @@ class LayeredPlannerAdapter:
         if any(not HEIGHTS[0] <= p[2] <= HEIGHTS[-1] or vol.clearance(p) <= 0 for p in (start, goal)):
             result["reason"] = "endpoint outside safe volume"
         else:
-            for i, grid in enumerate(vol.layers(edge_margin)):
+            for i, grid in enumerate(layers_to_occupancy_grids(vol, edge_margin)):
                 self.node.map_callback(grid, i)
             odom, target = Odometry(), PoseStamped()
             odom.header.frame_id = target.header.frame_id = "camera_init"

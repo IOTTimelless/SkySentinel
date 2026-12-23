@@ -12,6 +12,9 @@ from sky_sentinel_mapping import (
     find_read_tree_binary,
     verify_snapshot_metadata,
 )
+from sky_sentinel_mapping.ros_interface.occupancy_grid_adapter import (
+    layers_to_occupancy_grids,
+)
 
 
 REPO = Path(__file__).resolve().parents[2]
@@ -33,7 +36,7 @@ class MappingPackageTest(unittest.TestCase):
 
         base_version = vol.version_id
         # Verify UNKNOWN is never downgraded to FREE (0) in six-layer projections.
-        layers = list(vol.layers())
+        layers = list(layers_to_occupancy_grids(vol))
         self.assertEqual(len(layers), 6)
         for grid in layers:
             arr = np.frombuffer(grid.data, dtype=np.int8)
