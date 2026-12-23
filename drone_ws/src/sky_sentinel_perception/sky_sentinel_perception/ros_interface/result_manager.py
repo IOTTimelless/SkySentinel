@@ -87,11 +87,18 @@ class PerceptionResultManager:
         json_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding='utf-8')
         return str(raw_path), str(ann_path)
 
-    def to_ros_msg(self, output, frame_id: str, stamp_msg: Optional[TimeMsg] = None) -> PerceptionResult:
+    def to_ros_msg(
+        self,
+        output,
+        frame_id: str,
+        stamp_msg: Optional[TimeMsg] = None,
+        mission_id: str = '',
+    ) -> PerceptionResult:
         msg = PerceptionResult()
         msg.header.frame_id = frame_id
         msg.header.stamp = stamp_msg or _sec_to_time_msg(output.image_timestamp_sec)
         msg.inspection_id = output.inspection_id
+        msg.mission_id = str(mission_id or '')
         msg.device_id = output.device_id
         msg.device_type = output.device_type
         msg.detection_status = output.detection_status

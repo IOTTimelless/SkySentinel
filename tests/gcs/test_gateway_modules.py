@@ -244,6 +244,68 @@ class MediaServiceTests(unittest.TestCase):
             self.assertIsNone(cache._result)
             store.close()
 
+    def test_finish_mission_is_terminal_immutable_and_busy_timeout_set(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = ArchiveStore(Path(tmp) / 'archive')
+            busy_timeout = store._db.execute('PRAGMA busy_timeout').fetchone()[0]
+            self.assertEqual(busy_timeout, 5000)
+            store.upsert_mission('m_term', status='RUNNING', source_mode='KINEMATIC')
+            store.finish_mission('m_term', 'ABORTED', ros_time=5.0)
+            # Subsequent terminal finish must NOT overwrite ABORTED -> COMPLETED.
+            store.finish_mission('m_term', 'COMPLETED', ros_time=9.0)
+            row = store.mission('m_term')
+            self.assertEqual(row['status'], 'ABORTED')
+            self.assertEqual(row['ros_end'], 5.0)
+            store.close()
+
+    def test_late_perception_result_does_not_misattribute_across_missions(self):
+        from types import SimpleNamespace
+        from unittest.mock import MagicMock, patch
+        import apps.ground_station.gateway.gateway as gw
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = ArchiveStore(Path(tmp) / 'archive')
+            store.upsert_mission('m_A', status='RUNNING', source_mode='KINEMATIC')
+            store.upsert_inspection(
+                'insp_A', mission_id='m_A', device_id='T1', device_type='valve',
+                status='CAPTURED', result={},
+            )
+            store.upsert_mission('m_B', status='RUNNING', source_mode='KINEMATIC')
+            node = object.__new__(gw.GatewayNode)
+            node.get_logger = lambda: MagicMock()
+
+            def _make_msg(insp_id):
+                return SimpleNamespace(
+                    inspection_id=insp_id,
+                    device_id='T1',
+                    device_type='valve',
+                    detection_status='DETECTED',
+                    device_state='NORMAL',
+                    anomaly_type='NONE',
+                    diagnostic_status='NORMAL',
+                    confidence=0.95,
+                    diagnostic_message='ok',
+                    image_timestamp=SimpleNamespace(sec=1, nanosec=0),
+                    image_path='',
+                    annotated_image_path='',
+                    header=SimpleNamespace(frame_id='cam', stamp=SimpleNamespace(sec=1, nanosec=0)),
+                )
+
+            # Case 1: insp_A already belongs to m_A -> must stay bound to m_A even when m_B is active.
+            with patch.object(gw, 'archive', store), patch.object(
+                gw, 'snapshot', return_value={'mission_state': {'active': True, 'mission_id': 'm_B'}}
+            ):
+                node.perception_result(_make_msg('insp_A'))
+            self.assertEqual(store.inspection_mission_id('insp_A'), 'm_A')
+
+            # Case 2: unknown insp_orphan when mission_state is inactive -> stored with mission_id=None, not stolen.
+            with patch.object(gw, 'archive', store), patch.object(
+                gw, 'snapshot', return_value={'mission_state': {'active': False, 'mission_id': 'm_B'}}
+            ):
+                node.perception_result(_make_msg('insp_orphan'))
+            self.assertIsNone(store.inspection_mission_id('insp_orphan'))
+            store.close()
+
 
 if __name__ == '__main__':
     unittest.main()

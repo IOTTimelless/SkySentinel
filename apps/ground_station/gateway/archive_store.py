@@ -40,6 +40,7 @@ class ArchiveStore:
         self._db = sqlite3.connect(self.db_path, check_same_thread=False)
         self._db.row_factory = sqlite3.Row
         self._db.execute("PRAGMA journal_mode=WAL")
+        self._db.execute("PRAGMA busy_timeout=5000")
         self._db.execute("PRAGMA foreign_keys=ON")
         self._create_schema()
         self._recover_open_missions()
@@ -152,7 +153,29 @@ class ArchiveStore:
 
     def finish_mission(self, mission_id: str, status: str, ros_time: Optional[float] = None) -> None:
         with self._lock, self._db:
-            self._db.execute("UPDATE mission_records SET status=?,ended_utc=?,ros_end=? WHERE mission_id=?", (status, utc_now(), ros_time, mission_id))
+            self._db.execute(
+                "UPDATE mission_records SET status=?,ended_utc=?,ros_end=? "
+                "WHERE mission_id=? AND ended_utc IS NULL",
+                (status, utc_now(), ros_time, mission_id),
+            )
+
+    def mission_exists(self, mission_id: str) -> bool:
+        """Return True if a mission_records row exists for mission_id."""
+        with self._lock:
+            row = self._db.execute(
+                "SELECT 1 FROM mission_records WHERE mission_id=?",
+                (mission_id,),
+            ).fetchone()
+            return row is not None
+
+    def inspection_mission_id(self, inspection_id: str) -> Optional[str]:
+        """Return the mission_id already bound to an inspection record, if any."""
+        with self._lock:
+            row = self._db.execute(
+                "SELECT mission_id FROM inspection_records WHERE inspection_id=?",
+                (inspection_id,),
+            ).fetchone()
+            return str(row["mission_id"]) if row and row["mission_id"] else None
 
     def upsert_inspection(self, inspection_id: str, *, mission_id: Optional[str], device_id: str, device_type: str, status: str, result: Optional[Mapping[str, Any]] = None, diagnostic_status: str = "UNKNOWN", confidence: float = 0.0) -> None:
         with self._lock, self._db:

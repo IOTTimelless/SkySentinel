@@ -5,6 +5,7 @@ string expected_device_type # Optional hint for post-check logging only; never u
 bool save_artifacts
 string output_dir
 geometry_msgs/PoseStamped camera_pose_world
+string mission_id         # Optional correlation ID echoed in PerceptionResult; never used as inference input
 ---
 bool success
 string message

@@ -2,7 +2,7 @@
 import json
 import math
 from pathlib import Path
-from threading import Lock, Thread
+from threading import Event, Lock, Thread
 import time
 from typing import List, Optional, Tuple
 
@@ -111,6 +111,7 @@ class InspectionMissionNode(Node):
                 self.get_logger().warn(f'Failed to initialize MissionNavigator({map_bt}): {exc}')
 
         self._lock = Lock()
+        self._stop_event = Event()
         self._mission_active = False
         self._mission_thread: Optional[Thread] = None
         self._cb_group = ReentrantCallbackGroup()
@@ -176,6 +177,19 @@ class InspectionMissionNode(Node):
                 return motion
         return None
 
+    def _wait_future(self, client, fut, timeout_s: float, *, cancel_aware: bool = False) -> bool:
+        deadline = time.monotonic() + timeout_s
+        while not fut.done() and time.monotonic() < deadline:
+            if self._stop_event.is_set():
+                break
+            if cancel_aware and self._active_scheduler and self._active_scheduler.cancelled:
+                break
+            time.sleep(0.02)
+        if not fut.done():
+            client.remove_pending_request(fut)
+            return False
+        return True
+
     def call_motion_command(self, command: str, target_z: float = 0.0, reason: str = '', timeout_s: float = 15.0) -> Tuple[bool, str]:
         if not self._motion_cmd_client.wait_for_service(timeout_sec=5.0):
             return False, 'motion_command_service_unavailable'
@@ -184,11 +198,7 @@ class InspectionMissionNode(Node):
         req.target_z_world = float(target_z)
         req.reason = str(reason)
         fut = self._motion_cmd_client.call_async(req)
-        deadline = time.monotonic() + timeout_s
-        while not fut.done() and time.monotonic() < deadline:
-            time.sleep(0.02)
-        if not fut.done():
-            self._motion_cmd_client.remove_pending_request(fut)
+        if not self._wait_future(self._motion_cmd_client, fut, timeout_s, cancel_aware=(command != 'CANCEL_PATH')):
             return False, f'motion_command_timeout:{command}'
         resp = fut.result()
         return bool(resp.accepted), str(resp.message)
@@ -284,11 +294,7 @@ class InspectionMissionNode(Node):
         req.timeout_s = float(timeout_sec)
 
         fut = self._motion_exec_client.call_async(req)
-        req_deadline = time.monotonic() + 10.0
-        while not fut.done() and time.monotonic() < req_deadline:
-            time.sleep(0.02)
-        if not fut.done():
-            self._motion_exec_client.remove_pending_request(fut)
+        if not self._wait_future(self._motion_exec_client, fut, 10.0, cancel_aware=True):
             return False, 'execute_path_call_timeout'
         resp = fut.result()
         if not resp.accepted:
@@ -342,10 +348,13 @@ class InspectionMissionNode(Node):
         # Give Gazebo camera 0.55s to render fresh frame at aligned hover pose
         t_wait = time.monotonic() + 0.55
         while time.monotonic() < t_wait:
+            if self._stop_event.is_set() or (self._active_scheduler and self._active_scheduler.cancelled):
+                return PerceptionSnapshot(success=False, inspection_id=inspection_id, diagnostic_message='mission_cancelled')
             time.sleep(0.05)
 
         req = InspectDevice.Request()
         req.inspection_id = inspection_id
+        req.mission_id = str(self._active_scheduler.mission_id) if self._active_scheduler is not None else ''
         req.device_id = target.device_id
         req.expected_device_type = target.device_type
         req.save_artifacts = True
@@ -358,11 +367,7 @@ class InspectionMissionNode(Node):
         req.camera_pose_world.pose.orientation.w = math.cos(pose[3] * 0.5)
 
         fut = self._perc_client.call_async(req)
-        wait_deadline = time.monotonic() + 10.0
-        while not fut.done() and time.monotonic() < wait_deadline:
-            time.sleep(0.02)
-        if not fut.done():
-            self._perc_client.remove_pending_request(fut)
+        if not self._wait_future(self._perc_client, fut, 10.0, cancel_aware=True):
             return PerceptionSnapshot(success=False, inspection_id=inspection_id, diagnostic_message='perception_service_timeout')
         resp = fut.result()
         if resp is None:
@@ -583,34 +588,44 @@ class InspectionMissionNode(Node):
 
     def _handle_trigger(self, request: TriggerMission.Request, response: TriggerMission.Response):
         cmd = request.command.strip().upper()
-        if cmd in ('CANCEL', 'PAUSE', 'RESUME') and not self._mission_active:
+        with self._lock:
+            active = self._mission_active
+            state = self._mission_state
+            scheduler = self._active_scheduler
+        terminal_states = ('COMPLETED', 'PARTIAL', 'FAILED', 'ABORTED', 'CANCELLED', 'IDLE')
+        if cmd in ('CANCEL', 'PAUSE', 'RESUME') and not active:
             response.message = 'no_active_mission'
-            response.current_state = self._mission_state
+            response.current_state = state
+            return response
+        if cmd in ('PAUSE', 'RESUME') and state in terminal_states:
+            response.accepted = False
+            response.message = f'mission_not_pausable_in_{state}'
+            response.current_state = state
             return response
         if cmd == 'CANCEL':
-            if self._active_scheduler:
-                self._active_scheduler.cancel()
+            if scheduler is not None:
+                scheduler.cancel()
             if self._motion_interface == 'unified' and self._motion_cmd_client.service_is_ready():
                 self.call_motion_command('CANCEL_PATH', reason='mission_cancelled')
             response.accepted = True
             response.message = 'cancellation_requested'
             response.current_state = 'CANCELLING'
             return response
-        if cmd == 'PAUSE' and self._active_scheduler:
-            self._active_scheduler.pause()
+        if cmd == 'PAUSE' and scheduler is not None:
+            scheduler.pause()
             if self._motion_interface == 'unified' and self._motion_cmd_client.service_is_ready():
                 self.call_motion_command('PAUSE', reason='mission_paused')
             response.accepted = True
             response.message = 'mission_paused'
             response.current_state = 'PAUSED'
             return response
-        if cmd == 'RESUME' and self._active_scheduler:
-            self._active_scheduler.resume()
+        if cmd == 'RESUME' and scheduler is not None:
+            scheduler.resume()
             if self._motion_interface == 'unified' and self._motion_cmd_client.service_is_ready():
                 self.call_motion_command('RESUME', reason='mission_resumed')
             response.accepted = True
             response.message = 'mission_resumed'
-            response.current_state = self._mission_state
+            response.current_state = state
             return response
         if cmd == 'START':
             if self._navigation_only:
@@ -635,6 +650,7 @@ class InspectionMissionNode(Node):
                     response.message = 'mission_already_running'
                     response.current_state = self._mission_state
                     return response
+                self._stop_event.clear()
                 self._mission_active = True
                 self._mission_state = 'INSPECTING'
                 out_dir = Path(str(self.get_parameter('output_dir').value))
@@ -652,7 +668,7 @@ class InspectionMissionNode(Node):
             return response
         response.accepted = False
         response.message = f'unsupported_command: {cmd}'
-        response.current_state = self._mission_state
+        response.current_state = state
         return response
 
     def _run_mission_worker(self, cfg_path: Path, out_dir: Path) -> None:
@@ -666,14 +682,18 @@ class InspectionMissionNode(Node):
                 self._mission_active = False
                 self._mission_thread = None
 
-    def destroy_node(self):
+    def stop_worker(self, timeout: float = 5.0) -> None:
+        self._stop_event.set()
         with self._lock:
             scheduler = self._active_scheduler
             worker = self._mission_thread
         if scheduler is not None:
             scheduler.cancel()
         if worker is not None and worker.is_alive():
-            worker.join(timeout=5.0)
+            worker.join(timeout=timeout)
+
+    def destroy_node(self):
+        self.stop_worker(timeout=5.0)
         return super().destroy_node()
 
 
@@ -687,6 +707,7 @@ def main(args=None) -> None:
     except KeyboardInterrupt:
         pass
     finally:
+        node.stop_worker(timeout=5.0)
         executor.shutdown()
         node.destroy_node()
         if rclpy.ok():

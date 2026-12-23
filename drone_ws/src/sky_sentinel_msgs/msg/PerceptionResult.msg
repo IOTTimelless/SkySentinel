@@ -18,3 +18,4 @@ string diagnostic_message
 float32 inference_time_ms
 string model_name
 string model_version
+string mission_id         # Optional correlation ID echoed from InspectDevice request (never used as inference input)

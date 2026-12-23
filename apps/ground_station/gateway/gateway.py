@@ -244,13 +244,31 @@ class GatewayNode(BaseNode):
   record('perception_result', '/sky_sentinel/perception/result', m, payload, 'sky_sentinel_msgs/msg/PerceptionResult')
   if archive is None or not m.inspection_id:
    return
-  mission_id = str(getattr(m, 'mission_id', '') or '').strip() or None
-  if not mission_id:
-   mission_state = snapshot().get('mission_state') or {}
-   mission_id = mission_state.get('mission_id') if isinstance(mission_state, dict) else None
-  if not mission_id:
-   mission = snapshot().get('mission') or {}
-   mission_id = mission.get('mission_id') if isinstance(mission, dict) else None
+  explicit_mission_id = str(getattr(m, 'mission_id', '') or '').strip() or None
+  existing_mission_id = archive.inspection_mission_id(m.inspection_id) if hasattr(archive, 'inspection_mission_id') else None
+  unknown_mission_id = None
+  if existing_mission_id:
+   if explicit_mission_id and explicit_mission_id != existing_mission_id:
+    self.get_logger().warning(
+     f'perception result {m.inspection_id} carries mission_id={explicit_mission_id} '
+     f'but inspection is already bound to {existing_mission_id}; keeping existing binding'
+    )
+   mission_id = existing_mission_id
+  elif explicit_mission_id:
+   if hasattr(archive, 'mission_exists') and not archive.mission_exists(explicit_mission_id):
+    unknown_mission_id = explicit_mission_id
+    mission_id = None
+    self.get_logger().warning(
+     f'perception result {m.inspection_id} references unknown mission_id={explicit_mission_id}; '
+     'archiving uncorrelated (mission_id=None) with audit event'
+    )
+   else:
+    mission_id = explicit_mission_id
+  else:
+   mission_id = None
+   self.get_logger().warning(
+    f'perception result {m.inspection_id} arrived without mission_id; archiving uncorrelated (mission_id=None)'
+   )
   try:
    raw_path = Path(m.image_path) if m.image_path else None
    annotated_path = Path(m.annotated_image_path) if getattr(m, 'annotated_image_path', '') else None
@@ -266,6 +284,15 @@ class GatewayNode(BaseNode):
     annotated_image_path=annotated_path,
     on_write=integrity_cache.invalidate,
    )
+   if unknown_mission_id is not None:
+    archive.add_event(
+     'perception_unknown_mission_id',
+     {'requested_mission_id': unknown_mission_id, 'inspection_id': m.inspection_id},
+     mission_id=None,
+     inspection_id=m.inspection_id,
+     ros_time=payload['image_timestamp_sec'],
+     monotonic_ns=time.monotonic_ns(),
+    )
   except (OSError, ValueError, TypeError, sqlite3.IntegrityError) as exc:
    self.get_logger().warning(f'failed to archive perception result {m.inspection_id}: {exc}')
  def map_handover(self,m):
@@ -599,7 +626,7 @@ class GatewayNode(BaseNode):
    if not ROS:
     response['inspection'] = {'success': False, 'message': 'perception_service_unavailable'}
    else:
-    request = InspectDevice.Request(); request.inspection_id = inspection_id; request.device_id = device_id; request.expected_device_type = device_type; request.save_artifacts = True; request.output_dir = str(archive.root / 'perception')
+    request = InspectDevice.Request(); request.inspection_id = inspection_id; request.mission_id = mission_id or ''; request.device_id = device_id; request.expected_device_type = device_type; request.save_artifacts = True; request.output_dir = str(archive.root / 'perception')
     ok, result, err = self._call_service(self.inspect_client, request, timeout=8.0, wait_timeout=1.0)
     if not ok:
      response['inspection'] = {'success': False, 'message': 'perception_service_unavailable' if err == 'service_unavailable' else 'perception_timeout'}

@@ -97,6 +97,7 @@ class SkySentinelPerceptionNode(Node):
             response.success = False
             response.message = f'camera_unavailable: {status}'
             response.result.inspection_id = request.inspection_id
+            response.result.mission_id = str(getattr(request, 'mission_id', '') or '')
             response.result.device_id = request.device_id
             response.result.device_type = 'unknown'
             response.result.detection_status = 'ANALYSIS_FAILED'
@@ -115,7 +116,11 @@ class SkySentinelPerceptionNode(Node):
         if request.save_artifacts:
             self.results.save_artifacts(frame.bgr, output, output_dir=request.output_dir)
 
-        ros_msg = self.results.to_ros_msg(output, frame_id=frame.frame_id)
+        ros_msg = self.results.to_ros_msg(
+            output,
+            frame_id=frame.frame_id,
+            mission_id=str(getattr(request, 'mission_id', '') or ''),
+        )
         self.result_pub.publish(ros_msg)
 
         if self._pub_annotated and output.annotated_bgr is not None:

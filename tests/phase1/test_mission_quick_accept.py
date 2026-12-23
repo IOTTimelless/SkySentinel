@@ -19,6 +19,7 @@ def _make_stub_node(tmp_path: Path):
     cfg.write_text("mission_id: test_quick_accept\ntargets: []\n", encoding="utf-8")
     node = object.__new__(InspectionMissionNode)
     node._lock = Lock()
+    node._stop_event = Event()
     node._mission_active = False
     node._mission_thread = None
     node._navigation_only = False
@@ -109,6 +110,45 @@ class TestMissionQuickAccept(unittest.TestCase):
             self.assertFalse(snap.success)
             self.assertEqual(snap.diagnostic_message, "perception_service_timeout")
             node._perc_client.remove_pending_request.assert_called_once_with(fut)
+
+    def test_pause_resume_rejected_when_terminal_state(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            node, _ = _make_stub_node(Path(td))
+            node._mission_active = True
+            node._mission_state = "ABORTED"
+            node._active_scheduler = MagicMock()
+            for cmd in ("PAUSE", "RESUME"):
+                req = SimpleNamespace(command=cmd, mission_config_path="")
+                resp = SimpleNamespace(accepted=False, message="", current_state="")
+                out = InspectionMissionNode._handle_trigger(node, req, resp)
+                self.assertFalse(out.accepted)
+                self.assertEqual(out.message, "mission_not_pausable_in_ABORTED")
+                self.assertEqual(out.current_state, "ABORTED")
+
+    def test_stop_worker_promptly_wakes_perception_wait(self):
+        import tempfile
+        from threading import Thread
+
+        with tempfile.TemporaryDirectory() as td:
+            node, _ = _make_stub_node(Path(td))
+            fut = MagicMock()
+            fut.done.return_value = False
+            node._perc_client.wait_for_service.return_value = True
+            node._perc_client.call_async.return_value = fut
+            target = SimpleNamespace(device_id="T1", device_type="valve")
+
+            t0 = time.monotonic()
+            stopper = Thread(target=lambda: (time.sleep(0.05), InspectionMissionNode.stop_worker(node, timeout=1.0)))
+            stopper.start()
+            snap = InspectionMissionNode.call_perception(
+                node, "insp_stop", target, (0.0, 0.0, 1.5, 0.0), Path(td)
+            )
+            elapsed = time.monotonic() - t0
+            stopper.join(timeout=1.0)
+            self.assertFalse(snap.success)
+            self.assertLess(elapsed, 1.0, "stop_worker must abort camera/RPC wait promptly")
 
 
 if __name__ == "__main__":
