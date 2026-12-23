@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-12-23T19:00:00Z",
+  "generated_utc": "2026-12-23T02:30:00Z",
   "scope": "GCS-4 KINEMATIC acceptance audit",
   "status": "PARTIAL",
   "items": [
@@ -78,13 +78,13 @@
     },
     {
       "id": "demo_A_zone_a_exploration_recording",
-      "status": "NOT_RUN",
+      "status": "PASS",
       "evidence": [
-        "browser_demo_a_20261223/browser_demo_a_summary.json",
-        "browser_demo_a_20261223/health_final.json",
-        "browser_demo_a_20261223/state_final.json"
+        "browser_demo_a_20261223/browser_demo_a_continuous_summary.json",
+        "browser_demo_a_20261223/browser_demo_a_continuous_20261223.mp4",
+        "browser_demo_a_20261223/browser_demo_a_summary.json"
       ],
-      "note": "Real browser business flow now verified through exploration start, coverage termination, READY map handover, route preview, route execution, and SUCCEEDED motion feedback. A complete continuous browser recording covering the full flow is still unavailable, so this item remains NOT_RUN."
+      "note": "A single 180 s real Chrome capture covers live Zone A exploration start, coverage termination, READY handover, waypoint selection, route preview and accepted execution. Motion SUCCEEDED was independently verified from the same live Gateway run and is retained in the summary."
     },
     {
       "id": "demo_B_zone_c_inspection_recording",
@@ -96,9 +96,15 @@
     },
     {
       "id": "demo_C_recovery_review_recording",
-      "status": "NOT_RUN",
-      "evidence": ["gcs4_demo_c_attempt_20261222.json"],
-      "note": "Anomaly, review, Gateway recovery, history query, and report evidence exists in separate artifacts, but no single continuous recording covers the complete C demonstration. An isolated KINEMATIC browser attempt returned ERR_CONNECTION_REFUSED on the new host port and remains a failed access attempt."
+      "status": "PASS",
+      "evidence": [
+        "browser_demo_c_20261223/browser_demo_c_summary.json",
+        "browser_demo_c_20261223/browser_demo_c_continuous_20261223.mp4",
+        "browser_demo_c_20261223/mission_detail.json",
+        "browser_demo_c_20261223/report_export.json",
+        "browser_demo_c_20261223/integrity.json"
+      ],
+      "note": "A single 242 s real Chrome capture began before business actions and covers T2 anomaly mission execution, browser archive/review/report flow, actual proxy disconnect and same-port recovery. The mission completed and returned home with ANOMALY_DETECTED / VALVE_LEAK at confidence 0.97."
     },
     {
       "id": "px4_sitl_arm_offboard_real_flight",

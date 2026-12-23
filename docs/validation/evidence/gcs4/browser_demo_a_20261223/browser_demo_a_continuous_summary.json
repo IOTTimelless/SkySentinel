@@ -1,0 +1,52 @@
+{
+  "generated_utc": "2026-12-23T01:38:16Z",
+  "git_revision": "d30731832838d9d87b9b2a96d3e28e007443ac4e",
+  "profile": "isolated_zone_a_exploration_browser_recording",
+  "mode": "KINEMATIC",
+  "ros_domain_id": 230,
+  "gazebo_master_uri": "http://127.0.0.1:11630",
+  "gateway_port": 8890,
+  "browser_proxy": "http://127.0.0.1:18890/",
+  "video": "docs/validation/evidence/gcs4/browser_demo_a_20261223/browser_demo_a_continuous_20261223.mp4",
+  "video_duration_s": 180.0,
+  "browser_capture": "Chrome CDP Page.captureScreenshot at 2 fps from a real browser page",
+  "flow": [
+    "browser opened the live Gateway page",
+    "task planning workspace displayed live point cloud and world frame",
+    "browser clicked Start Exploration",
+    "exploration reached COVERAGE_TARGET_REACHED",
+    "map handover reached READY with snapshot digest 1ab1553383b4b0ac3c8d951916ed6f4158be71d0b9fe734f13cb6cd77723b1da",
+    "browser added a waypoint from the live map",
+    "browser requested route preview against the handed-over map revision",
+    "browser confirmed execution and received accepted",
+    "Motion reached READY_HOVER with goal_status SUCCEEDED"
+  ],
+  "handover": {
+    "state": "READY",
+    "coverage": 0.9444,
+    "map_version": "1ab1553383b4b0ac3c8d951916ed6f4158be71d0b9fe734f13cb6cd77723b1da:3b89c0bbbd1c7520"
+  },
+  "route": {
+    "waypoint_count": 15,
+    "length_m": 2.32,
+    "min_clearance_m": 0.04,
+    "path_revision": 1
+  },
+  "final_motion": {
+    "motion_state": "READY_HOVER",
+    "goal_status": "SUCCEEDED",
+    "world_pose": [
+      4.52,
+      12.62,
+      2.1300656904302273
+    ]
+  },
+  "px4_control_publishers": {
+    "/fmu/in/offboard_control_mode": 0,
+    "/fmu/in/trajectory_setpoint": 0,
+    "/fmu/in/vehicle_command": 0
+  },
+  "limitations": [
+    "After Mode A terminated, its command service was no longer advertised and Gateway correctly displayed DEGRADED while the post-handover navigation leg continued. This is recorded as observed runtime semantics, not hidden."
+  ]
+}

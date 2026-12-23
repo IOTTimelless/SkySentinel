@@ -1,0 +1,34 @@
+{
+  "run": "Demo C",
+  "date": "2026-12-23",
+  "mode": "KINEMATIC",
+  "ros_domain_id": 232,
+  "gazebo_master_uri": "http://127.0.0.1:11632",
+  "gateway_host_port": 18891,
+  "browser_url": "http://127.0.0.1:18891/",
+  "mission_id": "gcs2_303003db691141cdacd3734822548ddd",
+  "target_ids": [
+    "T2"
+  ],
+  "inspection_status": "ANOMALY_DETECTED",
+  "diagnostic_status": "ANOMALY_SUSPECTED",
+  "anomaly_type": "VALVE_LEAK",
+  "confidence": 0.9700000286102295,
+  "returned_home": true,
+  "review": "browser human review action persisted",
+  "gateway_recovery": "proxy stopped 3s and restarted same port, browser returned KINEMATIC READY without reload",
+  "recording_frames": 484,
+  "recording_fps": 2,
+  "recording_duration_s": 242,
+  "recording_path": "docs/validation/evidence/gcs4/browser_demo_c_20261223/browser_demo_c_continuous_20261223.mp4",
+  "report": {
+    "report_path": "/tmp/gcs4-demo-c-isolated/archive/reports/gcs2_303003db691141cdacd3734822548ddd.html",
+    "html_url": "/api/archive/report/gcs2_303003db691141cdacd3734822548ddd.html",
+    "json_url": "/api/archive/report/gcs2_303003db691141cdacd3734822548ddd.json"
+  },
+  "integrity": {
+    "issues": []
+  },
+  "archive_root": "/tmp/gcs4-demo-c-isolated/archive",
+  "evidence_root": "/tmp/gcs4-demo-c-isolated/evidence"
+}

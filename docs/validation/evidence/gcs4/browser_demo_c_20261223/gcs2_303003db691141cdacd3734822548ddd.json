@@ -1,0 +1,91 @@
+{
+  "mission_id": "gcs2_303003db691141cdacd3734822548ddd",
+  "started_utc": "2026-12-23T02:17:51.739+00:00",
+  "ended_utc": "2026-12-23T02:18:05.642+00:00",
+  "ros_start": 163.1,
+  "ros_end": 176.4,
+  "status": "COMPLETED",
+  "source_mode": "KINEMATIC",
+  "metadata": {
+    "target_ids": [
+      "T2"
+    ],
+    "manifest": "/tmp/gcs4-demo-c-isolated/logs/gcs2_303003db691141cdacd3734822548ddd.yaml"
+  },
+  "inspections": [
+    {
+      "inspection_id": "gcs2_303003db691141cdacd3734822548ddd_T2_try0",
+      "mission_id": "gcs2_303003db691141cdacd3734822548ddd",
+      "device_id": "T2",
+      "device_type": "valve",
+      "started_utc": "2026-12-23T02:17:58.121+00:00",
+      "ended_utc": "2026-12-23T02:17:58.122+00:00",
+      "status": "ANOMALY_DETECTED",
+      "diagnostic_status": "ANOMALY_SUSPECTED",
+      "confidence": 0.9700000286102295,
+      "result_json": "{\"inspection_id\": \"gcs2_303003db691141cdacd3734822548ddd_T2_try0\", \"device_id\": \"T2\", \"device_type\": \"valve\", \"detection_status\": \"DETECTED\", \"device_state\": \"ABNORMAL\", \"anomaly_type\": \"VALVE_LEAK\", \"diagnostic_status\": \"ANOMALY_SUSPECTED\", \"confidence\": 0.9700000286102295, \"diagnostic_message\": \"Visual anomaly cue detected on valve: VALVE_LEAK (evidence: leak_blue_px=2522, blobs=2; requires engineering verification).\", \"image_timestamp_sec\": 168.488}",
+      "media": [
+        {
+          "asset_id": "asset_81fff76e73fa617e917a",
+          "mission_id": "gcs2_303003db691141cdacd3734822548ddd",
+          "inspection_id": "gcs2_303003db691141cdacd3734822548ddd_T2_try0",
+          "kind": "annotated_image",
+          "path": "/tmp/gcs4-demo-c-isolated/archive/media/81fff76e73fa617e917aebab3b288ff75aee4e44806681b61cb3b370cafc6d8e.jpg",
+          "sha256": "81fff76e73fa617e917aebab3b288ff75aee4e44806681b61cb3b370cafc6d8e",
+          "size_bytes": 93153,
+          "mime_type": "image/jpeg",
+          "ros_time": 168.488,
+          "captured_utc": "2026-12-23T02:17:58.129+00:00",
+          "monotonic_ns": null,
+          "frame_id": "camera_link",
+          "width": null,
+          "height": null,
+          "duration_sec": null,
+          "metadata_json": "{\"source\": \"sky_sentinel_perception\"}"
+        },
+        {
+          "asset_id": "asset_b6969792c920fdba6c5b",
+          "mission_id": "gcs2_303003db691141cdacd3734822548ddd",
+          "inspection_id": "gcs2_303003db691141cdacd3734822548ddd_T2_try0",
+          "kind": "raw_image",
+          "path": "/tmp/gcs4-demo-c-isolated/archive/media/b6969792c920fdba6c5b0b15269b992b9d3a355f420591faa391cb054ce979a0.jpg",
+          "sha256": "b6969792c920fdba6c5b0b15269b992b9d3a355f420591faa391cb054ce979a0",
+          "size_bytes": 77790,
+          "mime_type": "image/jpeg",
+          "ros_time": 168.488,
+          "captured_utc": "2026-12-23T02:17:58.125+00:00",
+          "monotonic_ns": null,
+          "frame_id": "camera_link",
+          "width": null,
+          "height": null,
+          "duration_sec": null,
+          "metadata_json": "{}"
+        }
+      ],
+      "detections": [
+        {
+          "result_id": "result_d0d28af8e0f319850c88",
+          "inspection_id": "gcs2_303003db691141cdacd3734822548ddd_T2_try0",
+          "asset_id": "asset_b6969792c920fdba6c5b",
+          "detected_type": "valve",
+          "device_state": "ABNORMAL",
+          "anomaly_type": "VALVE_LEAK",
+          "confidence": 0.9700000286102295,
+          "result_json": "{\"inspection_id\": \"gcs2_303003db691141cdacd3734822548ddd_T2_try0\", \"device_id\": \"T2\", \"device_type\": \"valve\", \"detection_status\": \"DETECTED\", \"device_state\": \"ABNORMAL\", \"anomaly_type\": \"VALVE_LEAK\", \"diagnostic_status\": \"ANOMALY_SUSPECTED\", \"confidence\": 0.9700000286102295, \"diagnostic_message\": \"Visual anomaly cue detected on valve: VALVE_LEAK (evidence: leak_blue_px=2522, blobs=2; requires engineering verification).\", \"image_timestamp_sec\": 168.488}",
+          "created_utc": "2026-12-23T02:17:58.132+00:00"
+        }
+      ],
+      "reviews": [
+        {
+          "review_id": "review_3d5334d01f2a4d75879bd413a66d7a2a",
+          "inspection_id": "gcs2_303003db691141cdacd3734822548ddd_T2_try0",
+          "reviewer": "operator",
+          "decision": "ACCEPT",
+          "comment": "Reviewed in GCS",
+          "created_utc": "2026-12-23T02:19:49.917+00:00"
+        }
+      ]
+    }
+  ],
+  "events": []
+}

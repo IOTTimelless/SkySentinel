@@ -55,7 +55,7 @@ python3 scripts/gcs2_loopback.py --port 18765 --gateway-port 8769
 
 Open `http://127.0.0.1:18765/` in a browser. The proxy binds only to host loopback and does not expose ROS or the Gateway outside the machine. Historical GCS2/GCS3 instances are not adopted or stopped by this entry point.
 
-The browser and Gateway were verified with a real KINEMATIC instance. The current GCS-4 evidence remains `PARTIAL / IN PROGRESS` because the Zone A and recovery/review continuous demonstration recordings remain outstanding, and production filesystem failure during an active archive write has not been verified. Browser-visible archive initialization failure and same-port Gateway recovery are covered.
+The browser and Gateway were verified with a real KINEMATIC instance. The current GCS-4 evidence remains `PARTIAL / IN PROGRESS` because production filesystem failure during an active archive write has not been verified. Browser-visible archive initialization failure and same-port Gateway recovery are covered.
 
 ## Readiness and browser verification
 
@@ -114,7 +114,7 @@ The three GCS-4 demonstrations use separate profiles and therefore separate simu
 2. Run `zone_c_inspection` and submit T2 → T1 from the browser. Record actual motion, RGB, inspection results, return-home, and the HTML/JSON report.
 3. Run the isolated anomaly/recovery profile. Record the abnormal result, human review, Gateway disconnect/recovery, historical query, and report export as one continuous session when the browser environment supports it.
 
-The current repository has complete business evidence for the first two flows, but the required continuous A and C browser recordings remain `NOT_RUN`. That limitation is tracked in the GCS-4 coverage matrix.
+The repository now includes continuous real-browser recordings for the A, B, and C demonstration flows. Production filesystem failure during an active write remains `NOT_RUN` and is tracked in the GCS-4 coverage matrix.
 
 ## Safe stop and post-run checks
 
