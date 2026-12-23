@@ -175,15 +175,18 @@ GCS-4 在 `KINEMATIC` 边界内已为 **`PASS`**。统一 profile 生命周期�
 
 ### 静态检查与自动化测试
 
+分层测试入口（L0–L4）与覆盖说明见 [`tests/README.md`](tests/README.md)：
+
 ```bash
-# 静态语法、架构边界、配置安全门禁与文档链接校验
+# 统一分层测试入口（all-ci = L0 + L1，无 ROS 依赖）
+./scripts/run_tests.sh --tier all-ci
+./scripts/run_tests.sh --tier L0|L1|L2|L3|L4
+
+# 或单独运行静态检查 / 容器内 ROS 2 回归
 python3 -m compileall -q drone_ws/src scripts tests
 python3 scripts/check_engineering_consistency.py
 bash -c 'shopt -s globstar nullglob; bash -n scripts/*.sh scripts/**/*.sh'
-
-# 容器内全量 ROS 2 回归测试（32 个测试文件，152 项测试）
-source ./scripts/env.sh
-pytest -q tests/
+source ./scripts/env.sh && pytest -q tests/
 ```
 
 ---
@@ -192,7 +195,7 @@ pytest -q tests/
 
 1. **Mode A（FUEL）+ PX4 SITL 同轮在线探索联飞（`NOT RUN`）**：`UnifiedSITLMotionNode` 已实现受控 `ENABLE_EXTERNAL_TRAJ` 门控接口，但 Phase 2 5 目标真实 PX4 SITL 巡检采用经 SDF 净空验证的预建管廊航路，尚未在同一次 PX4 SITL 飞行中联跑全廊 Mode A 在线探索。
 2. **连续不剪辑 RViz2 GUI 演示录像（`NOT RUN`）**：当前开发容器 `skysentinel-dev` 无 X11 桌面显示，需在带显示器的桌面环境录制。
-3. **无预构建 Underlay 的全新宿主机复现（`NOT RUN`）**：Underlay 仍为外部只读前提，版本与补丁锁文件有待进一步机器可读化（见 [`dependencies/`](dependencies/)）。
+3. **无预构建 Underlay 的全新宿主机复现（`NOT RUN`）**：Underlay 仍为外部只读归档（非 Git 仓库）；环境版本、Overlay 依赖与 3 个已授权退出补丁统一记录在 [`dependencies/README.md`](dependencies/README.md) 与 [`dependencies/versions.yaml`](dependencies/versions.yaml)。
 4. **GCS-4 已在 `KINEMATIC` 边界内关闭为 `PASS`**：统一 profile 入口、三轮生命周期、Zone A 探索与地图交接、三轮 Zone C 巡检、健康恢复、3600 秒综合移动负载、fresh checkout 运行、Zone A/Zone C 连续浏览器录像、真实 `EROFS` 归档写入失败验证以及授权后的 Mode A 退出修复（5 节点均以 `0` 退出）均已完成验收，详见 [GCS-4 验收报告](docs/validation/GCS-4_acceptance_report.md)。PX4 SITL、ARM、Offboard 与真机飞行仍属 `OUT_OF_SCOPE`。
 5. **内部技术债务**：`UnifiedSITLMotionNode` 仍通过短超时 `px4-listener` 子进程轮询 `vehicle_command_ack` / `vehicle_land_detected`，后续可进一步迁至纯 ROS 2 uORB 订阅；详细追踪见 [`docs/roadmap/current_status.md`](docs/roadmap/current_status.md)。
 

@@ -1,3 +1,10 @@
+## P0 Engineering Quality Baseline & Reproducibility (2026-12-23)
+
+- **CI 与纯 Python L1 测试修复**：将 `sky_sentinel_mapping/core/volume.py` 顶层 `nav_msgs.msg.OccupancyGrid` 导入下移至 `Volume.layers()`，解除 `core/` 的 ROS 2 导入泄漏；将 `tests/m061r1/test_alignment.py` 从已删除的 `analyze_static.interp` 迁移至现存 `sky_sentinel_mapping.core.time_align.align_by_sim_timestamp`；将 `.github/workflows/consistency.yml` 中 `actions/checkout` 升至 `@v5`、`actions/setup-python` 升至 `@v6`。隔离无 ROS 干净 Python 3.10 venv 实测 `static` exit `0`、`pure-python-tests` `15/15` 通过（77 passed）。远端 GitHub Actions 状态在推送前仍为 **`PENDING`**。
+- **L0–L4 分层测试入口**：新增 [`scripts/run_tests.sh`](scripts/run_tests.sh)（`--tier L0|L1|L2|L3|L4|all-ci`）与唯一测试层级说明 [`tests/README.md`](tests/README.md)。
+- **Underlay / Overlay 依赖与补丁治理**：更新 `dependencies/versions.yaml` 与 `dependencies/README.md`，固化容器/ROS/Gazebo/PX4/Python 实测版本及 Underlay 归档来源说明，并将 3 个已授权 Mode A 退出补丁归档至 `dependencies/patches/`（`patch --dry-run -p1` 全通）。
+- **干净 worktree 隔离构建验证**：基于 `HEAD` `22754c1` 创建临时分离 worktree 并在 `skysentinel-dev` 中使用独立 `--build-base`/`--install-base`/`--log-base` 对只读 Underlay 执行全新构建，10/10 Overlay 包完成（`1min 40s`，`COLCON_EXIT=0`），并核验宿主机缺失 Underlay/Overlay 时的 `preflight` fail-closed 报错；临时 worktree 已清理。
+
 ## GCS-4 Mode A shutdown fix & acceptance PASS (2026-12-23)
 
 - **Underlay 最小化 3 文件修复（用户显式授权）**：原文件备份至 `logs/underlay_backup_20261223/`；在 `traj_server.cpp` 与 `waypoint_generator.cpp` 的 `ros::spin()` 后显式重置全局 `ros::Publisher`（及 `percep_utils_`）以消除静态析构顺序崩溃，在 `fuel_input_bridge.py` 的 `finally:` 中屏蔽 `SIGINT`/`SIGTERM` 并以 `if rclpy.ok():` 保护 `rclpy.shutdown()`。使用与 `skysentinel-dev` 同镜像的临时 `--rm` 容器增量重建 `plan_manage`、`waypoint_generator`、`my_mission`。

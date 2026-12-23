@@ -45,11 +45,12 @@ SkySentinel 是基于 ROS 2 Humble、Gazebo Classic 11 与 PX4 SITL 的工业管
 ## 5. 开发、测试与 Git 规范
 
 - 修改前先核对 `git status --short`、最近提交、相关包配置与真实调用链，保护用户已有未提交修改。
-- 改动后至少运行：
+- 改动后至少通过分层测试入口 `./scripts/run_tests.sh --tier all-ci`（L0–L4 层级定义见 [`tests/README.md`](tests/README.md)），等价覆盖：
   - `python3 -m compileall -q drone_ws/src scripts tests`
   - `python3 scripts/check_engineering_consistency.py`
   - `bash -c 'shopt -s globstar nullglob; bash -n scripts/*.sh scripts/**/*.sh'`
-  - 相关 `pytest` 单元测试；涉及 ROS 2 包改动时在 `skysentinel-dev` 执行 `colcon build` 与对应回归测试。
+  - 相关 `pytest` 单元测试；涉及 ROS 2 包改动时在 `skysentinel-dev` 执行 `colcon build` 与对应 `--tier L2` 回归测试。
+- 任何经用户授权的 Underlay 补丁必须以可复现 `diff -u` 归档至 [`dependencies/patches/`](dependencies/patches/) 并同步 [`dependencies/versions.yaml`](dependencies/versions.yaml) 与 [`dependencies/README.md`](dependencies/README.md)。
 - 严格区分 `PASS / FAIL / BLOCKED / NOT RUN`，未运行的测试必须如实标为 `NOT RUN`。
 - 每个聚焦改动创建独立本地 Commit（Conventional Commits 风格）并同步更新 `CHANGELOG.md`；禁止 `git reset --hard`、`git clean -fd`、`--amend` 或删除历史实验证据。
 - **未经用户明确授权**，严禁 `git push`、修改 GitHub 远端配置/Release、修改 Underlay、重建 Docker 容器或安装系统级依赖。
