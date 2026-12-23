@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-12-23T02:35:00Z",
+  "generated_utc": "2026-12-23T02:40:00Z",
   "scope": "GCS-4 KINEMATIC acceptance audit",
   "status": "PARTIAL",
   "items": [
@@ -10,6 +10,14 @@
         "lifecycle_health_gate_20261222.jsonl",
         "lifecycle_fixed_20261222_195701.jsonl"
       ]
+    },
+    {
+      "id": "owned_child_lifecycle_monitor",
+      "status": "PASS",
+      "evidence": [
+        "lifecycle_monitor_regression_20261223.json"
+      ],
+      "note": "Overlay runtime detects an exited owned Mode A launch child and cleans up the remaining owned stack. Underlay child shutdown faults remain a separate PARTIAL item."
     },
     {
       "id": "zone_a_exploration_handover",

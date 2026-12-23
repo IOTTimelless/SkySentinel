@@ -1,3 +1,9 @@
+## GCS-4 owned-child lifecycle monitor (2026-12-23)
+
+- `gcs2_kinematic_start.py` 现在监视其拥有的子进程。Mode A launch 子进程结束后，启动器会执行剩余 Owned stack 的清理并退出，不再留下 Gazebo/Motion 残留父进程。
+- 隔离 ROS Domain `227` 回归验证通过。Underlay 的 `waypoint_generator` / `traj_server` 清理异常仍未解决，继续保留为 `PARTIAL`。
+- 证据见 `docs/validation/evidence/gcs4/lifecycle_monitor_regression_20261223.json`。
+
 ## GCS-4 current Underlay lifecycle evidence (2026-12-23)
 
 - 复现并保存当前拥有 Mode A KINEMATIC 运行的退出证据。`fuel_input_bridge` 与 `exploration_supervisor` 退出 `-2`，`waypoint_generator` 退出 `-6`，`traj_server` 退出 `-11`，`exploration_node` 正常退出。

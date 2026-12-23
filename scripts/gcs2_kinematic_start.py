@@ -5,6 +5,7 @@ Start Gazebo, sensor TF and the single kinematic Motion backend. Exploration
 and inspection are optional; PX4 is outside this runtime.
 """
 import argparse
+import json
 import os
 import signal
 import subprocess
@@ -147,6 +148,25 @@ def main() -> int:
         print('Control authority: sky_sentinel_motion/kinematic_driver_node only; PX4 not started.')
         while True:
             time.sleep(1)
+            exited = sup.exited_process()
+            if exited is None:
+                continue
+            name, returncode = exited
+            if name == 'mode_a_exploration' and args.exploration:
+                report_path = log_dir / 'exploration.json'
+                try:
+                    report = json.loads(report_path.read_text(encoding='utf-8'))
+                except (OSError, ValueError):
+                    report = {}
+                if report.get('terminated'):
+                    print(
+                        'Mode A launch completed after terminal report; '
+                        f'stopping owned stack (exit={returncode}).'
+                    )
+                    return 0
+            raise RuntimeError(
+                f'owned child process exited unexpectedly: {name} (exit={returncode})'
+            )
     except KeyboardInterrupt:
         return 0
     finally:

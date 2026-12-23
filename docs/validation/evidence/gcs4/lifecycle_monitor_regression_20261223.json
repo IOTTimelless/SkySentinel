@@ -1,0 +1,24 @@
+{
+  "generated_utc": "2026-12-23T02:40:00Z",
+  "scope": "Overlay owned-child lifecycle monitor regression",
+  "profile": "KINEMATIC Mode A exploration",
+  "ros_domain_id": 227,
+  "gazebo_master_uri": "http://127.0.0.1:11627",
+  "command": "python3 scripts/gcs2_kinematic_start.py --no-gateway --log-dir /tmp/gcs4-lifecycle-experiment-20261223-fixed --exploration --spawn-world 4.0 14.0 1.505",
+  "injection": "SIGINT sent only to the current run mode_a_exploration_supervisor process",
+  "observations": [
+    "The ros2 launch child stopped after the supervisor signal and the parent runtime detected the exited owned child.",
+    "The parent runtime then executed its owned-stack cleanup and exited instead of remaining alive with Gazebo and Motion processes.",
+    "The Underlay launch still escalated waypoint_generator and traj_server to SIGKILL after they failed to terminate, so the Underlay shutdown defect remains unresolved."
+  ],
+  "result": {
+    "overlay_child_exit_monitor": "PASS",
+    "owned_parent_cleanup": "PASS",
+    "underlay_clean_shutdown": "FAIL"
+  },
+  "source_change": [
+    "scripts/m1_mode_a_start.py: ProcessGroupSupervisor.exited_process()",
+    "scripts/gcs2_kinematic_start.py: monitor owned children and stop stack after terminal Mode A launch"
+  ],
+  "evidence": "/tmp/gcs4-lifecycle-experiment-20261223-fixed was an isolated container run. The compact result is committed here; no Underlay files were changed."
+}

@@ -146,6 +146,14 @@ class ProcessGroupSupervisor:
         self.procs.append((name, proc, log_file))
         return proc
 
+    def exited_process(self) -> tuple[str, int] | None:
+        """Return the first child that has exited, without changing ownership."""
+        for name, proc, _lf in self.procs:
+            code = proc.poll()
+            if code is not None:
+                return name, code
+        return None
+
     def stop_all(self) -> None:
         for _name, proc, _lf in reversed(self.procs):
             if proc.poll() is None:
