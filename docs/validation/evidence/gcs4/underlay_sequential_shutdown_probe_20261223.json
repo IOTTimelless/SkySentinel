@@ -1,0 +1,20 @@
+{
+  "generated_utc": "2026-12-23T02:50:00Z",
+  "scope": "non-invasive sequential Underlay shutdown experiment",
+  "profile": "KINEMATIC Mode A exploration",
+  "ros_domain_id": 225,
+  "gazebo_master_uri": "http://127.0.0.1:11625",
+  "method": "Mode A launch kept alive after supervisor exit; shutdown signals were sent one process at a time from the owned process tree.",
+  "underlay_modified": false,
+  "result": {
+    "traj_server_exit_code": -6,
+    "waypoint_generator_exit_code": -9,
+    "fuel_input_bridge_exit_code": 1,
+    "exploration_node": "stopped",
+    "overlay_parent_cleanup": "completed"
+  },
+  "conclusion": "Sequential signal ordering did not produce a clean Underlay shutdown. The failure is inside the Underlay node shutdown path or its ROS/DDS resource teardown, and cannot be closed by changing only Overlay signal ordering.",
+  "evidence_files": [
+    "underlay_sequential_shutdown_probe_20261223/mode_a_exploration.log.gz"
+  ]
+}

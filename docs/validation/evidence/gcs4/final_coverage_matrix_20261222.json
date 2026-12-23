@@ -151,9 +151,10 @@
       "evidence": [
         "underlay_exit_analysis_20261223.json",
         "underlay_shutdown_owned_run_20261223.json",
-        "underlay_fastdds_udp_probe_20261223.json"
+        "underlay_fastdds_udp_probe_20261223.json",
+        "underlay_sequential_shutdown_probe_20261223.json"
       ],
-      "note": "Historical Zone A logs, a current owned Mode A run, and an isolated UDPv4 transport probe all show shutdown-time Underlay faults. The current run observed fuel_input_bridge and exploration_supervisor exit -2 or 1, waypoint_generator exit -6 or -9, and traj_server exit -11 or -6. The Overlay parent cleanup is fixed, but Underlay clean shutdown remains unresolved, so this item stays PARTIAL."
+      "note": "Historical logs, current owned Mode A, UDPv4 transport, and sequential signal-order probes all reproduce Underlay shutdown faults. Overlay parent cleanup is fixed. Sequential ordering and transport selection did not produce clean Underlay exits, so the unresolved Underlay lifecycle defect remains PARTIAL."
     },
     {
       "id": "storage_failure_matrix",
