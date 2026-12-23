@@ -3,8 +3,36 @@ import json, math, os, sqlite3, threading, time, uuid
 from copy import deepcopy
 if __package__:
  from .control_policy import ControlPolicy, ControlRejection
+ from .health import (
+  HEALTH_REQUIRED_SOURCES,
+  HEALTH_SERVICE_KEYS,
+  IntegrityScanCache,
+  gateway_health as _gateway_health,
+  module_health as _module_health,
+  required_service_keys,
+  system_state as _system_state,
+ )
+ from .media_service import (
+  MediaRecorder,
+  archive_inspection_bundle,
+  encode_camera_jpeg,
+ )
 else:
  from control_policy import ControlPolicy, ControlRejection
+ from health import (
+  HEALTH_REQUIRED_SOURCES,
+  HEALTH_SERVICE_KEYS,
+  IntegrityScanCache,
+  gateway_health as _gateway_health,
+  module_health as _module_health,
+  required_service_keys,
+  system_state as _system_state,
+ )
+ from media_service import (
+  MediaRecorder,
+  archive_inspection_bundle,
+  encode_camera_jpeg,
+ )
 try:
  import yaml
 except Exception:
@@ -43,13 +71,12 @@ except ImportError:
 BaseNode = Node if ROS else object
 MODE = os.environ.get('GCS_MODE', 'OBSERVE_ONLY').upper()
 ROOT=Path(__file__).resolve().parents[1]; FRONTEND=ROOT/'frontend'; lock=threading.RLock()
-HEALTH_REQUIRED_SOURCES = ('clock', 'motion', 'odom', 'camera', 'camera_info', 'pointcloud', 'tf')
-HEALTH_SERVICE_KEYS = ('motion_command', 'execute_path', 'plan_route', 'mission_trigger', 'exploration_command', 'inspect_device')
 camera_frame = None
 state={'schema_version':'gcs.state.v1','gateway':{'mode':MODE,'source':'sky_sentinel_gcs_gateway','started_at':time.time()},'motion':None,'odom':None,'trajectory':[],'pointcloud':None,'camera':{'available':False},'mission':None,'mission_state':None,'exploration':None,'mission_targets':[],'health':{},'sources':{}}
 bridge = None
 archive = None
 archive_error = None
+integrity_cache = IntegrityScanCache(ttl_s=30.0)
 sse_clients = 0
 def stamp(msg):
  h=getattr(msg,'header',None); s=getattr(h,'stamp',None)
@@ -105,7 +132,7 @@ class GatewayNode(BaseNode):
   self.commands = {}
   self.kinematic_cfg = cfg
   self.mission_future = None
-  self.recording = None
+  self.recorder = MediaRecorder()
   self.home = None
   if configured_home := os.environ.get('GCS_HOME_WORLD'):
    coordinates = [float(value) for value in configured_home.split(',')]
@@ -217,23 +244,28 @@ class GatewayNode(BaseNode):
   record('perception_result', '/sky_sentinel/perception/result', m, payload, 'sky_sentinel_msgs/msg/PerceptionResult')
   if archive is None or not m.inspection_id:
    return
-  mission = snapshot().get('mission') or {}
-  mission_id = mission.get('mission_id') if isinstance(mission, dict) else None
+  mission_id = str(getattr(m, 'mission_id', '') or '').strip() or None
   if not mission_id:
    mission_state = snapshot().get('mission_state') or {}
    mission_id = mission_state.get('mission_id') if isinstance(mission_state, dict) else None
+  if not mission_id:
+   mission = snapshot().get('mission') or {}
+   mission_id = mission.get('mission_id') if isinstance(mission, dict) else None
   try:
-   inspection_status = 'ANOMALY_DETECTED' if m.device_state == 'ABNORMAL' else 'COMPLETED' if m.detection_status == 'DETECTED' and m.diagnostic_status in ('NORMAL', 'ANOMALY_SUSPECTED') else 'FAILED'
-   archive.upsert_inspection(m.inspection_id, mission_id=mission_id, device_id=m.device_id or 'UNASSIGNED', device_type=m.device_type or 'unknown', status=inspection_status, result=payload, diagnostic_status=m.diagnostic_status, confidence=m.confidence)
-   asset_id = None
-   image_path = Path(m.image_path) if m.image_path else None
-   if image_path and image_path.is_file():
-    asset = archive.add_media(image_path.read_bytes(), kind='raw_image', mission_id=mission_id, inspection_id=m.inspection_id, extension=image_path.suffix or '.jpg', mime_type='image/jpeg', ros_time=payload['image_timestamp_sec'], frame_id=m.header.frame_id)
-    asset_id = asset['asset_id']
+   raw_path = Path(m.image_path) if m.image_path else None
    annotated_path = Path(m.annotated_image_path) if getattr(m, 'annotated_image_path', '') else None
-   if annotated_path and annotated_path.is_file():
-    archive.add_media(annotated_path.read_bytes(), kind='annotated_image', mission_id=mission_id, inspection_id=m.inspection_id, extension=annotated_path.suffix or '.jpg', mime_type='image/jpeg', ros_time=payload['image_timestamp_sec'], frame_id=m.header.frame_id, metadata={'source': 'sky_sentinel_perception'})
-   archive.add_detection(m.inspection_id, payload, asset_id)
+   archive_inspection_bundle(
+    archive,
+    inspection_id=m.inspection_id,
+    mission_id=mission_id,
+    device_id=m.device_id or 'UNASSIGNED',
+    device_type=m.device_type or 'unknown',
+    payload=payload,
+    frame_id=m.header.frame_id,
+    raw_image_path=raw_path,
+    annotated_image_path=annotated_path,
+    on_write=integrity_cache.invalidate,
+   )
   except (OSError, ValueError, TypeError, sqlite3.IntegrityError) as exc:
    self.get_logger().warning(f'failed to archive perception result {m.inspection_id}: {exc}')
  def map_handover(self,m):
@@ -256,16 +288,20 @@ class GatewayNode(BaseNode):
   record('clock', '/clock', m, value, 'rosgraph_msgs/msg/Clock')
   with lock:
    state['sources']['clock']['ros_time'] = value
- def _wait(self, client, request, timeout=8.0):
-  if not client.wait_for_service(timeout_sec=1.0):
-   return {'accepted': False, 'message': 'service_unavailable'}
+ def _call_service(self, client, request, timeout=8.0, wait_timeout=1.0):
+  if not client.wait_for_service(timeout_sec=wait_timeout):
+   return False, None, 'service_unavailable'
   future = client.call_async(request)
   deadline = time.monotonic() + timeout
   while not future.done() and time.monotonic() < deadline:
    time.sleep(0.02)
   if not future.done():
-   return {'accepted': False, 'message': 'service_timeout'}
-  response = future.result()
+   return False, None, 'service_timeout'
+  return True, future.result(), ''
+ def _wait(self, client, request, timeout=8.0):
+  ok, response, err = self._call_service(client, request, timeout=timeout, wait_timeout=1.0)
+  if not ok:
+   return {'accepted': False, 'message': err}
   return {k: getattr(response, k) for k in ('accepted','message','motion_state','current_state','state','active_revision') if hasattr(response,k)}
  def motion_feedback(self, *, allow_mission=False, allow_exploration=False):
   data = snapshot()
@@ -390,7 +426,8 @@ class GatewayNode(BaseNode):
     yaml.safe_dump(config, handle, sort_keys=False)
    req.mission_config_path = str(manifest.resolve())
    if archive is not None:
-    archive.upsert_mission(req.mission_id, status='RUNNING', source_mode=MODE, ros_time=snapshot().get('clock'), metadata={'target_ids': wanted, 'manifest': str(manifest)})
+    # Do not mark RUNNING before the authoritative Mission service accepts.
+    archive.upsert_mission(req.mission_id, status='REQUESTED', source_mode=MODE, ros_time=snapshot().get('clock'), metadata={'target_ids': wanted, 'manifest': str(manifest)})
    self.commands[request_id] = command
    self.pending_plan = None
    with lock:
@@ -403,11 +440,17 @@ class GatewayNode(BaseNode):
 
  def _mission_done(self, future):
   with lock:
+   mission_id = (state.get('mission_request') or {}).get('mission_id')
    try:
     response = future.result()
     state['mission_request'].update(
      state=response.current_state, accepted=response.accepted, message=response.message,
     )
+    if archive is not None and mission_id:
+     if response.accepted:
+      archive.upsert_mission(mission_id, status='RUNNING', source_mode=MODE, ros_time=snapshot().get('clock'))
+     else:
+      archive.finish_mission(mission_id, 'FAILED', ros_time=snapshot().get('clock'))
    except Exception:
     state['mission_request']['state'] = 'RESULT_UNKNOWN'
  @staticmethod
@@ -427,13 +470,8 @@ class GatewayNode(BaseNode):
   req.goal_id, req.frame_id, req.map_version = goal_id, 'world', map_version
   req.start = self._pose({**start, 'yaw': start.get('yaw', 0.0)})
   req.goal = self._pose({**goal, 'yaw': goal.get('yaw', 0.0)})
-  if not self.plan_client.wait_for_service(timeout_sec=2.0):
-   return None
-  future = self.plan_client.call_async(req)
-  deadline = time.monotonic() + 8.0
-  while not future.done() and time.monotonic() < deadline:
-   time.sleep(0.02)
-  return future.result() if future.done() else None
+  ok, response, _ = self._call_service(self.plan_client, req, timeout=8.0, wait_timeout=2.0)
+  return response if ok else None
 
  def plan_path(self, payload):
   with self.control_lock:
@@ -512,73 +550,31 @@ class GatewayNode(BaseNode):
     disable.command = 'DISABLE_EXTERNAL_TRAJ'
     self._wait(self.command_client, disable)
    return result
+ def _latest_camera(self):
+  with lock:
+   return camera_frame, dict(state['camera']), dict(state['sources'].get('camera') or {})
  def _camera_jpeg(self):
-  with lock:
-   source = state['sources'].get('camera')
-   meta = dict(state['camera'])
-   raw = camera_frame
-  if not raw or not source or time.monotonic() - source['received_monotonic'] >= 2:
-   raise ControlRejection('camera frame is missing or stale')
-  if cv2 is None or np is None:
-   raise ControlRejection('opencv is unavailable in Gateway runtime')
-  try:
-   channels = 3
-   arr = np.frombuffer(raw, dtype=np.uint8).reshape((int(meta['height']), int(meta['step'])))[:, :int(meta['width']) * channels]
-   bgr = arr.reshape((int(meta['height']), int(meta['width']), channels))
-   if str(meta.get('encoding', '')).lower() == 'rgb8':
-    bgr = cv2.cvtColor(bgr, cv2.COLOR_RGB2BGR)
-   ok, encoded = cv2.imencode('.jpg', bgr, [int(cv2.IMWRITE_JPEG_QUALITY), 92])
-   if not ok:
-    raise ValueError('jpeg_encode_failed')
-   return bytes(encoded), meta, source
-  except (ValueError, TypeError) as exc:
-   raise ControlRejection(f'camera frame cannot be encoded: {exc}') from exc
+  raw, meta, source = self._latest_camera()
+  encoded = encode_camera_jpeg(raw, meta, source, cv2, np)
+  return encoded, meta, source
  def payload_record_start(self, payload):
-  if self.recording is not None:
-   raise ControlRejection('recording is already active')
-  if cv2 is None or np is None:
-   raise ControlRejection('opencv is unavailable in Gateway runtime')
-  with lock:
-   meta = dict(state['camera']); source = dict(state['sources'].get('camera') or {})
-  if not meta.get('available') or not source:
-   raise ControlRejection('camera frame is missing')
+  _, meta, source = self._latest_camera()
   root = archive.root if archive else Path(os.getenv('GCS_ARCHIVE_DIR', str(ROOT.parent / 'logs' / 'gcs3_archive')))
-  tmp = root / 'recording.tmp.mp4'; tmp.parent.mkdir(parents=True, exist_ok=True)
-  writer = cv2.VideoWriter(str(tmp), cv2.VideoWriter_fourcc(*'mp4v'), float(payload.get('fps', 10.0)), (int(meta['width']), int(meta['height'])))
-  if not writer.isOpened():
-   raise ControlRejection('video_writer_unavailable')
-  stop = threading.Event()
-  def run():
-   last_seq = -1
-   while not stop.is_set():
-    with lock:
-     current = camera_frame; current_source = dict(state['sources'].get('camera') or {}); current_meta = dict(state['camera'])
-    seq = current_source.get('sequence', -1)
-    if current and seq != last_seq and current_meta.get('width') == meta.get('width') and current_meta.get('height') == meta.get('height'):
-     try:
-      arr = np.frombuffer(current, dtype=np.uint8).reshape((int(current_meta['height']), int(current_meta['step'])))[:, :int(current_meta['width'])*3]
-      frame = arr.reshape((int(current_meta['height']), int(current_meta['width']), 3))
-      if str(current_meta.get('encoding', '')).lower() == 'rgb8':
-       frame = cv2.cvtColor(frame, cv2.COLOR_RGB2BGR)
-      writer.write(frame); last_seq = seq
-     except (ValueError, TypeError):
-      pass
-    time.sleep(0.02)
-   writer.release()
-  thread = threading.Thread(target=run, daemon=True); self.recording = {'stop': stop, 'thread': thread, 'path': tmp, 'started': time.monotonic(), 'meta': meta}; thread.start()
-  return {'recording': True, 'path': str(tmp), 'started_monotonic_ns': time.monotonic_ns()}
+  return self.recorder.start(
+   meta=meta,
+   source=source,
+   output_path=root / 'recording.tmp.mp4',
+   get_frame=self._latest_camera,
+   cv2_mod=cv2,
+   np_mod=np,
+   fps=float(payload.get('fps', 10.0)),
+  )
  def payload_record_stop(self, payload):
-  if archive is None:
-   raise ControlRejection('archive store is unavailable')
-  if self.recording is None:
-   raise ControlRejection('recording is not active')
-  rec = self.recording; self.recording = None; rec['stop'].set(); rec['thread'].join(timeout=3.0)
-  if not rec['path'].is_file() or rec['path'].stat().st_size == 0:
-   raise ControlRejection('recording produced no media')
-  data = rec['path'].read_bytes(); rec['path'].unlink(missing_ok=True)
-  asset = archive.add_media(data, kind='video', mission_id=payload.get('mission_id'), extension='.mp4', mime_type='video/mp4', duration_sec=max(0.0, time.monotonic() - rec['started']), width=rec['meta'].get('width'), height=rec['meta'].get('height'), metadata={'source_topic': '/drone/camera/image_raw'})
-  archive.add_event('recording_stopped', {'asset_id': asset['asset_id']}, mission_id=payload.get('mission_id'), monotonic_ns=time.monotonic_ns())
-  return {'recording': False, 'asset': asset}
+  return self.recorder.stop(
+   archive=archive,
+   mission_id=payload.get('mission_id'),
+   on_write=integrity_cache.invalidate,
+  )
  def payload_capture(self, payload):
   if not isinstance(payload, dict):
    raise ValueError('expected an object')
@@ -597,24 +593,30 @@ class GatewayNode(BaseNode):
   archive.add_event('manual_capture', {'asset_id': asset['asset_id']}, mission_id=mission_id, inspection_id=inspection_id, ros_time=source.get('ros_time'), monotonic_ns=int(time.monotonic_ns()))
   response = {'inspection_id': inspection_id, 'asset': asset, 'source': {'topic': source.get('topic'), 'ros_time': source.get('ros_time'), 'frame_id': source.get('frame_id')}}
   if bool(payload.get('inspect')):
-   if not ROS or not self.inspect_client.wait_for_service(timeout_sec=1.0):
+   if not ROS:
     response['inspection'] = {'success': False, 'message': 'perception_service_unavailable'}
    else:
     request = InspectDevice.Request(); request.inspection_id = inspection_id; request.device_id = device_id; request.expected_device_type = device_type; request.save_artifacts = True; request.output_dir = str(archive.root / 'perception')
-    future = self.inspect_client.call_async(request); deadline = time.monotonic() + 8.0
-    while not future.done() and time.monotonic() < deadline: time.sleep(0.02)
-    if not future.done():
-     response['inspection'] = {'success': False, 'message': 'perception_timeout'}
+    ok, result, err = self._call_service(self.inspect_client, request, timeout=8.0, wait_timeout=1.0)
+    if not ok:
+     response['inspection'] = {'success': False, 'message': 'perception_service_unavailable' if err == 'service_unavailable' else 'perception_timeout'}
     else:
-     result = future.result(); msg = result.result
+     msg = result.result
      result_data = {'inspection_id': msg.inspection_id, 'device_id': msg.device_id, 'device_type': msg.device_type, 'detection_status': msg.detection_status, 'device_state': msg.device_state, 'anomaly_type': msg.anomaly_type, 'diagnostic_status': msg.diagnostic_status, 'confidence': float(msg.confidence), 'diagnostic_message': msg.diagnostic_message, 'image_timestamp_sec': float(msg.image_timestamp.sec) + float(msg.image_timestamp.nanosec) * 1e-9}
-     detected = msg.detection_status == 'DETECTED' and msg.diagnostic_status in ('NORMAL', 'ANOMALY_SUSPECTED')
-     inspection_status = 'ANOMALY_DETECTED' if msg.device_state == 'ABNORMAL' and detected else 'COMPLETED' if detected else 'FAILED'
-     archive.upsert_inspection(inspection_id, mission_id=mission_id, device_id=device_id, device_type=device_type, status=inspection_status, result=result_data, diagnostic_status=msg.diagnostic_status, confidence=msg.confidence)
-     archive.add_detection(inspection_id, result_data, asset['asset_id'])
      annotated_path = Path(getattr(msg, 'annotated_image_path', '') or '')
-     if annotated_path.is_file():
-      annotated = archive.add_media(annotated_path.read_bytes(), kind='annotated_image', mission_id=mission_id, inspection_id=inspection_id, extension='.jpg', mime_type='image/jpeg', ros_time=result_data['image_timestamp_sec'], frame_id=source.get('frame_id', ''), metadata={'source': 'sky_sentinel_perception'})
+     _, annotated = archive_inspection_bundle(
+      archive,
+      inspection_id=inspection_id,
+      mission_id=mission_id,
+      device_id=device_id,
+      device_type=device_type,
+      payload=result_data,
+      frame_id=source.get('frame_id', ''),
+      raw_asset_id=asset['asset_id'],
+      annotated_image_path=annotated_path,
+      on_write=integrity_cache.invalidate,
+     )
+     if annotated is not None:
       archive.add_event('annotated_image_archived', {'asset_id': annotated['asset_id']}, mission_id=mission_id, inspection_id=inspection_id, ros_time=result_data['image_timestamp_sec'], monotonic_ns=time.monotonic_ns())
       response['annotated_asset'] = annotated
      detected = msg.detection_status == 'DETECTED' and msg.diagnostic_status in ('NORMAL', 'ANOMALY_SUSPECTED')
@@ -624,7 +626,7 @@ def snapshot():
  with lock:
   data = deepcopy(state)
   active_bridge = globals().get('bridge')
-  data['recording'] = bool(active_bridge is not None and active_bridge.recording is not None)
+  data['recording'] = bool(active_bridge is not None and active_bridge.recorder.is_active)
  if active_bridge is not None and ROS:
   tf_source = {'topic': '/tf', 'type': 'tf2_msgs/msg/TFMessage',
                'frame_id': active_bridge.tf_target_frame, 'ros_time': None,
@@ -651,71 +653,18 @@ def snapshot():
     data['world_trajectory'] = []
  return data
 def gateway_health(data, ros_available=ROS):
- required_online = all((data.get('sources', {}).get(key) or {}).get('online') is True for key in HEALTH_REQUIRED_SOURCES)
- motion = data.get('motion') or {}
- return bool(ros_available and required_online and motion.get('health_ok') is True)
+ return _gateway_health(data, ros_available=ros_available)
 def system_state(data, services, ros_available=ROS):
- """Return the operator-facing lifecycle state for the current Gateway."""
- if not ros_available:
-  return 'ERROR'
- sources = data.get('sources', {})
- required_online = all((sources.get(key) or {}).get('online') is True for key in HEALTH_REQUIRED_SOURCES)
- required_services = required_service_keys()
- services_online = all(services.get(key, False) for key in required_services)
- motion_healthy = (data.get('motion') or {}).get('health_ok') is True
- if required_online and services_online and motion_healthy:
-  return 'READY'
- observed = any((sources.get(key) or {}).get('online') is True for key in HEALTH_REQUIRED_SOURCES)
- return 'DEGRADED' if observed else 'INITIALIZING'
-def required_service_keys():
- configured = [item.strip() for item in os.getenv('GCS_REQUIRED_SERVICES', '').split(',') if item.strip()]
- return tuple(item for item in configured if item in HEALTH_SERVICE_KEYS) or HEALTH_SERVICE_KEYS
+ return _system_state(data, services, ros_available=ros_available)
 def module_health(data, services, ros_available=ROS):
- """Expose module-level health only from observed sources and services.
-
- A module is not marked healthy merely because its process exists.  Each
- status names the observed source or service so operators can distinguish an
- unavailable measurement from a stale one.
- """
- sources = data.get('sources', {})
- def source(name):
-  item = sources.get(name) or {}
-  return {'status': 'online' if item.get('online') else 'offline',
-          'source': item.get('topic'), 'age_s': item.get('age_s')}
- def combined(names, service=None):
-  items = [source(name) for name in names]
-  online = all(item['status'] == 'online' for item in items)
-  if service is not None:
-   online = online and services.get(service, False)
-  return {'status': 'online' if online else 'offline',
-          'sources': items, 'service': service}
- def combined_any(names, service=None):
-  items = [source(name) for name in names]
-  online = any(item['status'] == 'online' for item in items)
-  if service is not None:
-   online = online and services.get(service, False)
-  return {'status': 'online' if online else 'offline',
-          'sources': items, 'service': service}
- modules = {
-  'gazebo': source('clock'),
-  'mid360': source('pointcloud'),
-  'fast_lio': combined(('odom', 'tf')),
-  'navigation': combined(('map_slice',), 'plan_route'),
-  'mission': combined_any(('mission', 'mission_state'), 'mission_trigger'),
-  'perception': combined(('camera', 'camera_info'), 'inspect_device'),
-  'imu': source('imu') if sources.get('imu') else {
-   'status': 'unavailable', 'reason': 'no independent IMU topic observed by gateway'
-  },
-  'sse': {'status': 'online' if sse_clients else 'idle', 'clients': sse_clients},
-  'archive_store': {'status': 'offline', 'reason': archive_error or 'archive unavailable'},
- }
- if archive is not None:
-  try:
-   issues = archive.integrity_scan()
-   modules['archive_store'] = {'status': 'online' if not issues else 'degraded', 'issues': issues}
-  except (OSError, sqlite3.Error) as exc:
-   modules['archive_store'] = {'status': 'offline', 'reason': str(exc)}
- return modules
+ return _module_health(
+  data,
+  services,
+  archive=archive,
+  archive_error=archive_error,
+  sse_clients=sse_clients,
+  integrity_cache=integrity_cache,
+ )
 class Handler(BaseHTTPRequestHandler):
  def log_message(self,*a):pass
  def loopback_host(self):
@@ -874,6 +823,7 @@ def main():
  try:rclpy.spin(node)
  except KeyboardInterrupt:pass
  finally:
+  node.recorder.shutdown()
   server.shutdown()
   server.server_close()
   node.destroy_node()
