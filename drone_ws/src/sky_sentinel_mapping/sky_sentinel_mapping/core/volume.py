@@ -18,7 +18,6 @@ from typing import Iterable, Optional
 
 import numpy as np
 from scipy.ndimage import distance_transform_edt
-from nav_msgs.msg import OccupancyGrid
 
 CELL_UNKNOWN = 0
 CELL_FREE = 1
@@ -165,6 +164,8 @@ class Volume:
 
     def layers(self, edge_margin: float = STEP / 2, heights: Iterable[float] = HEIGHTS):
         """Yield six-layer OccupancyGrid projections without downgrading UNKNOWN to FREE."""
+        from nav_msgs.msg import OccupancyGrid
+
         for z in heights:
             k = math.floor((z - self.origin[2]) / self.res)
             grid = OccupancyGrid()

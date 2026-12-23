@@ -67,7 +67,16 @@ for cfg_root in (ROOT / 'config', SRC):
 
 # 4. Enforce internal layering rules: core/ must remain ROS2/platform-agnostic,
 #    and sky_sentinel_perception must never reference Ground Truth.
-CORE_FORBIDDEN_IMPORTS = ('rclpy', 'px4_msgs', 'gazebo_msgs')
+CORE_FORBIDDEN_IMPORTS = (
+    'rclpy',
+    'px4_msgs',
+    'gazebo_msgs',
+    'sensor_msgs',
+    'geometry_msgs',
+    'std_msgs',
+)
+# Message types allowed only via lazy function-local import (e.g. Volume.layers()).
+CORE_TOP_LEVEL_FORBIDDEN_IMPORTS = ('nav_msgs',)
 for core_dir in sorted(SRC.glob('sky_sentinel_*/sky_sentinel_*/core')):
     for py_path in sorted(core_dir.rglob('*.py')):
         if '__pycache__' in py_path.parts:
@@ -77,6 +86,11 @@ for core_dir in sorted(SRC.glob('sky_sentinel_*/sky_sentinel_*/core')):
             if re.search(rf'(^|\n)\s*(from|import)\s+{forbidden}\b', text):
                 errors.append(
                     f'{py_path.relative_to(ROOT)}: core/ layer must not import platform/ROS2 module {forbidden}'
+                )
+        for forbidden in CORE_TOP_LEVEL_FORBIDDEN_IMPORTS:
+            if re.search(rf'(^|\n)(from|import)\s+{forbidden}\b', text):
+                errors.append(
+                    f'{py_path.relative_to(ROOT)}: core/ layer must not import ROS2 module {forbidden} at module level'
                 )
 
 perception_dir = SRC / 'sky_sentinel_perception' / 'sky_sentinel_perception'
