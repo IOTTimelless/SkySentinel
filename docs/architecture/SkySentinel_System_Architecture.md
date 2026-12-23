@@ -138,7 +138,7 @@ READY/DEGRADED -> STOPPING -> STOPPED
 
 The Gateway exposes `system_state`, source age, sequence, ROS timestamp, frame, service readiness, and module-specific reasons through `/api/health` and the SSE stream. Archive mutations are disabled when ArchiveStore is unavailable. A browser may continue to display read-only telemetry while the system is `DEGRADED`, but it must not show a control operation as successful without the corresponding robot-side terminal feedback.
 
-The formal Zone C KINEMATIC profile does not launch the historical Mode A Underlay nodes. A separate current owned Mode A KINEMATIC run does launch them and reproduced shutdown-time faults in fuel_input_bridge, exploration_supervisor, waypoint_generator, and traj_server. These faults are retained as an unresolved lifecycle limitation and do not change the Zone C inspection profile claim.
+The formal Zone C KINEMATIC profile does not launch the historical Mode A Underlay nodes. The separate Mode A KINEMATIC shutdown faults previously observed in `fuel_input_bridge`, `exploration_supervisor`, `waypoint_generator`, and `traj_server` were resolved on 2026-12-23 via minimal archived Underlay shutdown patches (`dependencies/patches/`) and Overlay cleanup/timeout fixes (`docs/validation/evidence/gcs4/underlay_shutdown_fixed_20261223.json`).
 
 ## Safety boundaries
 
@@ -153,4 +153,23 @@ The formal Zone C KINEMATIC profile does not launch the historical Mode A Underl
 
 ## Evidence boundary
 
-GCS-4 currently remains PARTIAL. The repository contains evidence for profile lifecycle, exploration handover, KINEMATIC inspection, pause/resume, recording, reporting, source recovery, archive initialization recovery, fresh checkout build/runtime, a 3600-second moving workload, continuous Zone A and Zone C browser demonstrations, and an isolated real EROFS failure during an active archive write. The unresolved item is the Underlay shutdown lifecycle fault reproduced in a current owned Mode A run. The authoritative status is docs/validation/GCS-4_acceptance_report.md and its coverage matrix.
+GCS-4 (KINEMATIC boundary) is **`PASS`** as of 2026-12-23 after verifying clean exit (`0`) for all 5 Mode A nodes (`docs/validation/evidence/gcs4/underlay_shutdown_fixed_20261223.json`). PX4 SITL, ARM, Offboard, and physical flight remain `OUT_OF_SCOPE`. The authoritative status is `docs/validation/GCS-4_acceptance_report.md` and its coverage matrix.
+
+## P1 Architecture Refactors (2026-12-23)
+
+Implemented in the current codebase (reflecting actual code, not idealized targets):
+
+- **Mapping `core/` decoupling**: `sky_sentinel_mapping/core/volume.py` exposes pure-NumPy `Volume.slice_arrays()`; ROS `OccupancyGrid` conversion moved to `ros_interface/occupancy_grid_adapter.py`, and `find_read_tree_binary()` uses `AMENT_PREFIX_PATH` instead of `ament_index_python`. `scripts/check_engineering_consistency.py` now forbids `nav_msgs`, `ament_index_python`, `tf2_ros`, `octomap_msgs`, `sky_sentinel_msgs`, `cv_bridge`, and `builtin_interfaces` anywhere inside `core/`. `route_planner_node.py:179` also guards `release_request is None`.
+- **Motion contract & `core/` purity**: `sky_sentinel_motion/core/path_tracker.py` exports `GOAL_STATUS_SUCCEEDED = 'SUCCEEDED'` and both `kinematic/driver_node.py` and `px4_sitl/sitl_motion_node.py` use it for `goal_reached` (fixing the prior `'REACHED'` mismatch). `sky_sentinel_motion/core/models.py` no longer imports `ament_index_python`.
+- **Gateway modular split (REST/SSE compatible)**: `apps/ground_station/gateway/gateway.py` (`882` → `832` lines) delegates health/cached integrity scans to `health.py` (`IntegrityScanCache`, TTL `30.0s` + write invalidation, removing the 1 Hz full SHA-256 scan) and frame decoding/JPEG encoding, locked `MediaRecorder` (with clean shutdown), and deduplicated inspection archival to `media_service.py`. Duplicated RPC polling is consolidated in `_call_service()`; missions record `REQUESTED` → `RUNNING` only upon Mission service acceptance; `perception_result()` prefers explicit `m.mission_id`.
+- **Runtime profile validation & Underlay relocation**: `scripts/skysentinel_runtime.py` adds `resolve_underlay_root()` (`SKY_SENTINEL_UNDERLAY_ROOT`) and validates `ros_domain_id` (`0..232`), `gcs_port` (`1..65535`), and `spawn_world` (3 finite numbers, no `bool`). Seven scripts (`m0_5_start.py`, `m1_mode_a_start.py`, `run_skysentinel_mission.py`, `m4/evaluate_gazebo_perception.py`, `m2r1/live.py`, `m3/run.py`, `m2final/trial.py`) now honor `SKY_SENTINEL_UNDERLAY_ROOT`.
+
+### Known Remaining Technical Debt
+
+- Long-running navigation/mission operations still use ROS 2 Services with polling rather than Actions.
+- Duplicate planning path between `InspectionMissionNode` and `RoutePlannerNode`.
+- Dual mission nodes remain (`inspection_mission_node.py` vs `mission_orchestrator_node.py`).
+- `sky_sentinel_motion/core/models.py` imports from `sky_sentinel_mapping/core`.
+- `config/m061r2/px4_safety_policy.json` and `drone_ws/src/sky_sentinel_motion/config/px4_safety_policy.json` are duplicate identical copies.
+- `snapshot.py` duck-types `Octomap` messages instead of strictly isolating ROS message types at the adapter layer.
+- Unreferenced legacy config `config/m061r1/px4_safety.json` cleanup is deferred to P3 archival review.

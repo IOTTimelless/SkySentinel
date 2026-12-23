@@ -53,6 +53,7 @@ PY_L1_PATHS=".:drone_ws/src/sky_sentinel_mapping:drone_ws/src/sky_sentinel_motio
 L1_TESTS=(
   tests/assets/test_model_assets.py
   tests/gcs/test_archive_store.py
+  tests/gcs/test_gateway_modules.py
   tests/gcs/test_runtime_profile.py
   tests/m061r1/test_alignment.py
   tests/m061r1/test_dry_run.py
@@ -68,6 +69,8 @@ L1_TESTS=(
   tests/m1/test_mode_a_integration.py
   tests/m4/test_perception_pipeline.py
   tests/m5/test_inspection_mission.py
+  tests/p1/test_runtime_config.py
+  tests/phase1/test_volume_slices.py
   tests/phase2/test_architecture_boundaries.py
   tests/test_m05.py
   tests/test_m05_time.py
