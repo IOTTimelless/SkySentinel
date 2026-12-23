@@ -49,6 +49,52 @@ The production runtime entry point is scripts/skysentinel.sh, backed by scripts/
 
 The Gateway subscribes to /clock, /Odometry, /cloud_registered, /drone/camera/image_raw, /drone/camera/camera_info, MotionStatus, MissionSummary, mission state, map slices, exploration status, and PerceptionResult. Its control clients are limited to existing business services. It does not publish PX4 control topics or call Gazebo state mutation services as an operator control path.
 
+## Source-backed data and control flow
+
+The browser never becomes a second robot controller. REST requests are accepted by the Gateway, checked against mode, freshness, path/map revision, and service readiness, and then forwarded through the typed ROS 2 business interface. The response reports acceptance or rejection. Completion is reported later from Motion, Navigation, Mission, Perception, or ArchiveStore feedback.
+
+| Data | Authoritative source | Gateway presentation | Control use |
+|---|---|---|---|
+| Simulation time | `/clock` | ROS time, age, sequence | freshness and timeout checks |
+| Position and velocity | `/Odometry` plus configured TF | `camera_init` pose and velocity | Motion and Navigation feedback |
+| Motion state | `sky_sentinel_msgs/MotionStatus` | mode, goal status, health | task readiness and terminal state |
+| Point cloud | `/cloud_registered` | point count and frame | map and visualization only |
+| RGB | `/drone/camera/image_raw` and CameraInfo | latest fresh frame | Perception input and recording |
+| Map | Navigation map slice and handover result | revision, frame, bounds | route planning and stale-path rejection |
+| Device result | typed Perception result | detection, state, confidence | Mission completion and archive |
+| Archive | SQLite and content-addressed media | history, media, report | persistence and review |
+
+Ground Truth is retained for evaluation artifacts and visualization. It is not an input to the active Navigation, Motion, or Perception decision path.
+
+## Startup and shutdown sequence
+
+~~~mermaid
+sequenceDiagram
+  participant Op as Operator
+  participant R as Runtime entry
+  participant G as Gateway
+  participant ROS as ROS 2 services/topics
+  participant Sim as Gazebo/KINEMATIC stack
+  Op->>R: preflight(profile)
+  R->>R: validate resources, ports, directories, map metadata
+  Op->>R: start(profile)
+  R->>Sim: start owned process group
+  Sim-->>ROS: publish clock, sensors, TF, Motion state
+  R->>G: start with profile environment
+  G-->>R: source and service readiness
+  R-->>Op: READY with instance manifest
+  Op->>G: submit mission or exploration request
+  G->>ROS: typed business service request
+  ROS-->>G: acceptance/rejection and later feedback
+  G-->>Op: SSE state and REST history
+  Op->>R: stop
+  R->>G: stop new mutations and close event stream
+  R->>Sim: terminate only owned process group
+  R-->>Op: STOPPED and retained logs
+~~~
+
+`READY` is not inferred from process existence. It requires fresh profile-required sources, healthy Motion feedback, and profile-required services. A missing or stale required source changes the system to `DEGRADED`. Shutdown is scoped by the instance manifest and does not affect historical ROS domains or unrelated processes.
+
 ## Data and coordinate flow
 
 Sensor timestamps and ROS simulation time are retained in Gateway source records. Odometry is exposed in camera_init, MotionStatus and map data use world, and camera images use camera_link according to the active runtime source. TF health checks the configured world to camera_init relation. Device positions, observation poses, navigation goals, and camera poses remain separate values in mission and perception records.
@@ -89,6 +135,8 @@ preflight -> STARTING -> INITIALIZING -> READY
 READY -> DEGRADED when a required source becomes stale
 READY/DEGRADED -> STOPPING -> STOPPED
 ~~~
+
+The Gateway exposes `system_state`, source age, sequence, ROS timestamp, frame, service readiness, and module-specific reasons through `/api/health` and the SSE stream. Archive mutations are disabled when ArchiveStore is unavailable. A browser may continue to display read-only telemetry while the system is `DEGRADED`, but it must not show a control operation as successful without the corresponding robot-side terminal feedback.
 
 The current KINEMATIC profiles do not launch historical Mode A Underlay shutdown nodes such as traj_server, waypoint_generator, or fuel_input_bridge. Their historical abnormal exits are retained as separate evidence and are not represented as current Zone C behavior.
 
