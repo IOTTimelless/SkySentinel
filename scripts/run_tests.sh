@@ -54,6 +54,7 @@ L1_TESTS=(
   tests/assets/test_model_assets.py
   tests/gcs/test_archive_store.py
   tests/gcs/test_gateway_modules.py
+  tests/gcs/test_perception_correlation.py
   tests/gcs/test_runtime_profile.py
   tests/m061r1/test_alignment.py
   tests/m061r1/test_dry_run.py
@@ -70,6 +71,7 @@ L1_TESTS=(
   tests/m4/test_perception_pipeline.py
   tests/m5/test_inspection_mission.py
   tests/p1/test_runtime_config.py
+  tests/p2/test_fault_and_concurrency.py
   tests/phase1/test_snapshot_core.py
   tests/phase1/test_volume_slices.py
   tests/phase2/test_architecture_boundaries.py

@@ -145,6 +145,26 @@ class TestRuntimeConfig(unittest.TestCase):
         self.assertEqual(float(adapt["lidar_to_imu_z_offset_m"]), float(mid360["lidar_to_imu_z_offset_m"]))
         self.assertEqual(float(adapt["lidar_to_base_z_offset_m"]), float(mid360["lidar_to_base_z_offset_m"]))
 
+    def test_gcs2_kinematic_start_rejects_missing_map_before_spawn(self) -> None:
+        import subprocess
+        import sys
+
+        res = subprocess.run(
+            [
+                sys.executable,
+                str(REPO_ROOT / "scripts/gcs2_kinematic_start.py"),
+                "--mission",
+                "--map",
+                "/tmp/skysentinel_does_not_exist.bt",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("--map must be an existing file", res.stderr + res.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -119,33 +119,48 @@ def module_health(
 
     def source(name: str) -> dict[str, Any]:
         item = sources.get(name) or {}
-        return {
-            'status': 'online' if item.get('online') else 'offline',
+        online = bool(item.get('online'))
+        out: dict[str, Any] = {
+            'status': 'online' if online else 'offline',
             'source': item.get('topic'),
             'age_s': item.get('age_s'),
         }
+        if not online:
+            out['reason'] = f'stale:{name}' if item.get('topic') else f'missing:{name}'
+        return out
 
     def combined(names: tuple[str, ...], service: Optional[str] = None) -> dict[str, Any]:
         items = [source(name) for name in names]
+        reasons = [item['reason'] for item in items if item['status'] != 'online' and 'reason' in item]
         online = all(item['status'] == 'online' for item in items)
-        if service is not None:
-            online = online and services.get(service, False)
-        return {
+        if service is not None and not services.get(service, False):
+            online = False
+            reasons.append(f'service_missing:{service}')
+        out: dict[str, Any] = {
             'status': 'online' if online else 'offline',
             'sources': items,
             'service': service,
         }
+        if not online and reasons:
+            out['reason'] = ';'.join(reasons)
+        return out
 
     def combined_any(names: tuple[str, ...], service: Optional[str] = None) -> dict[str, Any]:
         items = [source(name) for name in names]
-        online = any(item['status'] == 'online' for item in items)
-        if service is not None:
-            online = online and services.get(service, False)
-        return {
+        any_online = any(item['status'] == 'online' for item in items)
+        reasons = [] if any_online else [item['reason'] for item in items if 'reason' in item]
+        online = any_online
+        if service is not None and not services.get(service, False):
+            online = False
+            reasons.append(f'service_missing:{service}')
+        out: dict[str, Any] = {
             'status': 'online' if online else 'offline',
             'sources': items,
             'service': service,
         }
+        if not online and reasons:
+            out['reason'] = ';'.join(reasons)
+        return out
 
     if archive is not None:
         if integrity_cache is not None:

@@ -59,6 +59,8 @@ def main() -> int:
         ap.error('--vertical-pad is a dedicated A-zone profile')
     if mission_enabled and not args.map:
         ap.error('--mission requires --map')
+    if args.map and not Path(args.map).is_file():
+        ap.error(f'--map must be an existing file: {args.map}')
     if args.exploration and (mission_enabled or args.map):
         ap.error('--exploration uses an isolated Mode A graph; omit --map and --mission')
     if not os.environ.get('ROS_DOMAIN_ID') or os.environ.get('ROS_LOCALHOST_ONLY') != '1':

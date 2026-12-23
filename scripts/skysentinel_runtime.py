@@ -243,20 +243,75 @@ def stop(root: Path) -> int:
     manifest = load_manifest(root)
     if not manifest or not pid_alive(int(manifest["pid"])): manifest_path(root).unlink(missing_ok=True); print(json.dumps({"state": "STOPPED"})); return 0
     pid = int(manifest["pid"])
+    escalation = "SIGINT"
     try: os.killpg(pid, signal.SIGINT)
     except ProcessLookupError: pass
     deadline = time.monotonic() + 15
     while time.monotonic() < deadline and process_group_alive(pid): time.sleep(.25)
-    if process_group_alive(pid): os.killpg(pid, signal.SIGTERM)
+    if process_group_alive(pid):
+        escalation = "SIGTERM"
+        os.killpg(pid, signal.SIGTERM)
     deadline = time.monotonic() + 10
     while time.monotonic() < deadline and process_group_alive(pid): time.sleep(.25)
-    if process_group_alive(pid): os.killpg(pid, signal.SIGKILL)
-    manifest_path(root).unlink(missing_ok=True); print(json.dumps({"state": "STOPPED", "pid": pid})); return 0
+    if process_group_alive(pid):
+        escalation = "SIGKILL"
+        os.killpg(pid, signal.SIGKILL)
+    manifest_path(root).unlink(missing_ok=True); print(json.dumps({"state": "STOPPED", "pid": pid, "escalation": escalation})); return 0
+
+def apply_profile_overrides(
+    profile: dict,
+    *,
+    ros_domain_id: int | None = None,
+    gcs_port: int | None = None,
+    gazebo_master_uri: str | None = None,
+    archive_dir: str | None = None,
+    evidence_dir: str | None = None,
+) -> dict:
+    """Apply optional isolated runtime overrides with strict validation."""
+    data = dict(profile)
+    if ros_domain_id is not None:
+        if isinstance(ros_domain_id, bool) or not isinstance(ros_domain_id, int) or not (0 <= ros_domain_id <= 232):
+            raise SystemExit(f"invalid override ros_domain_id (expected int in 0..232): {ros_domain_id!r}")
+        data["ros_domain_id"] = ros_domain_id
+    if gcs_port is not None:
+        if isinstance(gcs_port, bool) or not isinstance(gcs_port, int) or not (1 <= gcs_port <= 65535):
+            raise SystemExit(f"invalid override gcs_port (expected int in 1..65535): {gcs_port!r}")
+        data["gcs_port"] = gcs_port
+    if gazebo_master_uri is not None:
+        uri = str(gazebo_master_uri).strip()
+        if not uri.startswith("http://127.0.0.1:"):
+            raise SystemExit(f"invalid override gazebo_master_uri (must be loopback): {uri!r}")
+        data["gazebo_master_uri"] = uri
+    if archive_dir is not None and str(archive_dir).strip():
+        data["archive_dir"] = str(archive_dir).strip()
+    if evidence_dir is not None and str(evidence_dir).strip():
+        data["evidence_dir"] = str(evidence_dir).strip()
+    return data
+
 
 def main() -> int:
-    parser = argparse.ArgumentParser(); parser.add_argument("--repo-root", type=Path, required=True); parser.add_argument("command", choices=("preflight", "start", "status", "stop")); parser.add_argument("--profile", default="zone_c_inspection"); args = parser.parse_args(); root = args.repo_root.resolve()
-    if args.command in ("preflight", "start"): profile = read_profile(root, args.profile)
-    else: profile = None
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--repo-root", type=Path, required=True)
+    parser.add_argument("command", choices=("preflight", "start", "status", "stop"))
+    parser.add_argument("--profile", default="zone_c_inspection")
+    parser.add_argument("--ros-domain-id", type=int, default=None)
+    parser.add_argument("--gcs-port", type=int, default=None)
+    parser.add_argument("--gazebo-master-uri", default=None)
+    parser.add_argument("--archive-dir", default=None)
+    parser.add_argument("--evidence-dir", default=None)
+    args = parser.parse_args()
+    root = args.repo_root.resolve()
+    if args.command in ("preflight", "start"):
+        profile = apply_profile_overrides(
+            read_profile(root, args.profile),
+            ros_domain_id=args.ros_domain_id,
+            gcs_port=args.gcs_port,
+            gazebo_master_uri=args.gazebo_master_uri,
+            archive_dir=args.archive_dir,
+            evidence_dir=args.evidence_dir,
+        )
+    else:
+        profile = None
     return {"preflight": lambda: preflight(root, profile), "start": lambda: start(root, profile), "status": lambda: status(root), "stop": lambda: stop(root)}[args.command]()
 
 if __name__ == "__main__": raise SystemExit(main())
