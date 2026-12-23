@@ -71,7 +71,7 @@ The earlier Zone A map handover failure is superseded by the latest browser-trig
 ## Outstanding acceptance items
 
 - The Zone A exploration recording and the Zone C anomaly/review/recovery recording are not available as complete continuous videos.
-- The current health contract now exposes source-backed module fields for Gazebo, Mid-360, FAST-LIO, IMU, Navigation, Mission, Perception, SSE, and ArchiveStore. The IMU source is verified in a standalone Gateway probe. The frontend diagnostics view still needs a fresh browser check against a Gateway restarted with this change.
+- The current health contract exposes source-backed module fields for Gazebo, Mid-360, FAST-LIO, IMU, Navigation, Mission, Perception, SSE, and ArchiveStore. The IMU source is verified in a standalone Gateway probe. A fresh Gateway restart on the formal Zone C runtime and a real browser refresh now show `KINEMATIC · READY`, `READY_HOVER`, world-frame point-cloud data, and RGB. Evidence is `docs/validation/evidence/gcs4/system_state_browser_20261223_latest.json`.
 - The health gate now selects required services by profile. Mission profiles do not fail readiness when Mode A is not launched, while the full service inventory remains visible for diagnostics. Existing formal instances may still run older Gateway code until restarted.
 - Current Zone C KINEMATIC does not launch the historical Mode A Underlay nodes. Historical shutdown exit evidence is recorded separately and is outside the current Zone C runtime claim.
 - Media-loss, mid-write archive failure, SQLite failure, partial-task recovery, and injected path-timeout evidence are incomplete. Archive initialization failure and same-port Gateway recovery are covered.

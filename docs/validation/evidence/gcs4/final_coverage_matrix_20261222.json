@@ -168,9 +168,10 @@
       "id": "lifecycle_state_browser",
       "status": "PASS",
       "evidence": [
-        "system_state_browser_20261223.json"
+        "system_state_browser_20261223.json",
+        "system_state_browser_20261223_latest.json"
       ],
-      "note": "Gateway health and browser header expose source-backed INITIALIZING, READY, DEGRADED, and ERROR lifecycle semantics. Evidence is bound to commit d824893."
+      "note": "Gateway health and browser header expose source-backed INITIALIZING, READY, DEGRADED, and ERROR lifecycle semantics. The latest formal Zone C browser refresh was performed after replacing a stale Gateway process and showed KINEMATIC · READY with live point cloud, pose, Motion, and RGB."
     },
     {
       "id": "production_filesystem_failure_during_write",

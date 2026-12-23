@@ -1,0 +1,33 @@
+{
+  "captured_utc": "2026-12-23T01:01:09.472930Z",
+  "git_commit": "86b45a959ed66ea3dfea1bdfa52d2c3333a1d7d9",
+  "runtime": {
+    "mode": "KINEMATIC",
+    "ros_domain_id": 216,
+    "gateway_port": 8812,
+    "host_proxy": "http://127.0.0.1:18812/"
+  },
+  "gateway_health": {
+    "http_status": 200,
+    "ok": true,
+    "system_state": "READY",
+    "required_services": {
+      "motion_command": true,
+      "execute_path": true,
+      "plan_route": true,
+      "mission_trigger": true,
+      "inspect_device": true
+    },
+    "reasons": []
+  },
+  "browser_observation": {
+    "url": "http://127.0.0.1:18812/",
+    "header": "KINEMATIC · READY",
+    "motion": "READY_HOVER · SUCCEEDED",
+    "pointcloud": "visible, 9707 pts, world frame",
+    "rgb": "visible",
+    "status": "real browser accessibility tree observed after Gateway restart"
+  },
+  "result": "PASS",
+  "boundary": "This verifies the current Gateway lifecycle state is rendered by a real browser after replacing the stale Gateway process. It does not close the separate GCS-4 continuous Demo A/Demo C recording requirements or production filesystem failure test."
+}
