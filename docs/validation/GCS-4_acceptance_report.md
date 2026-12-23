@@ -76,7 +76,7 @@ The earlier Zone A map handover failure is superseded by the latest browser-trig
 - Current Zone C KINEMATIC does not launch the historical Mode A Underlay nodes. Historical shutdown exit evidence is recorded separately and is outside the current Zone C runtime claim.
 - Media-loss, mid-write archive failure, SQLite failure, partial-task recovery, and injected path-timeout evidence are incomplete. Archive initialization failure and same-port Gateway recovery are covered.
 - A fresh checkout built all 10 Overlay packages and completed an isolated profile preflight, READY, status, and STOP run on dedicated ROS/Gazebo/HTTP identifiers. Evidence is `docs/validation/evidence/gcs4/fresh_checkout_runtime_20261223_latest.json`.
-- Deployment and architecture documents still need the complete verified reproduction and runtime-flow details.
+- Deployment and architecture documents now include the verified environment boundary, profile-driven build/start/stop flow, source-backed readiness semantics, browser proxy access, test commands, evidence rules, data provenance, and owned shutdown sequence. The remaining `PARTIAL` items are the missing continuous A/C recordings and production filesystem failure during an active write.
 
 ## 2026-12-23 integrated moving workload
 
