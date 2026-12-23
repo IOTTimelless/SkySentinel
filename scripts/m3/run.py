@@ -307,7 +307,7 @@ class Mission(Trial):
         self.cmd=self.create_publisher(PositionCommand,CMD,1)
         spawn=self.sup.spawn
         spawn('apf',['ros2','run','my_mission','local_cost_volume_apf',*SIM])
-        spawn('manager',[sys.executable,'/workspace/mid360-uav-sim/drone_ws/src/my_mission/my_mission/global_replan_manager.py'])
+        spawn('manager',[sys.executable,str(Path(os.environ.get('SKY_SENTINEL_UNDERLAY_ROOT','').strip() or '/workspace/mid360-uav-sim')/'drone_ws/src/my_mission/my_mission/global_replan_manager.py')])
         spawn('worker',['ros2','run','sky_sentinel_navigation','planning_worker_node','--map',str(bt)])
         self.lifecycle.start_navigation(self.vol.version_id,sim_time_s=self.clock)
         self.spin(20,self.planner_ready)

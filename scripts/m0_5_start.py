@@ -14,7 +14,7 @@ import time
 import xml.etree.ElementTree as ET
 
 PROJECT = Path('/workspace/SkySentinel')
-OLD = Path('/workspace/mid360-uav-sim')
+OLD = Path(os.environ.get('SKY_SENTINEL_UNDERLAY_ROOT', '').strip() or '/workspace/mid360-uav-sim')
 RUN = Path(tempfile.gettempdir()) / f'skysentinel-m05-{os.getuid()}'
 MARKER = RUN / 'supervisor.json'
 BLOCKED = {'gzserver', 'gzclient', 'gazebo', 'px4', 'MicroXRCEAgent', 'fastlio_mapping', 'lio_px4_bridge'}

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Owned lifecycle entry point for SkySentinel KINEMATIC profiles."""
 from __future__ import annotations
-import argparse, json, os, signal, socket, subprocess, sys, time, urllib.request
+import argparse, json, math, os, signal, socket, subprocess, sys, time, urllib.request
 import shutil
 from pathlib import Path
 
@@ -21,6 +21,12 @@ PROFILE_SERVICE_NAMES = {
     'exploration': ('motion_command', 'execute_path', 'plan_route', 'exploration_command'),
 }
 
+def resolve_underlay_root() -> Path:
+    """Resolve Underlay root from SKY_SENTINEL_UNDERLAY_ROOT or default container path."""
+    raw = os.environ.get("SKY_SENTINEL_UNDERLAY_ROOT", "").strip()
+    return Path(raw) if raw else Path("/workspace/mid360-uav-sim")
+
+
 def read_profile(root: Path, name: str) -> dict:
     path = root / "config" / "runtime" / f"{name}.json"
     if not path.is_file(): raise SystemExit(f"profile not found: {path}")
@@ -30,6 +36,19 @@ def read_profile(root: Path, name: str) -> dict:
     if bool(data.get("mission")) == bool(data.get("exploration")): raise SystemExit("profile must select exactly one of mission or exploration")
     for key in ("scene", "scene_version", "ros_domain_id", "gcs_port", "gazebo_master_uri", "map_frame", "expected_frame", "spawn_world", "motion_backend", "navigation_config", "archive_dir", "evidence_dir"):
         if key not in data: raise SystemExit(f"profile missing {key}: {path}")
+    domain_id = data["ros_domain_id"]
+    if isinstance(domain_id, bool) or not isinstance(domain_id, int) or not (0 <= domain_id <= 232):
+        raise SystemExit(f"profile invalid ros_domain_id (expected int in 0..232): {domain_id!r}")
+    gcs_port = data["gcs_port"]
+    if isinstance(gcs_port, bool) or not isinstance(gcs_port, int) or not (1 <= gcs_port <= 65535):
+        raise SystemExit(f"profile invalid gcs_port (expected int in 1..65535): {gcs_port!r}")
+    spawn_world = data["spawn_world"]
+    if (
+        not isinstance(spawn_world, (list, tuple))
+        or len(spawn_world) != 3
+        or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) for v in spawn_world)
+    ):
+        raise SystemExit(f"profile invalid spawn_world (expected 3 finite numbers): {spawn_world!r}")
     if data["map_frame"] != data["expected_frame"]: raise SystemExit(f"profile frame mismatch: map_frame={data['map_frame']} expected_frame={data['expected_frame']}")
     resources = [data.get("map", ""), data.get("mission_config", ""), data["navigation_config"]]
     if data.get("map"):
@@ -107,7 +126,7 @@ def writable_directory_probe(directory: Path) -> str | None:
 
 def preflight(root: Path, profile: dict) -> int:
     problems = []
-    underlay = Path(os.environ.get("SKY_SENTINEL_UNDERLAY_ROOT", "/workspace/mid360-uav-sim"))
+    underlay = resolve_underlay_root()
     if not (underlay / "drone_ws/install/setup.bash").is_file(): problems.append(f"underlay unavailable: {underlay}")
     overlay = Path(os.environ.get("SKY_SENTINEL_INSTALL_ROOT", str(root / "drone_ws/install")))
     if not (overlay / "local_setup.bash").is_file(): problems.append(f"overlay unavailable: {overlay}")

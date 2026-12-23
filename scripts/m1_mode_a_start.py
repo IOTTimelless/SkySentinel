@@ -23,7 +23,7 @@ import time
 import xml.etree.ElementTree as ET
 
 PROJECT = Path(__file__).resolve().parents[1]
-OLD = Path("/workspace/mid360-uav-sim")
+OLD = Path(os.environ.get("SKY_SENTINEL_UNDERLAY_ROOT", "").strip() or "/workspace/mid360-uav-sim")
 MODEL_SDF = OLD / "PX4-Autopilot/Tools/simulation/gazebo-classic/sitl_gazebo-classic/models/iris_mid360/iris_mid360.sdf"
 WORLD_SRC = PROJECT / "drone_ws/src/sky_sentinel_world/worlds/sky_sentinel_utility_tunnel_world.world"
 CONFLICT_PROCS = {

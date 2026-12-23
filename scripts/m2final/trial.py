@@ -1,5 +1,5 @@
 """Gazebo-only feedback experiment. No flight controller or actuator bridge."""
-import sys, json, time, argparse, math
+import os, sys, json, time, argparse, math
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'m2r1'))
 from live import (Node, rclpy, np, ROOT, Volume, BT, apply_snapshot, packet, voxels,
@@ -378,7 +378,7 @@ class Trial(Node):
         sim=['--ros-args','-p','use_sim_time:=true']
         spawn('driver',['ros2','run','sky_sentinel_motion','kinematic_driver_node',*sim,'-p','initial_hover_z_cam:=1.5'])
         spawn('apf',['ros2','run','my_mission','local_cost_volume_apf',*sim])
-        spawn('manager',[sys.executable,'/workspace/mid360-uav-sim/drone_ws/src/my_mission/my_mission/global_replan_manager.py'])
+        spawn('manager',[sys.executable,str(Path(os.environ.get('SKY_SENTINEL_UNDERLAY_ROOT','').strip() or '/workspace/mid360-uav-sim')/'drone_ws/src/my_mission/my_mission/global_replan_manager.py')])
         spawn('worker',[sys.executable,str(HERE.parent/'m2r1/live.py'),'--worker'])
         if viz:spawn('rviz',['rviz2','-d',str(HERE/'final.rviz'),*sim])
         if self.case=='geometry':

@@ -27,7 +27,7 @@ from sky_sentinel_msgs.srv import InspectDevice
 import yaml
 
 ROOT = Path('/workspace/SkySentinel')
-OLD = Path('/workspace/mid360-uav-sim')
+OLD = Path(os.environ.get('SKY_SENTINEL_UNDERLAY_ROOT', '').strip() or '/workspace/mid360-uav-sim')
 WORLD_PKG = ROOT / 'drone_ws/src/sky_sentinel_world'
 MODEL_SDF = OLD / 'PX4-Autopilot/Tools/simulation/gazebo-classic/sitl_gazebo-classic/models/iris_mid360/iris_mid360.sdf'
 
