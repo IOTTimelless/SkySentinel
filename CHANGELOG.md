@@ -1,3 +1,9 @@
+## P4 Release Preparation (v1.0.0 Candidate, 2026-12-23)
+
+- **README professionalization**: Rewrote `README.md` to clearly distinguish self-developed Overlay modules from reused Underlay/third-party algorithms (FAST-LIO2, FUEL, PX4, OctoMap), added the Web Ground Station & SQLite `ArchiveStore` to the system architecture diagram, selected verified demo evidence (including GCS-4 Web Ground Station screenshot and reports), streamlined the 7-step KINEMATIC quickstart, and accurately disclosed L0–L4 test status and open limitations.
+- **License & third-party compliance audit**: Confirmed no root `LICENSE` exists yet (`6` `Apache-2.0`, `3` `BSD-3-Clause`, `sky_sentinel_world` `TODO`); left legal license selection to the repository owner without altering existing copyright notices. Confirmed `UAV Simulation.tar.xz` (`1.8G`, SHA-256 recorded in `dependencies/versions.yaml`) must not be published as a Release Asset until redistribution rights are confirmed.
+- **Video migration & release readiness**: Re-verified all 8 MP4 evidence files (`90.25 MiB`, exact sizes & SHA-256) against `docs/validation/evidence_index.md`. Because `gh` CLI is unavailable and external push/Release authorization is pending, all MP4s remain intact in Git and release status is `RELEASE PENDING` (proposed tag: `v1.0.0`).
+
 ## P3-Final Document Consolidation & Asset Governance (2026-12-23)
 
 - **Restored unique SSE probe**: Restored `scripts/gcs3_sse_probe.py` after verifying `scripts/run_reliability_soak.py` samples `/api/health` rather than `/events` SSE cadence directly.
