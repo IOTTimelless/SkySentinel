@@ -27,6 +27,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument('--log-dir', default='')
     ap.add_argument('--no-gateway', action='store_true')
+    ap.add_argument('--gui', action='store_true', default=os.environ.get('SKY_SENTINEL_GUI') == '1',
+                    help='open the Gazebo client and RViz2 for the same simulation instance')
     ap.add_argument('--mission', action='store_true', help='start formal perception and inspection mission nodes')
     ap.add_argument('--mission-config', metavar='MANIFEST', help='mission manifest for the formal inspection mode')
     ap.add_argument('--mission-navigation-only', metavar='MANIFEST',
@@ -147,6 +149,12 @@ def main() -> int:
             env['GCS_VERTICAL_PAD'] = '1' if args.vertical_pad else '0'
             env['GCS_HOME_WORLD'] = f'{x},{y},{z},0'
             sup.spawn('gateway', [str(ROOT / 'apps/ground_station/run_gateway.sh')], env=env)
+        if args.gui:
+            sup.spawn('gzclient', ['gzclient'])
+            sup.spawn('rviz2', [
+                'rviz2', '-d', str(ROOT / 'config/runtime/kinematic.rviz'),
+                '--ros-args', '-p', 'use_sim_time:=true',
+            ])
         print(f'GCS-2 KINEMATIC runtime ready; logs: {log_dir}')
         print('Control authority: sky_sentinel_motion/kinematic_driver_node only; PX4 not started.')
         while True:
@@ -155,6 +163,13 @@ def main() -> int:
             if exited is None:
                 continue
             name, returncode = exited
+            if name in ('gzclient', 'rviz2'):
+                print(f'{name} exited (exit={returncode}); see {log_dir / (name + ".log")}.', flush=True)
+                for child_name, _proc, log_file in sup.procs:
+                    if child_name == name:
+                        log_file.close()
+                sup.procs = [item for item in sup.procs if item[0] != name]
+                continue
             if name == 'mode_a_exploration' and args.exploration:
                 report_path = log_dir / 'exploration.json'
                 try:

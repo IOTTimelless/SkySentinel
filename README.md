@@ -122,7 +122,7 @@ flowchart TB
    ```bash
    ./start.sh
    ```
-   `start.sh` 会自动执行只读 Underlay 检查、Overlay 构建新鲜度检查，并在 `http://127.0.0.1:8769` 启动常驻 Web 地面站（默认异步启动 `zone_c_inspection`；重复执行幂等；测试或待机启动可加 `--no-autostart`）。
+   `start.sh` 会自动检查只读 Underlay 和 Overlay 构建新鲜度，在 `http://127.0.0.1:8769` 启动常驻 Web 地面站，并默认启动 `zone_c_inspection` 的 Gazebo 仿真、Gazebo 窗口和 RViz2。两个窗口跟随场景切换和停止；无需图形窗口时使用 `./start.sh --headless`，仅启动地面站待机时使用 `./start.sh --no-autostart`。图形模式需要容器可访问宿主 X11 显示。
 5. **访问 Web 地面站**：浏览器打开唯一入口 `http://127.0.0.1:8769`，通过顶部场景控制栏直接启动、停止、切换 **C区工业巡检（Zone C）** 与 **A区自主探索（Zone A）**、查看实时状态/健康诊断、发起任务或导出报告（无需在终端切换 Profile）。
 6. **正常停止系统**：
    ```bash

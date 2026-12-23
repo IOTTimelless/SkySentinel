@@ -7,6 +7,7 @@ RUNTIME_DIR="${SKY_SENTINEL_RUNTIME_DIR:-$REPO_ROOT/logs/runtime}"
 GATEWAY_PID_FILE="$RUNTIME_DIR/gateway.pid"
 GATEWAY_LOG_FILE="$RUNTIME_DIR/gateway.log"
 AUTOSTART=1
+GUI=1
 DEFAULT_PROFILE="zone_c_inspection"
 DEFAULT_MODE="KINEMATIC"
 
@@ -18,6 +19,10 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --no-autostart)
       AUTOSTART=0
+      shift
+      ;;
+    --headless)
+      GUI=0
       shift
       ;;
     --profile)
@@ -45,7 +50,7 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     -h|--help)
-      echo "Usage: ./start.sh [--no-autostart] [--profile zone_c_inspection|zone_a_exploration] [--mode KINEMATIC|OBSERVE_ONLY] [--port 8769]"
+      echo "Usage: ./start.sh [--no-autostart] [--headless] [--profile zone_c_inspection|zone_a_exploration] [--mode KINEMATIC|OBSERVE_ONLY] [--port 8769]"
       exit 0
       ;;
     *)
@@ -208,6 +213,7 @@ touch "$GATEWAY_LOG_FILE"
 
 log_step "…" "Gateway 初始化：启动常驻地面站服务 (端口 $GCS_PORT)..."
 export GCS_PORT
+export SKY_SENTINEL_GUI="$GUI"
 setsid "$REPO_ROOT/apps/ground_station/run_gateway.sh" --role resident >>"$GATEWAY_LOG_FILE" 2>&1 < /dev/null &
 GATEWAY_PID=$!
 echo "$GATEWAY_PID" > "$GATEWAY_PID_FILE"

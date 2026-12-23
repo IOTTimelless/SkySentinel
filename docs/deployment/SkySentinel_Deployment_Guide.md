@@ -36,6 +36,10 @@ The validated clean-checkout evidence is `docs/validation/evidence/gcs4/fresh_ch
 
 ## Unified entry
 
+For the interactive desktop workflow, run `./start.sh` inside `skysentinel-dev`. This starts the resident Web Gateway and the default KINEMATIC scene with Gazebo and RViz2 windows on the host X11 display. Both viewers inherit the scene's Gazebo URI and ROS domain and are stopped by the scene supervisor. Use `./start.sh --headless` on machines without a graphical display, and `./stop.sh` to stop the resident Gateway and scene. For an already running resident Gateway, stop it before changing the graphical mode.
+
+The standalone profile CLI below remains headless by default. Set `SKY_SENTINEL_GUI=1` for graphical profile runs.
+
 ```bash
 ./scripts/skysentinel.sh preflight --profile zone_c_inspection
 ./scripts/skysentinel.sh start --profile zone_c_inspection

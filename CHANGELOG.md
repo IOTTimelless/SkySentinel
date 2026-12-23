@@ -1,3 +1,7 @@
+## Runtime visualization (2026-12-23)
+
+- The resident GCS startup now enables the Gazebo client and RViz2 for each KINEMATIC scene by default. Both viewers use the scene's isolated runtime environment and are owned by its supervisor. Added a shared live visualization configuration and a `--headless` option for non-interactive runs.
+
 ## P4 Release Preparation (v1.0.0 Candidate, 2026-12-23)
 
 - **README professionalization**: Rewrote `README.md` to clearly distinguish self-developed Overlay modules from reused Underlay/third-party algorithms (FAST-LIO2, FUEL, PX4, OctoMap), added the Web Ground Station & SQLite `ArchiveStore` to the system architecture diagram, selected verified demo evidence (including GCS-4 Web Ground Station screenshot and reports), streamlined the 7-step KINEMATIC quickstart, and accurately disclosed L0–L4 test status and open limitations.
