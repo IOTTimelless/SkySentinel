@@ -14,6 +14,7 @@ class CommandDecision:
 
 class ControlPolicy:
     SAFE_COMMANDS = {"TAKEOFF", "HOVER", "PAUSE", "RESUME", "CANCEL_PATH", "LAND", "ABORT"}
+    MAX_WAYPOINTS = 512
 
     def __init__(self, mode: str = "OBSERVE_ONLY", status_timeout_s: float = 2.0):
         self.mode = str(mode).upper()
@@ -40,8 +41,9 @@ class ControlPolicy:
         waypoints = payload.get("waypoints")
         if revision <= self._last_revision:
             raise ControlRejection("path revision is stale or duplicated")
-        if not isinstance(waypoints, list) or not (1 <= len(waypoints) <= 64):
-            raise ControlRejection("waypoints must contain 1..64 points")
+        if not isinstance(waypoints, list) or not (1 <= len(waypoints) <= self.MAX_WAYPOINTS):
+            count = len(waypoints) if isinstance(waypoints, list) else 0
+            raise ControlRejection(f"planned path has {count} points, max {self.MAX_WAYPOINTS}")
         for point in waypoints:
             if not isinstance(point, dict) or not all(math.isfinite(float(point.get(k))) for k in ("x", "y", "z")):
                 raise ControlRejection("each waypoint requires finite x, y and z")

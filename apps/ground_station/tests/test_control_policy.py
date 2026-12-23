@@ -21,6 +21,16 @@ class ControlPolicyTest(unittest.TestCase):
         with self.assertRaises(ControlRejection):
             policy.validate_path({"path_revision": 4, "waypoints": []})
 
+    def test_accepts_dense_multi_leg_path_and_reports_count_over_limit(self):
+        policy = ControlPolicy(mode="KINEMATIC", status_timeout_s=2.0)
+        dense = [{"x": float(i) * 0.1, "y": 0.0, "z": 2.0} for i in range(120)]
+        self.assertEqual(policy.validate_path({"path_revision": 1, "waypoints": dense}), 1)
+        too_many = [{"x": float(i) * 0.1, "y": 0.0, "z": 2.0} for i in range(policy.MAX_WAYPOINTS + 1)]
+        with self.assertRaises(ControlRejection) as ctx:
+            policy.validate_path({"path_revision": 2, "waypoints": too_many})
+        self.assertIn(str(policy.MAX_WAYPOINTS + 1), str(ctx.exception))
+        self.assertIn(str(policy.MAX_WAYPOINTS), str(ctx.exception))
+
 
 if __name__ == "__main__":
     unittest.main()

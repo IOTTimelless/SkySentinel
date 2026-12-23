@@ -126,12 +126,17 @@ class ArchiveStore:
         still active. Preserve its records and make the interruption explicit
         so the UI and reports never present an abandoned task as live.
         """
+        self.interrupt_open_missions()
+
+    def interrupt_open_missions(self) -> int:
+        """Mark any open REQUESTED/RUNNING missions as INTERRUPTED and return count."""
         with self._lock, self._db:
-            self._db.execute(
+            cursor = self._db.execute(
                 "UPDATE mission_records SET status='INTERRUPTED', ended_utc=? "
                 "WHERE status IN ('REQUESTED','RUNNING') AND ended_utc IS NULL",
                 (utc_now(),),
             )
+            return int(cursor.rowcount)
 
     def promote_mission_running(self, mission_id: str) -> bool:
         """Transition a REQUESTED mission to RUNNING without overwriting terminal states."""

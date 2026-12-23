@@ -1,0 +1,7 @@
+PX4 SITL Gazebo Classic `iris_mid360` 3D Visual Mesh Asset
+
+- File: iris_mesh.json (vertex-clustered 12mm decimation of iris.stl, 1500 verts / 5476 faces)
+- Upstream source (read-only Underlay):
+  /workspace/mid360-uav-sim/PX4-Autopilot/Tools/simulation/gazebo-classic/sitl_gazebo-classic/models/iris_mid360/meshes/iris.stl
+- License: BSD 3-Clause License (Copyright (c) 2012-2023, PX4 Development Team)
+- Purpose: Rendered locally by the SkySentinel Ground Control Station UI without external CDN dependencies.

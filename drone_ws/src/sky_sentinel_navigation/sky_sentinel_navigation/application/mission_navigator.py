@@ -111,12 +111,14 @@ class MissionNavigator:
                     break
 
         if not route.get('feasible'):
+            reason = str(route.get('reason', 'planning_failed'))
+            detail = str(route.get('detail', '')).strip()
             return PlannedMissionRoute(
                 feasible=False,
                 path_revision=self._revision,
                 map_version=self.volume.version_id,
                 elapsed_s=float(route.get('elapsed_s', 0.0)),
-                reason=str(route.get('reason', 'planning_failed')),
+                reason=f"{reason} [{detail}]" if detail else reason,
             )
 
         decision = self.arbitrator.validate_candidate(

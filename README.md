@@ -118,21 +118,25 @@ flowchart TB
    source ./scripts/env.sh
    ros2 pkg list | grep '^sky_sentinel_'
    ```
-4. **执行启动预检**：
+4. **一键启动系统（推荐）**（在 `skysentinel-dev` 内）：
    ```bash
-   ./scripts/skysentinel.sh preflight --profile zone_c_inspection
+   ./start.sh
    ```
-5. **启动已验收的 KINEMATIC Profile**（Zone C 工业巡检，默认 `ROS_DOMAIN_ID=204`、`GCS_PORT=8769`；Zone A 探索请用 `zone_a_exploration`，默认端口 `8770`）：
+   `start.sh` 会自动执行只读 Underlay 检查、Overlay 构建新鲜度检查，并在 `http://127.0.0.1:8769` 启动常驻 Web 地面站（默认异步启动 `zone_c_inspection`；重复执行幂等；测试或待机启动可加 `--no-autostart`）。
+5. **访问 Web 地面站**：浏览器打开唯一入口 `http://127.0.0.1:8769`，通过顶部场景控制栏直接启动、停止、切换 **C区工业巡检（Zone C）** 与 **A区自主探索（Zone A）**、查看实时状态/健康诊断、发起任务或导出报告（无需在终端切换 Profile）。
+6. **正常停止系统**：
    ```bash
-   ./scripts/skysentinel.sh start --profile zone_c_inspection
+   ./stop.sh
    ```
-6. **访问 Web 地面站**：浏览器打开 `http://127.0.0.1:8769`（Zone A 为 `http://127.0.0.1:8770`），查看实时状态、发起巡检任务或导出报告。
-7. **查看状态与正常停止**：
-   ```bash
-   ./scripts/skysentinel.sh status
-   ./scripts/skysentinel.sh stop
-   ```
+   会先优雅停止当前仿真场景，再停止常驻 Gateway，完整保留 SQLite 巡检档案与运行日志（若使用自定义端口，可传 `--port <port>` 或设置 `GCS_PORT`）。
 
+> **高级 / 调试用法（手动 Profile 入口）**：如需独立预检、指定单场景脚本或隔离测试，仍可使用旧 CLI：
+> ```bash
+> ./scripts/skysentinel.sh preflight --profile zone_c_inspection
+> ./scripts/skysentinel.sh start --profile zone_c_inspection   # 或 zone_a_exploration
+> ./scripts/skysentinel.sh status
+> ./scripts/skysentinel.sh stop
+> ```
 > 若仅启动 Overlay 业务组合 Launch（不含 Gazebo / Mapping / Gateway），可使用 `SKY_SENTINEL_MOTION_BACKEND=kinematic|observe_only ./scripts/bringup.sh`。完整部署与端口/目录覆盖参数见 [`docs/deployment/SkySentinel_Deployment_Guide.md`](docs/deployment/SkySentinel_Deployment_Guide.md)。
 
 ---

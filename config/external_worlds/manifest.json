@@ -1,0 +1,46 @@
+{
+  "schema_version": "external_worlds.v1",
+  "note": "大型第三方静态 World/Models 不直接提交至 Git 主分支，按需通过 scripts/fetch_external_world.sh 拉取至 .cache/external_worlds/。",
+  "worlds": [
+    {
+      "id": "aws_warehouse",
+      "name_zh": "AWS 工业仓储环境",
+      "repo_url": "https://github.com/aws-robotics/aws-robomaker-small-warehouse-world.git",
+      "ref": "ros2",
+      "license": "MIT-0",
+      "gazebo_compat": "Gazebo Classic 11 (SDF 1.4-1.7)",
+      "role": "medium_industrial_warehouse",
+      "static_only": true,
+      "world_entry": "worlds/small_warehouse/small_warehouse.world",
+      "models_dir": "models",
+      "status": "cataloged",
+      "notes": "中等规模室内工业仓库，含货架、托盘与通道。禁止复用 Zone C tunnel.bt；接入后需重新建图。"
+    },
+    {
+      "id": "ltu_cave",
+      "name_zh": "LTU 复杂洞穴环境",
+      "repo_url": "https://github.com/LTU-RAI/gazebo_cave_world.git",
+      "ref": "master",
+      "license": "MIT",
+      "gazebo_compat": "Gazebo Classic 11 (SDF 1.6-1.7)",
+      "role": "complex_3d_exploration",
+      "static_only": true,
+      "world_entry": "worlds/cave.world",
+      "models_dir": "models",
+      "status": "cataloged",
+      "notes": "具备复杂分支及三维空间特征的地下洞穴探索环境。仅挂载静态 World/Models，不执行第三方启动脚本。"
+    },
+    {
+      "id": "warehouse_sim",
+      "name_zh": "Warehouse Sim (ARIAC 衍生)",
+      "repo_url": "https://github.com/projectrobotplayground/warehouse_sim.git",
+      "ref": "main",
+      "license": "UNSPECIFIED_ROOT_LICENSE",
+      "gazebo_compat": "Gazebo Classic 9/10/11",
+      "role": "candidate_reference",
+      "static_only": true,
+      "status": "deferred",
+      "notes": "根仓库缺少独立 LICENSE 文件，暂不作为默认外部依赖，优先选用 MIT-0 的 aws_warehouse。"
+    }
+  ]
+}

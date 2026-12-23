@@ -5,6 +5,7 @@ Start Gazebo, sensor TF and the single kinematic Motion backend. Exploration
 and inspection are optional; PX4 is outside this runtime.
 """
 import argparse
+from datetime import datetime
 import json
 import os
 import signal
@@ -69,7 +70,7 @@ def main() -> int:
         ap.error('set GAZEBO_MASTER_URI to a dedicated loopback port')
     signal.signal(signal.SIGTERM, lambda *_: signal.raise_signal(signal.SIGINT))
     x, y, z = (4.0, 14.0, 0.055) if args.vertical_pad else args.spawn_world
-    stamp = time.strftime('%Y%m%d_%H%M%S')
+    stamp = datetime.now().strftime('%Y%m%d_%H%M%S_%f')
     log_dir = Path(args.log_dir) if args.log_dir else ROOT / 'logs' / f'gcs2_kinematic_{stamp}'
     log_dir.mkdir(parents=True, exist_ok=True)
     sup = ProcessGroupSupervisor(log_dir)
@@ -169,11 +170,11 @@ def main() -> int:
             raise RuntimeError(
                 f'owned child process exited unexpectedly: {name} (exit={returncode})'
             )
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, SystemExit):
         return 0
     finally:
         sup.stop_all()
-        shutil.rmtree(temp)
+        shutil.rmtree(temp, ignore_errors=True)
 
 
 if __name__ == '__main__':

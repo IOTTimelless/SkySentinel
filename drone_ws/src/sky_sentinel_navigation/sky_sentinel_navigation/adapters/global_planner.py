@@ -57,6 +57,64 @@ class LayeredPlannerAdapter:
     def active(self, result):
         self._active = result
 
+    def diagnose_point(self, pt) -> dict:
+        """Inspect a camera_init point against the active Volume without mutating state."""
+        vol = self.volume
+        z_min, z_max = float(HEIGHTS[0]), float(HEIGHTS[-1])
+        x, y, z = float(pt[0]), float(pt[1]), float(pt[2])
+        if not (z_min <= z <= z_max):
+            return {
+                "ok": False,
+                "reason_code": "altitude_out_of_range",
+                "clearance_m": float(vol.clearance(pt)),
+                "cell_state": "out_of_range",
+                "valid_z_range_cam": [z_min, z_max],
+            }
+        ijk = [int(math.floor((c - o) / vol.res)) for c, o in zip((x, y, z), vol.origin)]
+        nz, ny, nx = vol.cells.shape
+        if not (0 <= ijk[0] < nx and 0 <= ijk[1] < ny and 0 <= ijk[2] < nz):
+            return {
+                "ok": False,
+                "reason_code": "out_of_bounds",
+                "clearance_m": float(vol.clearance(pt)),
+                "cell_state": "out_of_bounds",
+                "valid_z_range_cam": [z_min, z_max],
+            }
+        raw_cell = int(vol.cells[ijk[2], ijk[1], ijk[0]])
+        cell_name = {0: "unknown", 1: "free", 2: "occupied"}.get(raw_cell, "unknown")
+        clr = float(vol.clearance(pt))
+        if raw_cell == 0:
+            return {
+                "ok": False,
+                "reason_code": "in_unknown",
+                "clearance_m": clr,
+                "cell_state": cell_name,
+                "valid_z_range_cam": [z_min, z_max],
+            }
+        if raw_cell == 2:
+            return {
+                "ok": False,
+                "reason_code": "in_occupied",
+                "clearance_m": clr,
+                "cell_state": cell_name,
+                "valid_z_range_cam": [z_min, z_max],
+            }
+        if clr <= 0.0:
+            return {
+                "ok": False,
+                "reason_code": "insufficient_clearance",
+                "clearance_m": clr,
+                "cell_state": cell_name,
+                "valid_z_range_cam": [z_min, z_max],
+            }
+        return {
+            "ok": True,
+            "reason_code": "ok",
+            "clearance_m": clr,
+            "cell_state": cell_name,
+            "valid_z_range_cam": [z_min, z_max],
+        }
+
     def plan(self, start, goal, yaw: float, *, edge_margin: float = STEP / 2) -> dict:
         self.active = None
         started = time.monotonic()
@@ -72,8 +130,16 @@ class LayeredPlannerAdapter:
         )
         if not all(math.isfinite(v) for v in (*start, *goal, yaw)):
             raise ValueError("non-finite pose")
-        if any(not HEIGHTS[0] <= p[2] <= HEIGHTS[-1] or vol.clearance(p) <= 0 for p in (start, goal)):
+        start_diag = self.diagnose_point(start)
+        goal_diag = self.diagnose_point(goal)
+        if not start_diag["ok"] or not goal_diag["ok"]:
+            which, diag = ("goal", goal_diag) if not goal_diag["ok"] else ("start", start_diag)
             result["reason"] = "endpoint outside safe volume"
+            result["reason_code"] = f"{which}_{diag['reason_code']}"
+            result["detail"] = (
+                f"{which}:{diag['reason_code']} clearance={diag['clearance_m']:.2f}m"
+            )
+            result["point_diagnostics"] = {"start": start_diag, "goal": goal_diag}
         else:
             for i, grid in enumerate(layers_to_occupancy_grids(vol, edge_margin)):
                 self.node.map_callback(grid, i)

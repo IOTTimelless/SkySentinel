@@ -1,7 +1,9 @@
 """Serve certified routes from a configured or freshly explored map."""
+import base64
 import json
 import math
 import time
+import zlib
 from subprocess import CalledProcessError
 from pathlib import Path
 
@@ -11,11 +13,12 @@ from geometry_msgs.msg import Pose
 from rclpy.clock import Clock, ClockType
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from std_msgs.msg import String
 from std_srvs.srv import Trigger
 
 from sky_sentinel_mapping.core.snapshot import verify_snapshot_metadata
-from sky_sentinel_mapping.core.volume import Volume
+from sky_sentinel_mapping.core.volume import HEIGHTS, RADIUS, STEP, Volume
 from sky_sentinel_mapping.ros_interface.occupancy_grid_adapter import layers_to_occupancy_grids
 from sky_sentinel_msgs.msg import MotionStatus, NavigationMapSlice
 from sky_sentinel_msgs.srv import ExplorationCommand, PlanRoute
@@ -33,12 +36,15 @@ class RoutePlannerNode(Node):
         super().__init__("sky_sentinel_route_planner")
         self.declare_parameter("map_bt_path", "")
         self.declare_parameter("use_exploration_snapshot", False)
+        self.declare_parameter("slice_height_m", 2.0)
         path = str(self.get_parameter("map_bt_path").value).strip()
         self.exploration_snapshot = self.get_parameter("use_exploration_snapshot").value
+        self.default_slice_height_m = float(self.get_parameter("slice_height_m").value)
         if self.exploration_snapshot == bool(path):
             raise ValueError("set exactly one of map_bt_path and use_exploration_snapshot")
         self.navigator = None
         self.map_slice = None
+        self.map_layers_payload = None
         self.handover_status = {"state": "WAITING_FOR_EXPLORATION", "reason": ""}
         self.handover_deadline = None
         self.snapshot_request = None
@@ -47,6 +53,14 @@ class RoutePlannerNode(Node):
         self.create_service(PlanRoute, "/sky_sentinel/navigation/plan_route", self.plan)
         self.map_pub = self.create_publisher(
             NavigationMapSlice, "/sky_sentinel/navigation/map_slice", 1
+        )
+        layers_qos = QoSProfile(
+            depth=1,
+            reliability=ReliabilityPolicy.RELIABLE,
+            durability=DurabilityPolicy.TRANSIENT_LOCAL,
+        )
+        self.map_layers_pub = self.create_publisher(
+            String, "/sky_sentinel/navigation/map_layers", layers_qos
         )
         self.create_timer(1.0, self.publish_map_slice)
         if self.exploration_snapshot:
@@ -64,18 +78,67 @@ class RoutePlannerNode(Node):
             self.bind_map(MissionNavigator(Path(path)))
 
     def bind_map(self, navigator):
-        height = 1.25
+        # Default slice matches the active flight layer (nearest certified HEIGHT).
+        height = min(HEIGHTS, key=lambda h: abs(h - self.default_slice_height_m))
         grid = next(layers_to_occupancy_grids(navigator.volume, heights=(height,)))
         position = grid.info.origin.position
         position.x, position.y, position.z = navigator.cam_to_world((position.x, position.y, height))
         grid.header.frame_id = "world"
         self.map_slice = NavigationMapSlice(map_version=navigator.volume.version_id, grid=grid)
+
+        # Publish all certified height layers compressed with zlib+base64 so the GCS
+        # renders the exact tri-state (UNKNOWN / FREE / OCCUPIED) safety semantics
+        # at the user's target altitude without altering NavigationMapSlice.msg.
+        layers = []
+        vol = navigator.volume
+        for z_cam, values, res, origin_xy, _frame in vol.slice_arrays(
+            edge_margin=STEP / 2, heights=HEIGHTS
+        ):
+            wx, wy, wz = navigator.cam_to_world((origin_xy[0], origin_xy[1], z_cam))
+            compressed = base64.b64encode(zlib.compress(values.tobytes(), level=6)).decode("ascii")
+            layers.append({
+                "z_cam": float(z_cam),
+                "z_world": round(float(wz), 4),
+                "data_b64": compressed,
+                "free_cells": int(np.sum(values == 0)),
+                "occupied_cells": int(np.sum(values == 100)),
+                "unknown_cells": int(np.sum(values == -1)),
+            })
+        nz, ny, nx = vol.cells.shape
+        x0, y0, z0 = navigator.cam_to_world(tuple(float(v) for v in vol.origin))
+        x1, y1, z1 = navigator.cam_to_world((
+            float(vol.origin[0]) + nx * float(vol.res),
+            float(vol.origin[1]) + ny * float(vol.res),
+            float(vol.origin[2]) + nz * float(vol.res),
+        ))
+        self.map_layers_payload = json.dumps({
+            "map_version": vol.version_id,
+            "frame_id": "world",
+            "resolution": float(vol.res),
+            "width": int(nx),
+            "height": int(ny),
+            "origin_world": [round(x0, 4), round(y0, 4), round(z0, 4)],
+            "world_anchor": [round(float(v), 4) for v in navigator.origin],
+            "bounds_world": {
+                "x_min": round(x0, 4), "x_max": round(x1, 4),
+                "y_min": round(y0, 4), "y_max": round(y1, 4),
+                "z_min_slice": round(navigator.cam_to_world((0, 0, HEIGHTS[0]))[2], 4),
+                "z_max_slice": round(navigator.cam_to_world((0, 0, HEIGHTS[-1]))[2], 4),
+            },
+            "robot_radius_m": float(RADIUS),
+            "default_z_world": round(navigator.cam_to_world((0, 0, height))[2], 4),
+            "encoding": "zlib+base64:int8",
+            "layers": layers,
+        }, ensure_ascii=False)
         self.navigator = navigator
+        self.map_layers_pub.publish(String(data=self.map_layers_payload))
 
     def publish_map_slice(self):
         if self.map_slice is not None:
             self.map_slice.grid.header.stamp = self.get_clock().now().to_msg()
             self.map_pub.publish(self.map_slice)
+        if self.map_layers_payload is not None:
+            self.map_layers_pub.publish(String(data=self.map_layers_payload))
 
     def set_handover_status(self, state, reason):
         if state != self.handover_status["state"]:
