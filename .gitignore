@@ -8,6 +8,15 @@ drone_ws/log/
 # Python caches
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.coverage
+
+# Runtime SQLite and partial media files
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
+*.partial
 
 # Local editor and OS files
 .vscode/
