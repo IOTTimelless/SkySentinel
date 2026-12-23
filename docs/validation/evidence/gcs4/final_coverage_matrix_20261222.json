@@ -181,9 +181,11 @@
     },
     {
       "id": "production_filesystem_failure_during_write",
-      "status": "NOT_RUN",
-      "evidence": [],
-      "note": "No physical disk-full, read-only mount, or power-loss test was executed. Application-layer atomic failure injection is recorded separately."
+      "status": "PASS",
+      "evidence": [
+        "storage_real_erofs_20261223.json"
+      ],
+      "note": "A disposable read-only bind mount produced a real errno=30 EROFS during ArchiveStore active media write. The write was rejected, SQLite media row count remained zero, and no final or .partial media file remained. This is an isolated filesystem failure probe, not a host disk outage."
     },
     {
       "id": "long_duration_moving_recording_workload",

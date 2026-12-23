@@ -2,7 +2,7 @@
 
 ## Status
 
-**PARTIAL / IN PROGRESS.** Source audit, KINEMATIC profiles, owned lifecycle, browser-submitted T2-to-T1 missions, Zone A exploration and map handover, isolated RGB/odometry/TF recovery, archive recovery, Zone C inspection recording evidence, and the 60-minute integrated moving workload are verified. GCS-4 remains `PARTIAL` because production filesystem failure during an active write has not been verified. Browser-level archive initialization failure and same-port Gateway recovery are now evidenced. PX4 SITL and physical flight remain outside this acceptance boundary.
+**PARTIAL / IN PROGRESS.** Source audit, KINEMATIC profiles, owned lifecycle, browser-submitted T2-to-T1 missions, Zone A exploration and map handover, isolated RGB/odometry/TF recovery, archive recovery, Zone C inspection recording evidence, and the 60-minute integrated moving workload are verified. GCS-4 remains `PARTIAL` because current owned-runtime evidence does not include the historical Underlay shutdown nodes. Browser-level archive initialization failure and same-port Gateway recovery are now evidenced. PX4 SITL and physical flight remain outside this acceptance boundary.
 
 ## Completed
 
@@ -76,7 +76,7 @@ The earlier Zone A map handover failure is superseded by the latest browser-trig
 - Current Zone C KINEMATIC does not launch the historical Mode A Underlay nodes. Historical shutdown exit evidence is recorded separately and is outside the current Zone C runtime claim.
 - Media-loss, mid-write archive failure, SQLite failure, partial-task recovery, and injected path-timeout evidence are incomplete. Archive initialization failure and same-port Gateway recovery are covered.
 - A fresh checkout built all 10 Overlay packages and completed an isolated profile preflight, READY, status, and STOP run on dedicated ROS/Gazebo/HTTP identifiers. Evidence is `docs/validation/evidence/gcs4/fresh_checkout_runtime_20261223_latest.json`.
-- Deployment and architecture documents now include the verified environment boundary, profile-driven build/start/stop flow, source-backed readiness semantics, browser proxy access, test commands, evidence rules, data provenance, and owned shutdown sequence. The remaining `PARTIAL` item is production filesystem failure during an active write. Historical Underlay shutdown behavior remains only partially represented by current owned-runtime evidence.
+- Deployment and architecture documents now include the verified environment boundary, profile-driven build/start/stop flow, source-backed readiness semantics, browser proxy access, test commands, evidence rules, data provenance, and owned shutdown sequence. The remaining `PARTIAL` item is historical Underlay shutdown behavior, which is only partially represented by current owned-runtime evidence.
 
 ## 2026-12-23 integrated moving workload
 
@@ -84,7 +84,7 @@ A dedicated `zone_c_gcs4_long` KINEMATIC runtime completed a continuous **3600.6
 
 The sampler produced 360 ten-second samples. Gateway health was true in 358 samples. Two samples had no usable response during the sampler request and are retained as gaps in the evidence. For the required live sources, the other 358 samples reported online status. Maximum observed ages were `camera=1.8063 s`, `pointcloud=0.3432 s`, `odom=0.2144 s`, `motion=0.2146 s`, `clock=0.2084 s`, `camera_info=0.2809 s`, `map_slice=1.0241 s`, `mission_state=0.5517 s`, and `tf=0.0012 s`.
 
-The recording asset was `asset_f4e428cf6081ac9b15e4`, size `10094808` bytes, SHA-256 `f4e428cf6081ac9b15e4070dd6d8402b017f0d927bc5cb0459091acac67161f6`. Formal compact evidence is `docs/validation/evidence/gcs4/integrated_moving_workload_20261223_final.json`. This closes the duration requirement at the evidence level. The overall GCS-4 status remains `PARTIAL` because production filesystem failure during an active write remains outstanding. Browser-level archive initialization failure recovery is covered by the evidence listed above.
+The recording asset was `asset_f4e428cf6081ac9b15e4`, size `10094808` bytes, SHA-256 `f4e428cf6081ac9b15e4070dd6d8402b017f0d927bc5cb0459091acac67161f6`. Formal compact evidence is `docs/validation/evidence/gcs4/integrated_moving_workload_20261223_final.json`. This closes the duration requirement at the evidence level. The overall GCS-4 status remains `PARTIAL` because historical Underlay shutdown behavior remains only partially represented by current owned-runtime evidence. Browser-level archive initialization failure recovery is covered by the evidence listed above.
 
 ## 2026-12-23 runtime profile correction
 
@@ -94,7 +94,7 @@ The unified runtime entry point previously validated each profile's `archive_dir
 
 Commit 3cbaa82 changed ArchiveStore media persistence to write each content-addressed asset to a temporary .partial path, flush it, atomically replace the final path, and only then insert SQLite metadata. A deterministic write/replace failure injection removes the temporary file and leaves both the final media path and media metadata absent. Evidence is docs/validation/evidence/gcs4/storage_atomic_write_20261223.json. The full affected GCS and mission regression command reports 31 passed.
 
-This closes the partial-file consistency defect at the application layer. It does not claim a physical disk-full, read-only mount, or power-loss test, so the production filesystem outage item remains open.
+This closes the partial-file consistency defect at the application layer. The isolated real `EROFS` probe is recorded separately. Host-wide disk-full and power-loss behavior remain outside the verified boundary.
 
 ## 2026-12-22 isolated Demo C browser attempt
 
@@ -108,4 +108,10 @@ Demo A now has a single 180 s real Chrome capture at `docs/validation/evidence/g
 
 Demo C now has a single 242 s real Chrome capture at `docs/validation/evidence/gcs4/browser_demo_c_20261223/browser_demo_c_continuous_20261223.mp4`. An isolated Zone C runtime used ROS Domain `232`, Gazebo `11632`, host browser port `18891`, and separate archive/evidence roots. Browser actions selected T2 and started the real mission. The task completed and returned home. The archived inspection is `ANOMALY_DETECTED` / `ANOMALY_SUSPECTED`, `VALVE_LEAK`, confidence `0.9700000286`, with raw and annotated images. The browser performed human review, generated HTML and JSON reports, then recovered from an actual proxy disconnect and same-port restart without a page reload. Evidence is summarized in `browser_demo_c_summary.json`, with integrity `issues=[]`.
 
-These recordings close the separate A and C continuous demonstration gaps. GCS-4 remains `PARTIAL` because the required production filesystem failure during an active write is still `NOT_RUN`, and historical Underlay shutdown behavior is only partially represented by current owned-runtime evidence. PX4 SITL, ARM, Offboard, and physical flight remain outside scope.
+These recordings close the separate A and C continuous demonstration gaps. GCS-4 remains `PARTIAL` because historical Underlay shutdown behavior is only partially represented by current owned-runtime evidence. PX4 SITL, ARM, Offboard, and physical flight remain outside scope.
+
+## 2026-12-23 isolated filesystem failure probe
+
+The previously open production-filesystem failure item now has an isolated real `EROFS` probe. A disposable archive media directory was mounted read-only for the ArchiveStore process with `bwrap`. The active media write returned `errno=30` (`Read-only file system`). The SQLite `media_assets` count remained zero and both final and `.partial` media files were absent. Evidence is `docs/validation/evidence/gcs4/storage_real_erofs_20261223.json`.
+
+This validates fail-closed behavior under a real filesystem error in disposable storage. It does not claim a host-wide disk-full or power-loss event.

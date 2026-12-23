@@ -55,7 +55,7 @@ python3 scripts/gcs2_loopback.py --port 18765 --gateway-port 8769
 
 Open `http://127.0.0.1:18765/` in a browser. The proxy binds only to host loopback and does not expose ROS or the Gateway outside the machine. Historical GCS2/GCS3 instances are not adopted or stopped by this entry point.
 
-The browser and Gateway were verified with a real KINEMATIC instance. The current GCS-4 evidence remains `PARTIAL / IN PROGRESS` because production filesystem failure during an active archive write has not been verified. Browser-visible archive initialization failure and same-port Gateway recovery are covered.
+The browser and Gateway were verified with a real KINEMATIC instance. The current GCS-4 evidence remains `PARTIAL / IN PROGRESS` because historical Underlay shutdown behavior is only partially represented by current owned-runtime evidence. Browser-visible archive initialization failure and same-port Gateway recovery are covered.
 
 ## Readiness and browser verification
 
@@ -114,7 +114,7 @@ The three GCS-4 demonstrations use separate profiles and therefore separate simu
 2. Run `zone_c_inspection` and submit T2 → T1 from the browser. Record actual motion, RGB, inspection results, return-home, and the HTML/JSON report.
 3. Run the isolated anomaly/recovery profile. Record the abnormal result, human review, Gateway disconnect/recovery, historical query, and report export as one continuous session when the browser environment supports it.
 
-The repository now includes continuous real-browser recordings for the A, B, and C demonstration flows. Production filesystem failure during an active write remains `NOT_RUN` and is tracked in the GCS-4 coverage matrix.
+The repository now includes continuous real-browser recordings for the A, B, and C demonstration flows. A disposable real `EROFS` active-write probe is recorded in the GCS-4 coverage matrix. Host-wide disk-full and power-loss behavior remain outside the verified boundary.
 
 ## Safe stop and post-run checks
 
@@ -141,4 +141,4 @@ For Zone C, run the preflight and start commands above, wait for the JSON state 
 
 ## Demonstration boundary
 
-The current GCS-4 evidence is `PARTIAL / IN PROGRESS`. Zone A exploration and handover, Zone C inspection, recovery tests, KINEMATIC archive evidence, and a 3600-second integrated moving workload are recorded. The complete Zone A and recovery/review continuous recordings and production filesystem failure during an active archive write remain outstanding. PX4, ARM, Offboard, and physical flight are outside this deployment guide's verified scope.
+The current GCS-4 evidence is `PARTIAL / IN PROGRESS`. Zone A exploration and handover, Zone C inspection, recovery tests, KINEMATIC archive evidence, three continuous browser demonstrations, a real isolated `EROFS` active-write probe, and a 3600-second integrated moving workload are recorded. Historical Underlay shutdown behavior remains only partially represented by current owned-runtime evidence. PX4, ARM, Offboard, and physical flight are outside this deployment guide's verified scope.

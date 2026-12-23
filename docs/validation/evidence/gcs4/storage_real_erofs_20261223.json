@@ -1,0 +1,14 @@
+{
+  "test": "real isolated EROFS during ArchiveStore active media write",
+  "mechanism": "bwrap read-only bind of disposable archive/media directory",
+  "archive_root": "/tmp/tmp.NxZAvx6fCx/archive",
+  "caught": {
+    "errno": 30,
+    "error": "[Errno 30] Read-only file system: '/tmp/tmp.NxZAvx6fCx/archive/media/.e5f647eb69f2ba5d32e04b37142b89c2d380deda03f91cf9f0726f0f3c41cd9d.jpg.2-137708143276160.partial'",
+    "is_erofs": true
+  },
+  "media_asset_rows": 0,
+  "media_entries": [],
+  "partial_entries": [],
+  "application_result": "write rejected and no media metadata or partial/final media remained"
+}\n
