@@ -166,10 +166,15 @@ Implemented in the current codebase (reflecting actual code, not idealized targe
 
 ### Known Remaining Technical Debt
 
-- Long-running navigation/mission operations still use ROS 2 Services with polling rather than Actions.
-- Duplicate planning path between `InspectionMissionNode` and `RoutePlannerNode`.
-- Dual mission nodes remain (`inspection_mission_node.py` vs `mission_orchestrator_node.py`).
-- `sky_sentinel_motion/core/models.py` imports from `sky_sentinel_mapping/core`.
-- `config/m061r2/px4_safety_policy.json` and `drone_ws/src/sky_sentinel_motion/config/px4_safety_policy.json` are duplicate identical copies.
-- `snapshot.py` duck-types `Octomap` messages instead of strictly isolating ROS message types at the adapter layer.
-- Unreferenced legacy config `config/m061r1/px4_safety.json` cleanup is deferred to P3 archival review.
+- `PerceptionResult.msg` does not yet carry an explicit `mission_id` field (message-contract change deferred).
+- `InspectionMissionNode` uses an in-process `MissionNavigator` rather than routing every plan through `RoutePlannerNode`.
+- Long-running navigation/mission operations still use ROS 2 `.srv` interfaces (mitigated in `inspection_mission_node.py` via quick-accept + tracked background worker thread rather than migrating to `.action`).
+- Four independent `camera_init <-> world` transform helpers remain across `tunnel_zones.py`, `mission_navigator.py`, `driver_node.py`, and `world_anchor_node.py`.
+- Historical/unreferenced configs (`config/m061r2/px4_safety_policy.json`, `config/m061r1/px4_safety.json`) and legacy `mission_orchestrator_node.py` archival cleanup are deferred to P3.
+
+## P1-Final Architecture Hardening (2026-12-23)
+
+- **Snapshot `core/` decoupling**: `sky_sentinel_mapping/core/snapshot.py` defines pure `BinaryOctreeSnapshot` + `save_snapshot_bytes()` with zero ROS message duck-typing and no hardcoded `sky_sentinel_exploration` path; ROS `octomap_msgs/Octomap` conversion and default provenance live in `ros_interface/octomap_adapter.py`. The `sky_sentinel_motion -> sky_sentinel_mapping` dependency is intentionally retained as a clean, acyclic pure-core DAG (no extra common package).
+- **Mission runtime authority & quick-accept**: `inspection_mission_node.py` is the canonical runtime Mission node; `_handle_trigger('START')` now validates preconditions, rejects duplicate `START` while active, spawns a tracked background worker thread (`destroy_node()` cancels and joins), and returns `accepted=True` immediately. Timeout paths call `remove_pending_request(fut)`. `mission_orchestrator_node.py` is explicitly scoped as a legacy M3 skeleton (not wired into runtime, incompatible `/sky_sentinel/mission/state` schema — do not co-launch).
+- **Config SSOT consolidation**: `drone_ws/src/sky_sentinel_motion/config/px4_safety_policy.json` is the active runtime SSOT; `scripts/m062_start.py`, `tests/m061r2/test_px4_preflight.py`, and `tests/m062/test_safety_and_trajectory.py` now point to it. Historical `config/m061r2/px4_safety_policy.json` and `config/m061r1/px4_safety.json` remain untouched for P3. Read-only drift guards in `tests/p1/test_runtime_config.py` check policy SHA-256 parity, `world_anchor`, and LiDAR Z offsets without editing `mode_a_tunnel.yaml` (preserving `tunnel.json` SHA-256 provenance).
+- **Gateway lifecycle & recording hardening**: `archive_store.py` `_recover_open_missions()` recovers both `'REQUESTED'` and `'RUNNING'`; `promote_mission_running()` guards `WHERE status='REQUESTED'` so terminal statuses are never overwritten; `_mission_done()` records `'RESULT_UNKNOWN'` on RPC exception; `payload_capture()` invalidates `integrity_cache` immediately after `add_media()`; `MediaRecorder.start()` uses a unique per-session temp filename (`{stem}.{uuid8}{suffix}`).

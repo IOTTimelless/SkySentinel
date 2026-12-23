@@ -70,6 +70,7 @@ L1_TESTS=(
   tests/m4/test_perception_pipeline.py
   tests/m5/test_inspection_mission.py
   tests/p1/test_runtime_config.py
+  tests/phase1/test_snapshot_core.py
   tests/phase1/test_volume_slices.py
   tests/phase2/test_architecture_boundaries.py
   tests/test_m05.py
@@ -93,6 +94,7 @@ L2_TESTS=(
   tests/mapping/test_snapshot_service.py
   tests/phase1/test_mapping_package.py
   tests/phase1/test_mission_and_exploration.py
+  tests/phase1/test_mission_quick_accept.py
   tests/phase1/test_navigation_package.py
   tests/phase2/test_mission_navigator.py
   tests/phase2/test_unified_motion.py
