@@ -1,5 +1,6 @@
 #include <cmath>
 #include <memory>
+#include <mutex>
 #include <string>
 
 #include <gazebo/common/Events.hh>
@@ -17,7 +18,18 @@ namespace sky_sentinel {
 class GroundTruthPlugin : public gazebo::WorldPlugin {
  public:
   GroundTruthPlugin() = default;
-  ~GroundTruthPlugin() override = default;
+  ~GroundTruthPlugin() override {
+    // Disconnect outside lifecycle_mutex_ first to avoid lock-order inversion
+    // with Gazebo's signal dispatcher, then serialize teardown against any
+    // in-flight OnWorldUpdate() invocation.
+    update_connection_.reset();
+    std::lock_guard<std::mutex> lock(lifecycle_mutex_);
+    shutting_down_ = true;
+    lidar_pub_.reset();
+    imu_pub_.reset();
+    model_pub_.reset();
+    node_.reset();
+  }
 
   void Load(gazebo::physics::WorldPtr world, sdf::ElementPtr sdf) override {
     world_ = world;
@@ -114,7 +126,8 @@ class GroundTruthPlugin : public gazebo::WorldPlugin {
   }
 
   void OnWorldUpdate() {
-    if (!world_ || !node_) {
+    std::lock_guard<std::mutex> lock(lifecycle_mutex_);
+    if (shutting_down_ || !world_ || !node_) {
       return;
     }
 
@@ -201,6 +214,8 @@ class GroundTruthPlugin : public gazebo::WorldPlugin {
   double publish_period_sec_{0.02};
   gazebo::common::Time last_pub_time_{gazebo::common::Time::Zero};
   bool has_published_{false};
+  std::mutex lifecycle_mutex_;
+  bool shutting_down_{false};
 };
 
 GZ_REGISTER_WORLD_PLUGIN(GroundTruthPlugin)

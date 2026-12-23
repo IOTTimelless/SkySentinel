@@ -18,6 +18,7 @@ int main(int argc, char** argv) {
   const double low[] = {xmin,ymin,zmin}, high[] = {xmax,ymax,zmax};
   long long volume = 1;
   for (int i=0; i<3; ++i) {
+    if (!std::isfinite(low[i]) || !std::isfinite(high[i])) return 5;
     lo[i] = std::floor(low[i]/r + 1e-6);
     n[i] = std::ceil(high[i]/r - 1e-6) - lo[i];
     if (n[i]<=0 || n[i]>2000) return 5;
@@ -25,6 +26,7 @@ int main(int argc, char** argv) {
   }
   if (volume > 50000000) return 5;
   std::ofstream out(argv[2], std::ios::binary);
+  if (!out) return 6;
   for (int z=0; z<n[2]; ++z)
     for (int y=0; y<n[1]; ++y)
       for (int x=0; x<n[0]; ++x) {
