@@ -10,7 +10,7 @@ from gazebo_msgs.srv import GetEntityState
 from quadrotor_msgs.msg import PositionCommand
 from nav_msgs.msg import Odometry
 from scenarios import local_trial
-from recovery import recover
+from sky_sentinel_navigation.core.bounded_recovery import recover
 from visualization_msgs.msg import Marker
 from geometry_msgs.msg import Point
 from sensor_msgs_py.point_cloud2 import create_cloud_xyz32

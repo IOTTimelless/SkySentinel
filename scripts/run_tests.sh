@@ -148,11 +148,55 @@ run_l3() {
   fi
   if [[ "${SKY_SENTINEL_RUN_L3:-0}" != "1" ]]; then
     echo "ERROR: L3 launches a live Gazebo runtime and is gated behind SKY_SENTINEL_RUN_L3=1." >&2
-    echo "Example: SKY_SENTINEL_RUN_L3=1 ROS_DOMAIN_ID=231 ROS_LOCALHOST_ONLY=1 GAZEBO_MASTER_URI=http://127.0.0.1:11631 ./scripts/run_tests.sh --tier L3" >&2
+    echo "Example: SKY_SENTINEL_RUN_L3=1 ./scripts/run_tests.sh --tier L3" >&2
     exit 4
   fi
-  echo "ERROR: Automated L3 headless suite runner is not yet wired; use scripts/gcs2_kinematic_start.py or scripts/skysentinel_runtime.py for owned KINEMATIC runs." >&2
-  exit 4
+
+  local profile="${SKY_SENTINEL_L3_PROFILE:-zone_c_inspection}"
+  local runtime_dir="${SKY_SENTINEL_RUNTIME_DIR:-$ROOT/logs/l3_runtime_${profile}_$$}"
+  mkdir -p "$runtime_dir"
+
+  cleanup_l3() {
+    local rc=$?
+    echo "=== [L3] Stopping owned runtime ($profile) ==="
+    SKY_SENTINEL_RUNTIME_DIR="$runtime_dir" python3 scripts/skysentinel_runtime.py --repo-root "$ROOT" stop || true
+    exit "$rc"
+  }
+  trap cleanup_l3 EXIT INT TERM
+
+  local t_start
+  t_start=$(date +%s)
+  echo "=== [L3] Preflight ($profile, runtime_dir=$runtime_dir) ==="
+  SKY_SENTINEL_RUNTIME_DIR="$runtime_dir" python3 scripts/skysentinel_runtime.py --repo-root "$ROOT" preflight --profile "$profile"
+
+  echo "=== [L3] Starting owned runtime ($profile) ==="
+  SKY_SENTINEL_RUNTIME_DIR="$runtime_dir" python3 scripts/skysentinel_runtime.py --repo-root "$ROOT" start --profile "$profile"
+
+  echo "=== [L3] Verifying Gateway /api/health and owned status ==="
+  local status_json
+  status_json="$(SKY_SENTINEL_RUNTIME_DIR="$runtime_dir" python3 scripts/skysentinel_runtime.py --repo-root "$ROOT" status)"
+  python3 - "$status_json" <<'PY'
+import json, sys
+data = json.loads(sys.argv[1])
+state = data.get("state")
+gw = data.get("gateway") or {}
+ok = bool(gw.get("ok"))
+sources = gw.get("sources") or {}
+online = [k for k, v in sources.items() if isinstance(v, dict) and v.get("online")]
+print(json.dumps({
+    "profile": data.get("profile"),
+    "state": state,
+    "pid_alive": data.get("pid_alive"),
+    "gateway_ok": ok,
+    "online_sources": sorted(online),
+}, ensure_ascii=False))
+if state != "READY" or not ok:
+    raise SystemExit(f"L3 health gate failed: state={state} gateway_ok={ok}")
+PY
+
+  local t_end
+  t_end=$(date +%s)
+  echo "=== [L3] PASS (${profile}, $((t_end - t_start))s) ==="
 }
 
 run_l4() {
