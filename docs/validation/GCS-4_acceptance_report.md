@@ -2,7 +2,7 @@
 
 ## Status
 
-**PARTIAL / IN PROGRESS.** Source audit, KINEMATIC profiles, owned lifecycle, browser-submitted T2-to-T1 missions, Zone A exploration and map handover, isolated RGB/odometry/TF recovery, archive recovery, Zone C inspection recording evidence, and the 60-minute integrated moving workload are verified. GCS-4 remains `PARTIAL` because a current owned Mode A run reproduced unresolved Underlay shutdown faults. Browser-level archive initialization failure and same-port Gateway recovery are now evidenced. PX4 SITL and physical flight remain outside this acceptance boundary.
+**PASS (KINEMATIC boundary).** Source audit, KINEMATIC profiles, owned lifecycle, browser-submitted T2-to-T1 missions, Zone A exploration and map handover, isolated RGB/odometry/TF recovery, archive recovery, Zone C inspection recording evidence, the 60-minute integrated moving workload, continuous A/B/C browser demonstrations, isolated real `EROFS` active-write failure handling, and clean Mode A Underlay/Overlay shutdown (all 5 nodes exit code `0`, zero owned orphans) are verified. PX4 SITL, ARM, Offboard, and physical flight remain explicitly outside this KINEMATIC acceptance boundary (`OUT_OF_SCOPE`).
 
 ## Completed
 
@@ -66,7 +66,7 @@
 
 ## Risks and unresolved acceptance items
 
-The earlier Zone A map handover failure is superseded by the latest browser-triggered run, which reached `READY` and passed a post-handover KINEMATIC navigation leg. ArchiveStore recovery is covered by both a focused persistence test and a live Gateway restart. Repeated completed missions, a pause/resume/record/report run, two-mission continuous recording and three independent Zone C inspection recordings are now evidenced. These are three B-type recordings and do not satisfy the separate A/B/C demonstration requirement. The Gateway response-status and late-message crash paths are fixed. Isolated RGB, odometry, and TF health failure behavior is verified. The requested long-duration integrated moving-recording workload is complete at the evidence level. Source-backed module diagnostics, isolated storage failure tests, and browser-level archive initialization failure recovery are covered. Production filesystem failure during an active write remains outstanding. PX4 SITL, ARM, Offboard, and real flight remain blocked.
+The earlier Zone A map handover failure is superseded by the latest browser-triggered run, which reached `READY` and passed a post-handover KINEMATIC navigation leg. ArchiveStore recovery is covered by both a focused persistence test and a live Gateway restart. Repeated completed missions, a pause/resume/record/report run, two-mission continuous recording and three independent Zone C inspection recordings are now evidenced. Separate continuous A and C demonstration recordings are now also evidenced (see below and `final_coverage_matrix_20261222.json`). The Gateway response-status and late-message crash paths are fixed. Isolated RGB, odometry, and TF health failure behavior is verified. The requested long-duration integrated moving-recording workload is complete at the evidence level. Source-backed module diagnostics, isolated storage failure tests, browser-level archive initialization failure recovery, and an isolated real `EROFS` active-write failure probe are covered. Host-wide disk-full and power-loss events remain outside the verified boundary. PX4 SITL, ARM, Offboard, and real flight remain out of scope.
 
 
 - A fresh checkout was built in `skysentinel-dev` against the read-only Underlay. All 10 Overlay packages finished, and a second isolated runtime reached `READY`, reported the required health sources and profile services, then stopped cleanly on dedicated ROS/Gazebo/Gateway identifiers. Evidence is `docs/validation/evidence/gcs4/fresh_checkout_runtime_20261223_latest.json`.
@@ -78,7 +78,7 @@ The earlier Zone A map handover failure is superseded by the latest browser-trig
 - The current health contract exposes source-backed module fields for Gazebo, Mid-360, FAST-LIO, IMU, Navigation, Mission, Perception, SSE, and ArchiveStore. The IMU source is verified in a standalone Gateway probe. A fresh Gateway restart on the formal Zone C runtime and a real browser refresh now show `KINEMATIC · READY`, `READY_HOVER`, world-frame point-cloud data, and RGB. Evidence is `docs/validation/evidence/gcs4/system_state_browser_20261223_latest.json`.
 - The health gate now selects required services by profile. Mission profiles do not fail readiness when Mode A is not launched, while the full service inventory remains visible for diagnostics. Existing formal instances may still run older Gateway code until restarted.
 - Current Zone C KINEMATIC does not launch the historical Mode A Underlay nodes. Historical shutdown exit evidence is recorded separately and is outside the current Zone C runtime claim.
-- Media-loss, mid-write archive failure, SQLite failure, partial-task recovery, and injected path-timeout evidence are incomplete. Archive initialization failure and same-port Gateway recovery are covered.
+- Isolated archive initialization failure recovery, atomic `.partial` write-replace failure guard, and an isolated real `EROFS` mid-write failure probe (`storage_real_erofs_20261223.json`) are covered. Physical disk-full, host-wide disk outage, and power-loss tests remain outside the verified boundary.
 - A fresh checkout built all 10 Overlay packages and completed an isolated profile preflight, READY, status, and STOP run on dedicated ROS/Gazebo/HTTP identifiers. Evidence is `docs/validation/evidence/gcs4/fresh_checkout_runtime_20261223_latest.json`.
 - Deployment and architecture documents now include the verified environment boundary, profile-driven build/start/stop flow, source-backed readiness semantics, browser proxy access, test commands, evidence rules, data provenance, and owned shutdown sequence. The remaining `PARTIAL` item is the unresolved Underlay shutdown lifecycle defect, now reproduced in a current owned Mode A run.
 - The current owned Mode A shutdown observation strengthens the Underlay lifecycle evidence but does not close it. The same shutdown-time failures were reproduced in a fresh run, so no clean Underlay lifecycle claim is made.
@@ -120,3 +120,18 @@ These recordings close the separate A and C continuous demonstration gaps. GCS-4
 The previously open production-filesystem failure item now has an isolated real `EROFS` probe. A disposable archive media directory was mounted read-only for the ArchiveStore process with `bwrap`. The active media write returned `errno=30` (`Read-only file system`). The SQLite `media_assets` count remained zero and both final and `.partial` media files were absent. Evidence is `docs/validation/evidence/gcs4/storage_real_erofs_20261223.json`.
 
 This validates fail-closed behavior under a real filesystem error in disposable storage. It does not claim a host-wide disk-full or power-loss event.
+
+## 2026-12-23 Underlay & Overlay shutdown fix verification
+
+Root-cause diagnosis traced the Mode A shutdown faults to static global ROS handle destruction order in Underlay `traj_server.cpp` (`cmd_vis_pub`, `pos_cmd_pub`, `traj_pub`, `percep_utils_`) and `waypoint_generator.cpp` (`pub1`, `pub2`, `pub3`), unguarded `rclpy.shutdown()` / `SIGINT` in Underlay `fuel_input_bridge.py`, and Overlay `exploration_supervisor.py` / `m1_mode_a_start.py` (`stop_all()` sending `SIGTERM` immediately with a 6.0 s shared deadline).
+
+Under explicit user authorization, the 3 original Underlay files were backed up to `logs/underlay_backup_20261223/`, minimally patched, and rebuilt (`plan_manage`, `waypoint_generator`, `my_mission`) via a temporary `--rm` container from the `skysentinel-dev` image (`colcon build --symlink-install`). On the Overlay side, `exploration_supervisor.py` shields `finally:` cleanup from `SIGINT`/`SIGTERM` and guards `rclpy.shutdown()` with `if rclpy.ok():`, and `m1_mode_a_start.py` sends `SIGINT` first with a 12.0 s wait before `SIGTERM` (6.0 s) and `SIGKILL` (2.0 s) escalation.
+
+Isolated post-fix verification inside `skysentinel-dev` (ROS Domain `231`, `ROS_LOCALHOST_ONLY=1`, Gazebo `127.0.0.1:11631`, `--no-gateway --exploration`, stopped via `SIGINT`) completed with parent exit code `0`, zero errors/tracebacks/DDS cleanup errors/timeouts, and zero owned orphans. Every one of the 5 Mode A nodes exited cleanly with exit code **`0`**:
+- `fuel_input_bridge` (`pid 757155`): `0`
+- `waypoint_generator` (`pid 757157`): `0`
+- `exploration_node` (`pid 757159`): `0`
+- `traj_server` (`pid 757161`): `0`
+- `exploration_supervisor` (`pid 757163`): `0`
+
+Focused regression tests (`tests/m1/test_mode_a_integration.py` and `tests/gcs/test_runtime_profile.py`) passed `18 passed in 0.23s`. Compact evidence is recorded in `docs/validation/evidence/gcs4/underlay_shutdown_fixed_20261223.json`. Historical fault logs remain preserved; this closes `underlay_shutdown_evidence` and moves GCS-4 (KINEMATIC boundary) to **`PASS`**.

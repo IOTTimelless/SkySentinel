@@ -1,3 +1,14 @@
+## GCS-4 Mode A shutdown fix & acceptance PASS (2026-12-23)
+
+- **Underlay 最小化 3 文件修复（用户显式授权）**：原文件备份至 `logs/underlay_backup_20261223/`；在 `traj_server.cpp` 与 `waypoint_generator.cpp` 的 `ros::spin()` 后显式重置全局 `ros::Publisher`（及 `percep_utils_`）以消除静态析构顺序崩溃，在 `fuel_input_bridge.py` 的 `finally:` 中屏蔽 `SIGINT`/`SIGTERM` 并以 `if rclpy.ok():` 保护 `rclpy.shutdown()`。使用与 `skysentinel-dev` 同镜像的临时 `--rm` 容器增量重建 `plan_manage`、`waypoint_generator`、`my_mission`。
+- **Overlay 退出链路修复**：`exploration_supervisor.py` 在 `finally:` 清理阶段屏蔽 `SIGINT`/`SIGTERM` 并保护 `rclpy.shutdown()`；`m1_mode_a_start.py` 的 `stop_all()` 改为优先发送 `SIGINT` 并等待 `12.0s` 后再按 `SIGTERM`（`6.0s`）/`SIGKILL`（`2.0s`）升级。
+- **验收结果**：隔离 Mode A 验证（ROS Domain `231`）中全部 5 个节点均以退出码 `0` 正常退出、零报错、零孤儿进程，`pytest` 回归 `18 passed in 0.23s`。证据见 `docs/validation/evidence/gcs4/underlay_shutdown_fixed_20261223.json`。GCS-4（KINEMATIC 边界）更新为 **`PASS`**；PX4 SITL、ARM、Offboard 与真机飞行仍为 `OUT_OF_SCOPE`。
+
+## GCS-4 Underlay shutdown diagnostic probes (2026-12-23)
+
+- `6161347`：在隔离 Mode A 运行中验证 `FASTDDS_BUILTIN_TRANSPORTS=UDPv4` 无法消除 Underlay 退出故障（`traj_server` `-6`，`waypoint_generator` `-9`）。证据见 `docs/validation/evidence/gcs4/underlay_fastdds_udp_probe_20261223.json`。
+- `29447f5`：验证顺序逐个向 Underlay 子进程发送退出信号仍复现相同故障，排除单纯信号扇出顺序作为充分修复手段。证据见 `docs/validation/evidence/gcs4/underlay_sequential_shutdown_probe_20261223.json`。
+
 ## GCS-4 owned-child lifecycle monitor (2026-12-23)
 
 - `gcs2_kinematic_start.py` 现在监视其拥有的子进程。Mode A launch 子进程结束后，启动器会执行剩余 Owned stack 的清理并退出，不再留下 Gazebo/Motion 残留父进程。

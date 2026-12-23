@@ -1,0 +1,72 @@
+{
+  "generated_utc": "2026-12-23T04:21:21Z",
+  "scope": "post-fix isolated Mode A Underlay + Overlay shutdown verification",
+  "safety_boundary": {
+    "profile": "KINEMATIC",
+    "px4_started": false,
+    "arm_or_offboard": false,
+    "process_ownership": "instance launched by this validation run only"
+  },
+  "runtime": {
+    "ros_domain_id": 231,
+    "ros_localhost_only": 1,
+    "gazebo_master_uri": "http://127.0.0.1:11631",
+    "command": "source /workspace/SkySentinel/scripts/env.sh && python3 /workspace/SkySentinel/scripts/gcs2_kinematic_start.py --no-gateway --log-dir /workspace/SkySentinel/logs/underlay_shutdown_fixed_20261223 --exploration --spawn-world 4.0 14.0 1.505",
+    "container": "skysentinel-dev",
+    "run_log_dir_in_container": "/workspace/SkySentinel/logs/underlay_shutdown_fixed_20261223",
+    "all_5_nodes_up_after_s": 8.0,
+    "steady_run_before_sigint_s": 8.0,
+    "parent_exit_code": 0,
+    "total_duration_s": 26.4,
+    "note": "ROS_DOMAIN_ID=231 used instead of 235 because Fast DDS rejects domain IDs > 232."
+  },
+  "patches_verified": {
+    "underlay": [
+      "FUEL/fuel_planner/plan_manage/src/traj_server.cpp",
+      "FUEL/uav_simulator/Utils/waypoint_generator/src/waypoint_generator.cpp",
+      "my_mission/my_mission/fuel_input_bridge.py"
+    ],
+    "overlay": [
+      "drone_ws/src/sky_sentinel_exploration/sky_sentinel_exploration/ros_interface/exploration_supervisor.py",
+      "scripts/m1_mode_a_start.py"
+    ]
+  },
+  "exit_observation": {
+    "fuel_input_bridge": {
+      "pid": 757155,
+      "exit_code": 0,
+      "clean_exit": true,
+      "log_line": "[INFO] [fuel_input_bridge-1]: process has finished cleanly [pid 757155]"
+    },
+    "waypoint_generator": {
+      "pid": 757157,
+      "exit_code": 0,
+      "clean_exit": true,
+      "log_line": "[INFO] [waypoint_generator-2]: process has finished cleanly [pid 757157]"
+    },
+    "exploration_node": {
+      "pid": 757159,
+      "exit_code": 0,
+      "clean_exit": true,
+      "log_line": "[INFO] [exploration_node-3]: process has finished cleanly [pid 757159]"
+    },
+    "traj_server": {
+      "pid": 757161,
+      "exit_code": 0,
+      "clean_exit": true,
+      "log_line": "[INFO] [traj_server-4]: process has finished cleanly [pid 757161]"
+    },
+    "exploration_supervisor": {
+      "pid": 757163,
+      "exit_code": 0,
+      "clean_exit": true,
+      "log_line": "[INFO] [exploration_supervisor-5]: process has finished cleanly [pid 757163]"
+    }
+  },
+  "observed_errors": [],
+  "orphan_check": {
+    "owned_orphans": 0,
+    "pattern": "underlay_shutdown_fixed_20261223|11631"
+  },
+  "conclusion": "PASS: all 5 Mode A nodes (fuel_input_bridge, waypoint_generator, exploration_node, traj_server, exploration_supervisor) exited cleanly on SIGINT with zero crashes, tracebacks, DDS cleanup errors, timeouts, or owned orphan processes."
+}

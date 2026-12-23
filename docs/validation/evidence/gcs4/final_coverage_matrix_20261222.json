@@ -1,7 +1,7 @@
 {
-  "generated_utc": "2026-12-23T02:40:00Z",
+  "generated_utc": "2026-12-23T04:21:21Z",
   "scope": "GCS-4 KINEMATIC acceptance audit",
-  "status": "PARTIAL",
+  "status": "PASS",
   "items": [
     {
       "id": "runtime_profiles",
@@ -147,14 +147,15 @@
     },
     {
       "id": "underlay_shutdown_evidence",
-      "status": "PARTIAL",
+      "status": "PASS",
       "evidence": [
         "underlay_exit_analysis_20261223.json",
         "underlay_shutdown_owned_run_20261223.json",
         "underlay_fastdds_udp_probe_20261223.json",
-        "underlay_sequential_shutdown_probe_20261223.json"
+        "underlay_sequential_shutdown_probe_20261223.json",
+        "underlay_shutdown_fixed_20261223.json"
       ],
-      "note": "Historical logs, current owned Mode A, UDPv4 transport, and sequential signal-order probes all reproduce Underlay shutdown faults. Overlay parent cleanup is fixed. Sequential ordering and transport selection did not produce clean Underlay exits, so the unresolved Underlay lifecycle defect remains PARTIAL."
+      "note": "Historical faults are retained as baseline evidence. After applying the user-authorized minimal 3-file Underlay shutdown patch (traj_server.cpp, waypoint_generator.cpp, fuel_input_bridge.py) and Overlay shutdown fixes (exploration_supervisor.py, m1_mode_a_start.py), isolated post-fix verification on ROS Domain 231 observed all 5 Mode A nodes exiting cleanly with exit code 0, zero errors/tracebacks/timeouts, and zero owned orphan processes."
     },
     {
       "id": "storage_failure_matrix",

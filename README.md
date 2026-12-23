@@ -110,7 +110,7 @@ flowchart TB
 | **Phase 2** | 统一运动契约、5 目标真实 PX4 SITL 巡检与返航上锁（`487.70 s`，FAST-LIO2 3D RMSE `0.0480 m`）+ 3 项移动故障保护（取消/EV 断流/重复控制源） | **PX4 SITL** | **核心闭环 PASS**；Mode A+SITL 同轮在线探索 `NOT RUN`；RViz 录屏 `NOT RUN` | [`Phase2_sitl_acceptance_report.md`](docs/validation/Phase2_sitl_acceptance_report.md) |
 | **工程治理与回归** | 10 包干净隔离构建（`13.0 s`）、32/32 测试文件（`152/152` PASS）、业务组合 Launch 三模式验证、CI 扩展 | `skysentinel-dev` + CI | **PASS** | [`repository_cleanup_report.md`](docs/development/repository_cleanup_report.md) |
 | **GCS-3** | 浏览器实时监控、T2→T1 KINEMATIC 巡检、异常识别、人工复核、媒体与报告归档 | Gazebo KINEMATIC | **PASS（KINEMATIC）** | [`GCS-3_R3_final_validation.md`](docs/validation/GCS-3_R3_final_validation.md) |
-| **GCS-4** | 统一 profile 生命周期、系统稳定性、恢复矩阵与演示证据 | Gazebo KINEMATIC | **PARTIAL / IN PROGRESS** | [`GCS-4_acceptance_report.md`](docs/validation/GCS-4_acceptance_report.md) |
+| **GCS-4** | 统一 profile 生命周期、系统稳定性、恢复矩阵、演示证据与 Mode A 干净退出 | Gazebo KINEMATIC | **PASS（KINEMATIC）** | [`GCS-4_acceptance_report.md`](docs/validation/GCS-4_acceptance_report.md) |
 
 ---
 
@@ -171,7 +171,7 @@ SKY_SENTINEL_MOTION_BACKEND=sitl_control ./scripts/bringup.sh px4_workdir:=/path
 
 [本地启动和操作](apps/ground_station/README.md) · [地面站 REST/SSE 接口](docs/interfaces/ground_station_api.md) · [GCS-3 验收结果](docs/validation/GCS-3_R3_final_validation.md)
 
-GCS-4 当前为 `PARTIAL`。已经有统一 profile 生命周期入口、真实 KINEMATIC 运行状态、Zone A 探索与地图交接、Zone C 连续巡检、独立源断流恢复、Gateway 重启后的历史档案恢复、原子媒体写入保护、真实 EROFS 写入失败验证、3600 秒综合移动负载，以及 Zone A/Zone C 连续浏览器演示证据。GCS-4 当前仍为 `PARTIAL`，因为当前拥有的 Mode A 运行再次复现了 Underlay 退出生命周期异常，详见 [GCS-4 验收报告](docs/validation/GCS-4_acceptance_report.md)。
+GCS-4 在 `KINEMATIC` 边界内已为 **`PASS`**。统一 profile 生命周期入口、真实 KINEMATIC 运行状态、Zone A 探索与地图交接、Zone C 连续巡检、独立源断流恢复、Gateway 重启后的历史档案恢复、原子媒体写入保护、真实 `EROFS` 写入失败验证、3600 秒综合移动负载、Zone A/Zone C 连续浏览器演示以及 Mode A 全部 5 节点干净退出均已具备证据，详见 [GCS-4 验收报告](docs/validation/GCS-4_acceptance_report.md)。PX4 SITL、ARM、Offboard 与真机飞行仍在 `OUT_OF_SCOPE` 边界外。
 
 ### 静态检查与自动化测试
 
@@ -193,7 +193,7 @@ pytest -q tests/
 1. **Mode A（FUEL）+ PX4 SITL 同轮在线探索联飞（`NOT RUN`）**：`UnifiedSITLMotionNode` 已实现受控 `ENABLE_EXTERNAL_TRAJ` 门控接口，但 Phase 2 5 目标真实 PX4 SITL 巡检采用经 SDF 净空验证的预建管廊航路，尚未在同一次 PX4 SITL 飞行中联跑全廊 Mode A 在线探索。
 2. **连续不剪辑 RViz2 GUI 演示录像（`NOT RUN`）**：当前开发容器 `skysentinel-dev` 无 X11 桌面显示，需在带显示器的桌面环境录制。
 3. **无预构建 Underlay 的全新宿主机复现（`NOT RUN`）**：Underlay 仍为外部只读前提，版本与补丁锁文件有待进一步机器可读化（见 [`dependencies/`](dependencies/)）。
-4. **GCS-4 系统集成仍未关闭**：统一 profile 入口、三轮生命周期、Zone A 探索与地图交接、三轮 Zone C 巡检、健康恢复、3600 秒综合移动负载、fresh checkout 运行、Zone A/Zone C 连续浏览器录像和真实 EROFS 归档写入失败验证已有证据。GCS-4 仍受 Underlay Mode A 退出生命周期异常阻塞，详见 [GCS-4 验收报告](docs/validation/GCS-4_acceptance_report.md)。
+4. **GCS-4 已在 `KINEMATIC` 边界内关闭为 `PASS`**：统一 profile 入口、三轮生命周期、Zone A 探索与地图交接、三轮 Zone C 巡检、健康恢复、3600 秒综合移动负载、fresh checkout 运行、Zone A/Zone C 连续浏览器录像、真实 `EROFS` 归档写入失败验证以及授权后的 Mode A 退出修复（5 节点均以 `0` 退出）均已完成验收，详见 [GCS-4 验收报告](docs/validation/GCS-4_acceptance_report.md)。PX4 SITL、ARM、Offboard 与真机飞行仍属 `OUT_OF_SCOPE`。
 5. **内部技术债务**：`UnifiedSITLMotionNode` 仍通过短超时 `px4-listener` 子进程轮询 `vehicle_command_ack` / `vehicle_land_detected`，后续可进一步迁至纯 ROS 2 uORB 订阅；详细追踪见 [`docs/roadmap/current_status.md`](docs/roadmap/current_status.md)。
 
 ---
