@@ -1,32 +1,103 @@
 import io
+import json
+import math
+import os
+import threading
+import urllib.request
+from http.server import ThreadingHTTPServer
 
 import pytest
 
 from apps.ground_station.gateway.archive_store import ArchiveStore
-from apps.ground_station.gateway.flight_log import MAX_BYTES, FlightLogs, TelemetryRecorder
+from apps.ground_station.gateway.flight_log import (
+    MAX_BYTES,
+    FlightLogs,
+    TelemetryRecorder,
+    compare_series,
+    csv_bytes,
+)
+from apps.ground_station.gateway.ulog_io import (
+    ULOG_MAGIC,
+    ULogWriter,
+    read_ulog,
+    write_telemetry_record,
+)
 
 
-def test_import_and_record(tmp_path):
+def test_record_and_read_ulog_direct(tmp_path):
     archive = ArchiveStore(tmp_path)
     logs = FlightLogs(archive)
     recorder = TelemetryRecorder(logs, 'run-1', 'zone_c_inspection', 'KINEMATIC')
-    recorder.record('motion', {'topic': '/motion', 'frame_id': 'world', 'ros_time': 2.0}, {'world_pose': {'x': 1.0, 'y': 2.0, 'z': 3.0}}, 'mission-1')
-    recorder.record('motion', {'topic': '/motion', 'frame_id': 'world', 'ros_time': 3.0}, {'world_pose': {'x': 2.0, 'y': 2.0, 'z': 3.0}}, 'mission-1')
+    # Record multi-rate streams independently without resampling.
+    for i in range(20):
+        recorder.record(
+            'imu',
+            {'topic': '/drone/imu/data', 'frame_id': 'ros_imu_link', 'ros_time': i * 0.005, 'received_monotonic': 10.0 + i * 0.005},
+            {'linear_acceleration': {'x': 0.0, 'y': 0.0, 'z': 9.81}, 'angular_velocity': {'x': 0.1, 'y': 0.0, 'z': 0.0}, 'orientation': {'x': 0.0, 'y': 0.0, 'z': 0.0, 'w': 1.0}},
+            'mission-1',
+        )
+    recorder.record(
+        'motion',
+        {'topic': '/motion', 'frame_id': 'world', 'ros_time': 1.0, 'received_monotonic': 10.0},
+        {'world_pose': {'x': 1.123456789, 'y': 2.0, 'z': 3.0}, 'orientation': {'x': 0.0, 'y': 0.0, 'z': 0.0, 'w': 1.0}, 'velocity': {'x': 0.5, 'y': 0.0, 'z': 0.0}, 'motion_state': 'EXECUTING'},
+        'mission-1',
+    )
+    recorder.record(
+        'motion',
+        {'topic': '/motion', 'frame_id': 'world', 'ros_time': 2.0, 'received_monotonic': 11.0},
+        {'world_pose': {'x': 2.987654321, 'y': 2.0, 'z': 3.0}, 'orientation': {'x': 0.0, 'y': 0.0, 'z': 0.0, 'w': 1.0}, 'velocity': {'x': 0.5, 'y': 0.0, 'z': 0.0}, 'motion_state': 'READY_HOVER'},
+        'mission-1',
+    )
+    recorder.record(
+        'odom',
+        {'topic': '/Odometry', 'frame_id': 'camera_init', 'ros_time': 1.0, 'received_monotonic': 10.5},
+        {'position': {'x': 1.0, 'y': 2.0, 'z': 3.0}, 'velocity': {'x': 0.25, 'y': 0.0, 'z': 0.0}, 'orientation': {'x': 0.0, 'y': 0.0, 'z': 0.0, 'w': 1.0}, 'speed': 0.25},
+        'mission-1',
+    )
     recorder.close()
+
     row, = logs.list()
+    assert row['format'] == 'ULOG'
+    assert row['filename'].endswith('.ulg')
+    assert row['source'] == 'SKYSENTINEL_ULOG'
     assert row['run_id'] == 'run-1'
     assert row['mission_ids'] == ['mission-1']
     assert row['sha256'] and logs.verify(row['id'])
-    result = logs.series(row['id'], ['motion.world_pose.x'], 0, 10)
-    assert result['channels'][0]['points'] == [[0.0, 1.0], [1.0, 2.0]]
-    assert result['channels'][0]['frame_id'] == 'world'
-    assert logs.raw(row['id']).is_file()
+
+    # Raw file starts with exact PX4 ULog v1 magic header.
+    raw_path = logs.raw(row['id'])
+    assert raw_path.read_bytes()[:7] == ULOG_MAGIC
+
+    # Verify independent sample counts preserved (no resampling/dropping).
+    parsed = read_ulog(raw_path)
+    ds_map = {ds.name: ds for ds in parsed.datasets}
+    assert len(ds_map['ss_imu'].data['timestamp']) == 20
+    assert len(ds_map['ss_motion'].data['timestamp']) == 2
+    assert len(ds_map['ss_odom'].data['timestamp']) == 1
+    assert 'vehicle_local_position' in ds_map
+    assert 'vehicle_attitude' in ds_map
+    assert 'sensor_combined' in ds_map
+    assert 'actuator_motors' not in ds_map
+    assert 'battery_status' not in ds_map
+    assert parsed.info.get('ss_synthetic_px4_topics') == 1
+
+    # Full double precision preserved in ss_motion.
+    result = logs.series(row['id'], ['ss_motion[0].x', 'ss_odom[0].vx'], 0, 10, limit=0)
+    pos, vel = result['channels']
+    assert pos['points'] == [[0.0, 1.123456789], [1.0, 2.987654321]]
+    assert pos['frame_id'] == 'world'
+    assert pos['unit'] == 'm'
+    assert vel['frame_id'] == 'body'
+    assert vel['unit'] == 'm/s'
+    assert not pos['downsampled']
     archive.close()
 
 
-def test_invalid_log_preserved(tmp_path):
+def test_jsonl_import_rejected_and_invalid_ulg_preserved(tmp_path):
     archive = ArchiveStore(tmp_path)
     logs = FlightLogs(archive)
+    with pytest.raises(ValueError, match=r'\.ulg'):
+        logs.import_stream(io.BytesIO(b'{"source":"motion","time_s":1,"payload":{}}\n'), 'legacy.jsonl', 42)
     row = logs.import_stream(io.BytesIO(b'broken'), 'test.ulg', 6)
     assert row['status'] == 'FAILED'
     assert logs.raw(row['id']).read_bytes() == b'broken'
@@ -36,11 +107,10 @@ def test_invalid_log_preserved(tmp_path):
     archive.close()
 
 
-def test_empty_truncated_and_missing_fields(tmp_path):
+def test_empty_truncated_and_size_limits(tmp_path):
     archive = ArchiveStore(tmp_path)
     logs = FlightLogs(archive)
-    for name, data in [('empty.jsonl', b''), ('truncated.ulg', bytes.fromhex('554c6f67011235')),
-                       ('missing.jsonl', b'{"source":"motion","time_s":1,"payload":{}}\n')]:
+    for name, data in [('empty.ulg', b''), ('truncated.ulg', ULOG_MAGIC)]:
         row = logs.import_stream(io.BytesIO(data), name, len(data))
         assert row['status'] == 'FAILED'
         assert logs.verify(row['id'])
@@ -51,33 +121,11 @@ def test_empty_truncated_and_missing_fields(tmp_path):
     archive.close()
 
 
-def test_odom_velocity_frame_and_time_range(tmp_path):
-    import json
-    archive = ArchiveStore(tmp_path)
-    logs = FlightLogs(archive)
-    rows = [dict(source='odom', time_s=i, frame_id='camera_init',
-                 payload={'position': {'x': i}, 'velocity': {'x': i*2}, 'child_frame_id': 'body'})
-            for i in range(5)]
-    data = ('\n'.join(map(json.dumps, rows))+'\n').encode()
-    row = logs.import_stream(io.BytesIO(data), 'odom.jsonl', len(data))
-    result = logs.series(row['id'], ['odom.position.x', 'odom.velocity.x'], 1, 4, 2)
-    pos, vel = result['channels']
-    assert pos['frame_id'] == 'camera_init' and vel['frame_id'] == 'body'
-    assert pos['samples'] == 4 and pos['downsampled']
-    assert vel['statistics']['mean'] == 5
-    with pytest.raises(ValueError, match='unknown field'):
-        logs.series(row['id'], ['absent'])
-    archive.close()
-
-
 def test_rmse_requires_compatible_frames_and_matches_time():
-    import math
-    from apps.ground_station.gateway.flight_log import compare_series
-
     channels = {
-        'actual': ([0., 1., 2.], [math.pi - 0.1, 1., 10.], 'world', 'rad'),
+        'actual': ([0.0, 1.0, 2.0], [math.pi - 0.1, 1.0, 10.0], 'world', 'rad'),
         'reference': ([0.01, 1.02], [-math.pi + 0.1, 1.2], 'world', 'rad'),
-        'other_frame': ([0.], [1.], 'body', 'rad'),
+        'other_frame': ([0.0], [1.0], 'body', 'rad'),
     }
     result = compare_series(channels, ['actual', 'reference'], 0, 3, 0.05)
     assert result['matched_samples'] == 2
@@ -87,14 +135,8 @@ def test_rmse_requires_compatible_frames_and_matches_time():
         compare_series(channels, ['actual', 'other_frame'], 0, 3, 0.05)
 
 
-def test_csv_and_gateway_export_headers(tmp_path):
-    from http.server import ThreadingHTTPServer
-    import json
-    import threading
-    import urllib.request
-
+def test_csv_json_ulog_gateway_export_headers(tmp_path):
     from apps.ground_station.gateway import gateway
-    from apps.ground_station.gateway.flight_log import csv_bytes
 
     archive = ArchiveStore(tmp_path)
     logs = FlightLogs(archive)
@@ -104,11 +146,11 @@ def test_csv_and_gateway_export_headers(tmp_path):
     recorder.close()
     row, = logs.list()
 
-    result = logs.series(row['id'], ['motion.world_pose.x'], 0, 5)
+    result = logs.series(row['id'], ['ss_motion[0].x'], 0, 5, limit=0)
     csv_text = csv_bytes(result).decode('utf-8')
     lines = csv_text.strip().splitlines()
     assert lines[0] == 'channel,time_s,value,unit,frame_id,time_domain'
-    assert lines[1].startswith('motion.world_pose.x,0.0,1.25,m,world,')
+    assert lines[1].startswith('ss_motion[0].x,0.0,1.25,m,world,')
 
     prev_archive, prev_logs = gateway.archive, gateway.flight_logs
     gateway.archive, gateway.flight_logs = archive, logs
@@ -120,17 +162,21 @@ def test_csv_and_gateway_export_headers(tmp_path):
         base = f'http://127.0.0.1:{port}/api/flight-logs/{row["id"]}'
         with urllib.request.urlopen(f'{base}/raw', timeout=5) as resp:
             assert 'attachment;' in resp.headers.get('Content-Disposition', '')
-            assert 'export-run-1.jsonl' in resp.headers.get('Content-Disposition', '')
+            assert 'export-run-1.ulg' in resp.headers.get('Content-Disposition', '')
             assert resp.read() == logs.raw(row['id']).read_bytes()
-        with urllib.request.urlopen(f'{base}/series?field=motion.world_pose.x&format=csv', timeout=5) as resp:
+        with urllib.request.urlopen(f'{base}/series?field=ss_motion%5B0%5D.x&limit=0&format=csv', timeout=5) as resp:
             assert 'attachment;' in resp.headers.get('Content-Disposition', '')
             assert 'export-run-1.csv' in resp.headers.get('Content-Disposition', '')
             assert 'text/csv' in resp.headers.get('Content-Type', '')
             assert resp.read().decode('utf-8') == csv_text
-        with urllib.request.urlopen(f'{base}/series?field=motion.world_pose.x&format=json', timeout=5) as resp:
+        with urllib.request.urlopen(f'{base}/series?field=ss_motion%5B0%5D.x&limit=0&format=json', timeout=5) as resp:
             assert 'attachment;' in resp.headers.get('Content-Disposition', '')
             assert 'export-run-1.json' in resp.headers.get('Content-Disposition', '')
             assert json.loads(resp.read().decode('utf-8'))['id'] == row['id']
+        with urllib.request.urlopen(f'{base}/series?field=ss_motion%5B0%5D.x&format=ulg', timeout=5) as resp:
+            assert 'attachment;' in resp.headers.get('Content-Disposition', '')
+            assert 'export-run-1.ulg' in resp.headers.get('Content-Disposition', '')
+            assert resp.read()[:7] == ULOG_MAGIC
     finally:
         server.shutdown()
         server.server_close()
@@ -139,32 +185,29 @@ def test_csv_and_gateway_export_headers(tmp_path):
         archive.close()
 
 
-def test_orphan_recovery_skips_active_and_handles_truncated_tail(tmp_path):
-    import json
-    import os
-
+def test_orphan_ulog_recovery_skips_active_and_handles_truncated_tail(tmp_path):
     archive = ArchiveStore(tmp_path)
     log_dir = tmp_path / 'flight_logs'
     log_dir.mkdir(exist_ok=True)
 
-    # 1. Crashed writer orphan: dead PID lock + truncated JSONL tail line.
-    orphan_path = log_dir / 'orphan01.jsonl'
-    orphan_lock = log_dir / 'orphan01.jsonl.lock'
-    orphan_path.write_text(
-        json.dumps({'source': 'motion', 'time_s': 10.0, 'frame_id': 'world', 'payload': {'world_pose': {'x': 1.0}}}) + '\n'
-        + json.dumps({'source': 'motion', 'time_s': 11.0, 'frame_id': 'world', 'payload': {'world_pose': {'x': 2.0}}}) + '\n'
-        + '{"source":"motion","time_s":12.0,"payl',
-        encoding='utf-8',
-    )
+    # 1. Crashed writer orphan: dead PID lock + truncated trailing DATA message.
+    orphan_path = log_dir / 'orphan01.ulg'
+    orphan_lock = log_dir / 'orphan01.ulg.lock'
+    writer = ULogWriter(orphan_path, info={'ss_source': 'SKYSENTINEL_ULOG', 'ss_run_id': 'orphan-run'})
+    write_telemetry_record(writer, 'motion', 0, {'world_pose': {'x': 1.0, 'y': 0.0, 'z': 1.0}})
+    write_telemetry_record(writer, 'motion', 1_000_000, {'world_pose': {'x': 2.0, 'y': 0.0, 'z': 1.0}})
+    writer.close()
+    # Append incomplete trailing message header+bytes to simulate mid-write crash.
+    with orphan_path.open('ab') as f:
+        f.write(b'\x10\x00D\x01\x02')
     orphan_lock.write_text('99999999', encoding='utf-8')
 
     # 2. Active writer: current PID lock must NOT be prematurely registered.
-    active_path = log_dir / 'active01.jsonl'
-    active_lock = log_dir / 'active01.jsonl.lock'
-    active_path.write_text(
-        json.dumps({'source': 'motion', 'time_s': 1.0, 'frame_id': 'world', 'payload': {'world_pose': {'x': 0.5}}}) + '\n',
-        encoding='utf-8',
-    )
+    active_path = log_dir / 'active01.ulg'
+    active_lock = log_dir / 'active01.ulg.lock'
+    w2 = ULogWriter(active_path, info={'ss_source': 'SKYSENTINEL_ULOG'})
+    write_telemetry_record(w2, 'motion', 0, {'world_pose': {'x': 0.5, 'y': 0.0, 'z': 1.0}})
+    w2.close()
     active_lock.write_text(str(os.getpid()), encoding='utf-8')
 
     logs = FlightLogs(archive)
@@ -172,8 +215,9 @@ def test_orphan_recovery_skips_active_and_handles_truncated_tail(tmp_path):
     assert 'orphan01' in ids
     assert ids['orphan01']['status'] == 'READY'
     assert ids['orphan01']['recovered'] is True
+    assert ids['orphan01']['truncated'] is True
     assert not orphan_lock.exists()
-    series = logs.series('orphan01', ['motion.world_pose.x'], 0, 5)
+    series = logs.series('orphan01', ['ss_motion[0].x'], 0, 5)
     assert series['channels'][0]['points'] == [[0.0, 1.0], [1.0, 2.0]]
 
     assert 'active01' not in ids

@@ -348,7 +348,7 @@ def record(key,topic,msg,payload,typ):
    'sequence': sequence, 'receive_hz': hz,
    '_rate_window_start': window_start, '_rate_window_sequence': window_sequence,
   }
-  if flight_recorder is not None and isinstance(payload, dict) and key in ('motion', 'odom', 'imu', 'mission', 'mission_state', 'map_handover', 'exploration', 'perception_result'):
+  if flight_recorder is not None and isinstance(payload, dict) and key in ('motion', 'odom', 'imu', 'gt_pose', 'lio_world', 'mission', 'mission_state', 'map_handover', 'exploration', 'perception_result'):
    mission_id = payload.get('mission_id')
    active_mission = state.get('mission_state') or {}
    if not mission_id and key not in ('perception_result', 'mission', 'mission_state') and active_mission.get('active'):
@@ -1434,6 +1434,18 @@ class Handler(BaseHTTPRequestHandler):
      self.send_header('Content-Disposition',f'attachment; filename="{fname}"')
      self.end_headers()
      self.wfile.write(body)
+     return
+    if fmt_param == 'ulg':
+     path = flight_logs.raw(log_id)
+     fname = download_name(row.get('name'), path.name, '.ulg')
+     self.send_response(200)
+     self.send_header('Content-Type','application/octet-stream')
+     self.send_header('Content-Length',str(path.stat().st_size))
+     self.send_header('Content-Disposition',f'attachment; filename="{fname}"')
+     self.end_headers()
+     with path.open('rb') as stream:
+      for block in iter(lambda: stream.read(1024*1024), b''):
+       self.wfile.write(block)
      return
     return self.send_json(result)
    raise KeyError(log_id)
