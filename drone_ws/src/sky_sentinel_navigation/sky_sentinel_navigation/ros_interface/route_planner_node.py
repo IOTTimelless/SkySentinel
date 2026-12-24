@@ -54,6 +54,8 @@ class RoutePlannerNode(Node):
         self.map_layers_payload = None
         self.handover_status = {"state": "WAITING_FOR_EXPLORATION", "reason": ""}
         self.handover_deadline = None
+        self.next_probe_time = 0.0
+        self.capture_retries = 0
         self.snapshot_request = None
         self.release_request = None
         self.motion_sample = None
@@ -208,6 +210,8 @@ class RoutePlannerNode(Node):
 
     def probe_handover(self):
         if self.snapshot_request is None:
+            if time.monotonic() < self.next_probe_time:
+                return
             if self.snapshot_client.service_is_ready():
                 self.snapshot_request = self.snapshot_client.call_async(Trigger.Request())
             return
@@ -220,13 +224,17 @@ class RoutePlannerNode(Node):
             volume = Volume(Path(path))
         except (CalledProcessError, RuntimeError, ValueError, OSError, KeyError, TypeError) as exc:
             self.handover_status["last_probe_error"] = str(exc)
+            # Back off after a failed snapshot so octomap_server is not saturated at 5 Hz.
+            self.next_probe_time = time.monotonic() + 1.0
             return
         pose = self.motion_pose(trajectory_publishers=1, state="EXTERNAL_TRAJ")
         if pose is None:
+            self.next_probe_time = time.monotonic() + 0.5
             return
         clearance = volume.clearance(tuple(p - o for p, o in zip(pose, origin)))
         self.handover_status.update(probe_clearance_m=clearance, probe_world=pose)
         if clearance <= MIN_PROBE_CLEARANCE_M or not self.exploration_client.service_is_ready():
+            self.next_probe_time = time.monotonic() + 0.5
             return
         self.release_request = self.exploration_client.call_async(ExplorationCommand.Request(command="RELEASE"))
         self.set_handover_status("RELEASING", "requesting Mode A hold at certified clearance")
@@ -256,21 +264,35 @@ class RoutePlannerNode(Node):
                     self.set_handover_status("FAILED", f"Mode A release failed: {exc}")
                     return
                 if ack is not None and ack.accepted:
-                    self.handover_deadline = time.monotonic() + 10.0
+                    self.handover_deadline = time.monotonic() + 18.0
+                    self.capture_retries = 0
+                    self.next_probe_time = 0.0
                     self.set_handover_status("WAITING_FOR_HOVER", "waiting for Mode A release and Motion feedback")
                 else:
                     self.set_handover_status("FAILED", ack.message if ack is not None else "Mode A release returned no response")
             return
         if state == "WAITING_FOR_HOVER":
+            if time.monotonic() < self.next_probe_time:
+                return
             if self.released_hover() is not None and self.snapshot_client.service_is_ready():
                 self.snapshot_request = self.snapshot_client.call_async(Trigger.Request())
                 self.set_handover_status("CAPTURING", "capturing the released hover map")
             return
-        if not self.snapshot_request.done():
+        if self.snapshot_request is None or not self.snapshot_request.done():
             return
+        request = self.snapshot_request
+        self.snapshot_request = None
         try:
-            self.activate_snapshot(self.snapshot_request.result())
+            self.activate_snapshot(request.result())
         except (CalledProcessError, RuntimeError, ValueError, OSError, KeyError, TypeError) as exc:
+            msg = str(exc).lower()
+            transient = ("timed out" in msg or "unavailable" in msg or "no response" in msg)
+            if transient and self.capture_retries < 2 and time.monotonic() + 2.0 < self.handover_deadline:
+                self.capture_retries += 1
+                self.handover_status["last_probe_error"] = str(exc)
+                self.next_probe_time = time.monotonic() + 1.0
+                self.set_handover_status("WAITING_FOR_HOVER", f"retrying released hover capture ({self.capture_retries}/2)")
+                return
             self.set_handover_status("FAILED", str(exc))
 
     def check_snapshot(self, response):
