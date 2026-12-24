@@ -66,9 +66,13 @@ except Exception:
  np = None
 try:
  from .archive_store import ArchiveStore
+ from .context import GatewayContext, error_envelope
+ from .diagnostics_service import evaluate_watchdog
  from .flight_log import FlightLogs, TelemetryRecorder, angles, csv_bytes, MAX_BYTES
 except ImportError:
  from archive_store import ArchiveStore
+ from context import GatewayContext, error_envelope
+ from diagnostics_service import evaluate_watchdog
  from flight_log import FlightLogs, TelemetryRecorder, angles, csv_bytes, MAX_BYTES
 BaseNode = Node if ROS else object
 MODE = os.environ.get('GCS_MODE', 'OBSERVE_ONLY').upper()
@@ -1373,7 +1377,9 @@ class Handler(BaseHTTPRequestHandler):
    reasons.extend(f'service:{key}' for key in required_services if not services.get(key, False))
    if not (data.get('motion') or {}).get('health_ok', False): reasons.append('motion:health_ok=false')
    rt = runtime_status()
-   return self.send_json({'ok':gateway_health(data) and not reasons,'system_state':system_state(data, services),'runtime_state':rt.get('runtime_state','IDLE'),'runtime':rt,'mode':MODE,'ros':ROS,'sources':data['sources'],'required_sources':required_sources,'services':services,'required_services':{key: services.get(key, False) for key in required_services},'modules':module_health(data, services),'flight_recorder':flight_recorder.health_stats() if flight_recorder is not None else None,'reasons':reasons})
+   rec_stats = flight_recorder.health_stats() if flight_recorder is not None else None
+   wd = evaluate_watchdog(data['sources'], flight_recorder_stats=rec_stats)
+   return self.send_json({'ok':gateway_health(data) and not reasons,'system_state':system_state(data, services),'runtime_state':rt.get('runtime_state','IDLE'),'runtime':rt,'mode':MODE,'ros':ROS,'sources':data['sources'],'required_sources':required_sources,'services':services,'required_services':{key: services.get(key, False) for key in required_services},'modules':module_health(data, services),'flight_recorder':rec_stats,'watchdog':wd,'reasons':reasons})
   if self.path=='/api/archive/missions': return self.send_json({'missions': archive.list_missions() if archive else []})
   if self.path.startswith('/api/archive/mission/'):
    if archive is None: return self.send_json({'error':'archive_unavailable'}, 503)

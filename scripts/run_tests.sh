@@ -54,6 +54,7 @@ L1_TESTS=(
   tests/assets/test_model_assets.py
   tests/gcs/test_archive_store.py
   tests/gcs/test_flight_log.py
+  tests/gcs/test_gateway_context_and_diagnostics.py
   tests/gcs/test_gateway_modules.py
   tests/gcs/test_perception_correlation.py
   tests/gcs/test_runtime_profile.py
