@@ -351,3 +351,7 @@
 
 - Gateway `/api/health` now exposes source-backed module status and explicit unavailable measurements, with regression coverage. Commit `d7071d5`.
 - Runtime readiness now uses the profile's required ROS services. Mission profiles no longer require the unlaunched Mode A service, while service inventory remains visible in health diagnostics.
+## GCS 3.0 flight log rebuild (2026-12-24)
+
+- Removed the previous flight-log implementation and rebuilt the source tree around native PX4 ULog discovery, immutable file downloads, SQLite indexing, task correlation, and a new read-only analysis workspace.
+- Native SITL re-run remains pending because the existing simulation instance is protected by the startup preflight guard.
