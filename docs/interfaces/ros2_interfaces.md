@@ -60,3 +60,8 @@ GCS-2 探索实例通过 `/sky_sentinel/navigation/map_handover`（`std_msgs/msg
 | `/api/archive/report` | POST | 生成 HTML 和 JSON 报告 |
 
 档案记录同时保留 ROS 仿真时间、UTC 和单调接收时间；媒体按内容哈希寻址，重复请求不会产生重复文件。
+
+
+## GCS 2.1 日志分析
+
+本阶段复用现有 Motion、Odometry、IMU、Mission、Exploration、Mapping、Perception 反馈，未新增 ROS 2 控制接口。历史分析使用 Gateway 内部 REST 契约，详见 [ground_station_api.md](ground_station_api.md)。

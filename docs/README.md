@@ -36,6 +36,8 @@
 ## 4. GCS 系列与系统集成
 
 - [GCS 文档入口](gcs/README.md)
+- [GCS 2.1 功能审计](validation/GCS-2.1_function_audit.md)
+- [GCS 2.1 本轮验收](validation/GCS-2.1_acceptance_report.md)
 - [GCS-3 R3 最终验证](validation/GCS-3_R3_final_validation.md)
 - [GCS-4 系统集成验收](validation/GCS-4_acceptance_report.md)
 - [系统架构 GCS-4 基线](architecture/SkySentinel_System_Architecture.md)

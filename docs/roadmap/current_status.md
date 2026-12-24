@@ -1,6 +1,12 @@
 # 当前状态与技术债务
 
-更新时间：2026-12-23（以当前 checkout 与 `skysentinel-dev` 实测为准）
+更新时间：2026-12-24（以当前 checkout 与 `skysentinel-dev` 实测为准）
+
+## GCS 2.1 当前状态
+
+- 已新增真实日志分析、归档、时序曲线、历史回放与诊断中心；实际 Zone C 巡检、Zone A 交接后的两航点任务和 AWS 仓储连续浏览器任务已有证据。
+- 阶段验收为 PARTIAL：Zone A 退避重试交接与同场景巡检、Zone C 切换巡检、AWS 仓储切换及 Flight Log 浏览器全项已通过实测；遗留旧版 `run_tests.sh --tier L3` 与 `--resident` 默认入口未对齐、跨源 rosbag 同步、完整历史规划及媒体联动，以及未授权的 L4 PX4 SITL（NOT RUN）。
+- 详细实测数据、证据路径和缺口见 [GCS 2.1 验收](../validation/GCS-2.1_acceptance_report.md)。
 
 ## 已确认（本轮实测通过）
 

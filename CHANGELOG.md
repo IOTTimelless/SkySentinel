@@ -1,3 +1,9 @@
+## GCS 2.1 Flight Log Center (2026-12-24)
+
+- Added an independent flight-log parser, bounded archive processing, SHA-256 verification, multi-channel time-series analysis and read-only historical playback to the Web Ground Station. Reused SQLite and the existing REST/SSE gateway.
+- Expanded live feedback instruments, receiver-rate measurement, and structured diagnostics; unavailable telemetry remains N/A.
+- Verified historical PX4 ULog, real KINEMATIC Zone A exploration/handover/inspection (with backoff & retry hardening), Zone C switch & T2/T1 inspection, AWS warehouse scene switch, and full browser Flight Log acceptance. Legacy standalone `scripts/run_tests.sh --tier L3` remains misaligned with `--resident` default; L4 PX4 SITL and raw rosbag sync comparison remain NOT RUN. See [GCS 2.1 acceptance](docs/validation/GCS-2.1_acceptance_report.md).
+
 ## Runtime visualization (2026-12-23)
 
 - The resident GCS startup now enables the Gazebo client and RViz2 for each KINEMATIC scene by default. Both viewers use the scene's isolated runtime environment and are owned by its supervisor. Added a shared live visualization configuration and a `--headless` option for non-interactive runs.

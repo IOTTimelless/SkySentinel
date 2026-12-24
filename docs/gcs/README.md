@@ -24,3 +24,18 @@ GCS-0 prototype 是视觉参考，正式运行链路为 `frontend → gateway �
 GCS-3 在 KINEMATIC 范围内补齐了 RGB、视觉识别、媒体归档、人工复核、报告和 SSE 事件流。GCS-4（KINEMATIC 边界）已于 2026-12-23 验证全部 5 个 Mode A 节点干净退出（`0`）并标记为 `PASS`；PX4 SITL、ARM、Offboard 与真机飞行不属于 GCS-4 验收范围。
 
 新增的生命周期与归档保证见 [系统架构](../architecture/SkySentinel_System_Architecture.md) 和 [部署指南](../deployment/SkySentinel_Deployment_Guide.md)。完整逐项状态以 [GCS-4 验收报告](../validation/GCS-4_acceptance_report.md) 及 [验收矩阵](../validation/evidence/gcs4/final_coverage_matrix_20261222.json) 为准。
+
+
+## GCS 2.1
+
+飞行分析工作区使用 Gateway 的真实遥测 JSONL 和历史 PX4 ULog，支持字段选择、时间范围、曲线、轨迹回放、事件、SHA-256 和导出。详细 REST 接口见 [地面站 API](../interfaces/ground_station_api.md)，本轮运行状态见 [GCS 2.1 验收报告](../validation/GCS-2.1_acceptance_report.md)。
+
+已有容器中安装可选 ULog 解析依赖到项目忽略目录（无需系统安装）：
+
+    docker exec -w /workspace/SkySentinel skysentinel-dev python3 -m pip install --no-deps --target .cache/flightlog-deps -r apps/ground_station/gateway/requirements-flight-log.txt
+
+CLI 使用相同的依赖（在容器内运行）：
+
+    PYTHONPATH=.cache/flightlog-deps python3 -m apps.ground_station.gateway.flight_log /path/to/flight.ulg --field 'vehicle_local_position[0].x' --start 0 --end 10 --format csv
+
+JSONL 记录器在场景 Bridge 内工作，正常停止时关闭并索引，常驻 Gateway 停止场景后仍能提供已有档案。当前限制以验收报告为准。

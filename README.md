@@ -9,6 +9,10 @@ SkySentinel 是一套面向工业管廊巡检场景的模块化自主无人机�
 
 ---
 
+## GCS 2.1 飞行数据分析
+
+Web 地面站增加真实 ROS 遥测记录、历史 PX4 ULog 导入、通道曲线、时间范围与轨迹回放、SHA-256 校验以及 CSV/JSON 导出。日志与已有 SQLite 巡检档案关联。参见 [使用说明](docs/gcs/README.md)、[接口](docs/interfaces/ground_station_api.md) 和 [本轮验收边界](docs/validation/GCS-2.1_acceptance_report.md)。
+
 ## 1. 核心能力与自研工程价值
 
 | 领域 | SkySentinel 自研 Overlay 能力 | 复用的 Underlay / 第三方能力 |
