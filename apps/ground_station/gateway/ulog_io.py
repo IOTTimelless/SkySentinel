@@ -451,6 +451,11 @@ class ULogWriter:
         os.fsync(self._stream.fileno())
 
     def _write_info(self, key: str, value: Any) -> None:
+        self.write_info(key, value)
+
+    def write_info(self, key: str, value: Any) -> None:
+        if self._closed or value is None:
+            return
         if isinstance(value, bool):
             key_bytes = f'uint8_t {key}'.encode('ascii')
             val_bytes = struct.pack('<B', int(value))
@@ -546,6 +551,7 @@ def write_telemetry_record(
     ros_time_s: float | None = None,
     mission_id: str | None = None,
     emit_px4_compat: bool = True,
+    emit_event_log: bool = True,
 ) -> None:
     """Encode one SkySentinel telemetry sample into authoritative ss_* ULog topics
     and (optionally) semantically-consistent PX4 standard topics + LOG events.
@@ -682,7 +688,8 @@ def write_telemetry_record(
             _u8(payload.get('handover_pending')),
             _u8(payload.get('termination_reason'), TERMINATION_REASON_CODES),
         ))
-        _write_event_log(writer, ts_us, source, payload, mission_id)
+        if emit_event_log:
+            _write_event_log(writer, ts_us, source, payload, mission_id)
 
     elif source == 'map_handover':
         hover = payload.get('hover_world') or {}
@@ -704,7 +711,8 @@ def write_telemetry_record(
             _u8(payload.get('state'), HANDOVER_STATE_CODES),
             _u8(payload.get('handover_pending')),
         ))
-        _write_event_log(writer, ts_us, source, payload, mission_id)
+        if emit_event_log:
+            _write_event_log(writer, ts_us, source, payload, mission_id)
 
     elif source in ('mission', 'mission_state'):
         state_name = payload.get('mission_state') if source == 'mission' else payload.get('state')
@@ -721,7 +729,8 @@ def write_telemetry_record(
             _u8(payload.get('navigation_only')),
             _u8(payload.get('returned_home')),
         ))
-        _write_event_log(writer, ts_us, source, payload, mission_id)
+        if emit_event_log:
+            _write_event_log(writer, ts_us, source, payload, mission_id)
 
     elif source == 'perception_result':
         writer.write_data('ss_perception', (
@@ -733,7 +742,8 @@ def write_telemetry_record(
             _u8(payload.get('diagnostic_status'), DIAGNOSTIC_STATUS_CODES),
             _u8(payload.get('anomaly_type'), ANOMALY_TYPE_CODES),
         ))
-        _write_event_log(writer, ts_us, source, payload, mission_id)
+        if emit_event_log:
+            _write_event_log(writer, ts_us, source, payload, mission_id)
 
     elif source == 'plan':
         start = payload.get('start') or {}
@@ -764,10 +774,12 @@ def write_telemetry_record(
                         math.nan, math.nan, math.nan,
                         yaw_ned, math.nan,
                     ))
-        _write_event_log(writer, ts_us, source, payload, mission_id)
+        if emit_event_log:
+            _write_event_log(writer, ts_us, source, payload, mission_id)
 
     else:
-        _write_event_log(writer, ts_us, source, payload, mission_id)
+        if emit_event_log:
+            _write_event_log(writer, ts_us, source, payload, mission_id)
 
 
 def _write_event_log(

@@ -12,6 +12,51 @@ loadIrisMesh().then(mesh => map.setIrisMesh(mesh));
 
 const fmt = (v, digits = 3) => Number.isFinite(v) ? v.toFixed(digits) : 'N/A';
 
+function fmtLocalTime(iso, withDate = true) {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const pad = (n, w = 2) => String(n).padStart(w, '0');
+  const hms = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  if (!withDate) return hms;
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${hms}`;
+}
+
+function fmtDuration(sec) {
+  if (!Number.isFinite(sec) || sec < 0) return 'N/A';
+  if (sec < 60) return `${sec.toFixed(1)}s`;
+  const m = Math.floor(sec / 60);
+  const s = (sec - m * 60).toFixed(1);
+  return `${m}分${s}秒`;
+}
+
+function fmtTimeRange(r) {
+  const s = fmtLocalTime(r.started_utc, true);
+  const e = fmtLocalTime(r.ended_utc, false);
+  const dur = r.duration_s != null ? `时长 ${fmtDuration(Number(r.duration_s))}` : null;
+  if (s && e) return [ `${s} ~ ${e}`, dur ].filter(Boolean).join(' · ');
+  if (s) return [ s, dur ].filter(Boolean).join(' · ');
+  return dur || '时间未知';
+}
+
+function fmtMissionBadge(r) {
+  if (Array.isArray(r.missions_detail) && r.missions_detail.length) {
+    return r.missions_detail.map(m => {
+      const pts = Array.isArray(m.target_ids) && m.target_ids.length
+        ? ` [${m.target_ids.length > 4 ? `${m.target_ids[0]}..${m.target_ids.at(-1)}(${m.target_ids.length}点)` : m.target_ids.join(',')}]`
+        : '';
+      return `${m.mission_id.slice(0, 13)}… (${m.status || 'UNKNOWN'})${pts}`;
+    }).join('；');
+  }
+  if (Array.isArray(r.mission_ids) && r.mission_ids.length) {
+    return r.mission_ids.map(id => `${String(id).slice(0, 13)}…`).join(', ');
+  }
+  if (Array.isArray(r.plan_ids) && r.plan_ids.length) {
+    return `航线 ${r.plan_ids.map(id => String(id).slice(0, 12)).join(', ')}`;
+  }
+  return '无关联巡检任务';
+}
+
 async function request(url, options) {
   const response = await fetch(url, options);
   const data = await response.json();
@@ -60,7 +105,8 @@ export function flightLogPage() {
     '<select id="fl-rate"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select>' +
     '<span id="fl-time" class="mono">0 s</span></div>' +
     '<input id="fl-timeline" type="range" min="0" max="0" step="0.01" value="0">' +
-    '<div id="fl-events"></div></div></div></section></section>'
+    '<div class="muted" id="fl-events-title" style="margin-top:8px;font-weight:600">运行事件时间轴</div>' +
+    '<div id="fl-events" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;max-height:180px;overflow-y:auto"></div></div></div></section></section>'
   );
 }
 
@@ -93,45 +139,88 @@ async function refresh() {
     logs = (await request(api)).logs;
     if (!el('fl-list')) return;
     el('fl-list').innerHTML = logs.map(r => {
-      const tag = r.source === 'PX4_ULOG' ? 'PX4 ULog' : (r.source === 'SKYSENTINEL_ULOG' ? 'SkySentinel ULog' : r.source);
+      const title = r.display_title || r.name || r.id;
+      const timeLine = fmtTimeRange(r);
+      const tag = r.source === 'PX4_ULOG' ? 'PX4 ULog' : 'SkySentinel ULog';
+      const prof = r.profile_label_zh || r.profile || '未关联场景';
+      const mTag = (r.mission_ids?.length)
+        ? `任务 ${String(r.mission_ids[0]).slice(0, 13)}…`
+        : (r.plan_ids?.length ? `航线 ${String(r.plan_ids[0]).slice(0, 10)}` : '无关联任务');
+      const evTag = r.event_count != null ? `${r.event_count} 事件` : null;
       const flags = [];
-      if (r.truncated) flags.push('尾部截断已恢复');
+      if (r.truncated) flags.push('尾部恢复');
       if (r.dropout_count) flags.push(`丢包×${r.dropout_count}`);
-      if (r.migrated_from_jsonl) flags.push('已迁移');
-      const sub = [tag, r.status, r.profile || '未关联场景', `${((r.size_bytes || 0) / 1024).toFixed(1)} KiB`, ...flags].join(' · ');
-      return `<button class="fl-log-row btn" data-log="${escapeHtml(r.id)}"><strong>${escapeHtml(r.name)}</strong><small>${escapeHtml(sub)}</small></button>`;
+      const sub = [prof, mTag, evTag, `${((r.size_bytes || 0) / 1024).toFixed(1)} KiB`, tag, r.status, ...flags].filter(Boolean).join(' · ');
+      const activeCls = selected && selected.id === r.id ? ' active' : '';
+      return (
+        `<button class="fl-log-row btn${activeCls}" data-log="${escapeHtml(r.id)}" style="text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:2px">` +
+        `<strong>${escapeHtml(title)}</strong>` +
+        `<small class="mono">${escapeHtml(timeLine)}</small>` +
+        `<small class="muted">${escapeHtml(sub)}</small>` +
+        `</button>`
+      );
     }).join('') || '<p class="muted">暂无日志</p>';
     el('fl-list').querySelectorAll('[data-log]').forEach(b => { b.onclick = () => choose(b.dataset.log); });
-    if (selected) choose(selected.id);
+    if (selected && logs.some(x => x.id === selected.id)) {
+      choose(selected.id, false);
+    } else if (!selected && logs.length) {
+      const firstReady = logs.find(x => x.status === 'READY') || logs[0];
+      if (firstReady) choose(firstReady.id, true);
+    }
   } catch (e) {
     message(e.message);
   }
 }
 
-function choose(id) {
+function choose(id, autoLoad = true) {
   selected = logs.find(r => r.id === id);
   result = null;
   clearInterval(timer);
   timer = null;
   version++;
+  if (el('fl-list')) {
+    el('fl-list').querySelectorAll('[data-log]').forEach(b => {
+      b.classList.toggle('active', b.dataset.log === id);
+    });
+  }
   if (!selected || !el('fl-meta')) return;
   const r = selected;
-  const parts = [
-    `格式: ${r.format || 'ULOG'}`,
-    `来源: ${r.source}`,
+  const startStr = fmtLocalTime(r.started_utc, true) || '未知';
+  const endStr = fmtLocalTime(r.ended_utc, true) || '未知';
+  const missionSummary = (Array.isArray(r.missions_detail) && r.missions_detail.length)
+    ? r.missions_detail.map(m => {
+        const targets = Array.isArray(m.target_ids) && m.target_ids.length ? ` [目标: ${m.target_ids.join(', ')}]` : '';
+        return `${m.mission_id} (${m.status || 'UNKNOWN'})${targets}`;
+      }).join('；')
+    : fmtMissionBadge(r);
+  const line1 = [
+    `运行时间: ${startStr} ~ ${endStr}`,
+    r.duration_s != null ? `持续时长: ${fmtDuration(Number(r.duration_s))} (${fmt(r.duration_s, 2)} s)` : null,
+    `场景: ${r.profile_label_zh || r.profile || '未关联场景'}`,
+    r.event_count != null ? `运行事件: ${r.event_count} 条` : null,
+  ].filter(Boolean).join(' · ');
+  const line2 = [
+    `关联任务: ${missionSummary}`,
+    `文件名: ${r.name || r.filename || r.id}`,
+  ].filter(Boolean).join(' · ');
+  const line3 = [
+    `格式: ${r.format || 'ULOG'} (${r.source})`,
     `状态: ${r.status}`,
     r.frame_convention ? `坐标系: ${r.frame_convention}` : null,
     r.time_domain ? `时间域: ${r.time_domain}` : null,
     r.motion_backend ? `后端: ${r.motion_backend}` : null,
-    r.duration_s != null ? `时长: ${fmt(r.duration_s, 2)} s` : null,
-    r.size_bytes != null ? `${(r.size_bytes / 1024).toFixed(1)} KiB` : null,
-    `完整性: ${r.sha256 ? r.sha256.slice(0, 12) + '…' : 'N/A'}`,
+    r.size_bytes != null ? `体积: ${(r.size_bytes / 1024).toFixed(1)} KiB` : null,
+    `SHA-256: ${r.sha256 ? r.sha256.slice(0, 12) + '…' : 'N/A'}`,
     r.truncated ? '恢复状态: 尾部截断已安全截断' : null,
     r.dropout_count ? `Dropout: ${r.dropout_count}` : null,
-    r.mission_ids?.length ? `任务: ${r.mission_ids.join(', ')}` : null,
     r.error || null,
-  ].filter(Boolean);
-  el('fl-meta').textContent = parts.join(' · ');
+  ].filter(Boolean).join(' · ');
+  el('fl-meta').innerHTML = (
+    `<div><strong>${escapeHtml(r.display_title || r.name || r.id)}</strong></div>` +
+    `<div class="mono">${escapeHtml(line1)}</div>` +
+    `<div>${escapeHtml(line2)}</div>` +
+    `<div class="muted">${escapeHtml(line3)}</div>`
+  );
   if (el('fl-field-search')) el('fl-field-search').value = '';
   renderFieldOptions('');
   el('fl-start').value = 0;
@@ -141,10 +230,17 @@ function choose(id) {
   el('fl-raw').hidden = false;
   el('fl-charts').replaceChildren();
   el('fl-events').replaceChildren();
+  if (el('fl-events-title')) {
+    el('fl-events-title').textContent = `运行事件时间轴${r.event_count != null ? `（共 ${r.event_count} 条）` : ''}`;
+  }
   el('fl-overlay-wrap').hidden = true;
   el('fl-csv').hidden = el('fl-json').hidden = true;
   map.center = null;
-  message(r.error || '选择通道与时间范围后点击“分析”，或直接导出原始 .ulg 文件');
+  if (r.status === 'READY' && autoLoad && el('fl-fields')?.selectedOptions?.length) {
+    load();
+  } else {
+    message(r.error || '选择通道与时间范围后点击“分析”，或直接导出原始 .ulg 文件');
+  }
 }
 
 function buildUrl(fields, limit = 2000) {
@@ -184,9 +280,15 @@ async function load() {
       const meta = [c.unit || '单位未定义', c.frame_id || '坐标系未定义', rate, `${c.samples} samples`, c.downsampled ? '显示已降采样' : '完整点集'].join(' · ');
       return `<div class="fl-channel"><strong>${escapeHtml(c.name)}</strong> <small>${escapeHtml(meta)}</small><canvas data-chart="${i}" width="800" height="140"></canvas><small id="fl-stat-${i}"></small></div>`;
     }).join('');
-    el('fl-events').innerHTML = data.events.map(e =>
-      `<button class="btn btn-sm" data-time="${e.time_s}">${fmt(e.time_s)}s ${escapeHtml(e.source)}</button>`
-    ).join('');
+    if (el('fl-events-title')) {
+      el('fl-events-title').textContent = `运行事件时间轴（当前区间 ${data.events.length} 条 · 点击跳转对应时刻）`;
+    }
+    el('fl-events').innerHTML = data.events.length
+      ? data.events.map(e => {
+          const label = e.summary || e.source;
+          return `<button class="btn btn-sm" data-time="${e.time_s}" title="${escapeHtml(JSON.stringify(e.payload || {}))}"><span class="mono">[${fmt(e.time_s, 2)}s]</span> ${escapeHtml(label)}</button>`;
+        }).join('')
+      : '<small class="muted">当前时间区间内无离散运行事件</small>';
     el('fl-events').querySelectorAll('[data-time]').forEach(b => { b.onclick = () => seek(Number(b.dataset.time)); });
     el('fl-charts').querySelectorAll('canvas').forEach(bindChart);
     const overlayCanvas = el('fl-overlay-chart');

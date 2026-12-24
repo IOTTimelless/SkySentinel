@@ -14,6 +14,7 @@ from collections import Counter
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 import shutil
 import sys
@@ -156,8 +157,20 @@ def main() -> int:
     logs = FlightLogs(archive, auto_recover=False)
     try:
         rows = archive.list_flight_logs()
+        known_by_file = {str(r.get('filename', '')): r for r in rows}
         jsonl_rows = [r for r in rows if str(r.get('filename', '')).endswith('.jsonl')]
-        print(f'Found {len(jsonl_rows)} archived JSONL logs in {archive_root}')
+        for orphan_jsonl in sorted(flight_dir.glob('*.jsonl')):
+            if orphan_jsonl.name not in known_by_file:
+                jsonl_rows.append({
+                    'id': orphan_jsonl.stem,
+                    'filename': orphan_jsonl.name,
+                    'name': f'recovered-{orphan_jsonl.stem}.ulg',
+                    'run_id': None,
+                    'profile': None,
+                    'motion_backend': 'KINEMATIC',
+                    'mission_ids': [],
+                })
+        print(f'Found {len(jsonl_rows)} JSONL logs to migrate in {archive_root}')
         if not jsonl_rows:
             return 0
         if not args.dry_run:
@@ -172,10 +185,17 @@ def main() -> int:
                 continue
             lock_path = jsonl_path.with_suffix('.jsonl.lock')
             if lock_path.is_file():
-                print(f'SKIP locked (active or orphan): {jsonl_path.name}')
-                continue
+                try:
+                    pid = int(lock_path.read_text(encoding='utf-8').strip())
+                    os.kill(pid, 0)
+                    print(f'SKIP locked (active pid={pid}): {jsonl_path.name}')
+                    continue
+                except (ValueError, OSError):
+                    lock_path.unlink(missing_ok=True)
             ulg_name = f'{log_id}.ulg'
             ulg_path = flight_dir / ulg_name
+            if ulg_path.exists():
+                ulg_path.unlink()
             backup_path = backup_dir / jsonl_path.name
             t0 = time.monotonic()
             if args.dry_run:
@@ -187,7 +207,7 @@ def main() -> int:
             stats = _convert_file(jsonl_path, ulg_path, row)
             dt = time.monotonic() - t0
             new_name = (Path(row.get('name') or ulg_name).stem or log_id) + '.ulg'
-            logs.register(
+            reg = logs.register(
                 ulg_path,
                 log_id,
                 new_name,
@@ -202,6 +222,8 @@ def main() -> int:
                 migration_skipped_lines=stats['skipped_lines'],
                 migration_max_pos_err_m=stats['max_pos_err_m'],
             )
+            if reg.get('status') == 'READY' and backup_path.is_file():
+                jsonl_path.unlink(missing_ok=True)
             total_jsonl += stats['jsonl_size']
             total_ulg += stats['ulg_size']
             ratio = (stats['ulg_size'] / stats['jsonl_size'] * 100.0) if stats['jsonl_size'] else 0.0

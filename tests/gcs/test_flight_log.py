@@ -224,3 +224,91 @@ def test_orphan_ulog_recovery_skips_active_and_handles_truncated_tail(tmp_path):
     assert active_lock.exists()
     active_lock.unlink(missing_ok=True)
     archive.close()
+
+
+def test_live_mission_and_route_segmentation_without_sim_stop(tmp_path):
+    archive = ArchiveStore(tmp_path)
+    logs = FlightLogs(archive)
+    notified = []
+    recorder = TelemetryRecorder(
+        logs, 'sess-live', 'aws_warehouse', 'KINEMATIC',
+        on_segment_registered=lambda row: notified.append(row['id']),
+    )
+
+    # 1. Idle hover preamble (>= 3s) before any task starts -> should not pollute mission segment.
+    for i in range(5):
+        recorder.record(
+            'motion',
+            {'received_monotonic': 100.0 + i * 1.0, 'ros_time': float(i)},
+            {'world_pose': {'x': 0.0, 'y': 0.0, 'z': 2.0}, 'motion_state': 'READY_HOVER'},
+        )
+
+    # 2. Start an inspection mission -> immediately opens dedicated mission segment.
+    mid = 'gcs2_test_mission_01'
+    archive.upsert_mission(mid, status='RUNNING', source_mode='KINEMATIC', metadata={'target_ids': ['PT1', 'PT2']})
+    recorder.begin_activity(
+        'inspection', mid, '自动巡检 · PT1, PT2',
+        mission_id=mid, summary='巡检任务启动 · PT1, PT2',
+    )
+    # Periodic identical mission_state heartbeats should collapse into 1 event while keeping all numeric samples.
+    for i in range(6):
+        t = 110.0 + i * 0.5
+        recorder.record(
+            'motion',
+            {'received_monotonic': t, 'ros_time': 10.0 + i * 0.5},
+            {'world_pose': {'x': float(i), 'y': 1.0, 'z': 2.0}, 'motion_state': 'EXECUTING_PATH'},
+            mid,
+        )
+        recorder.record(
+            'mission_state',
+            {'received_monotonic': t, 'ros_time': 10.0 + i * 0.5},
+            {'mission_id': mid, 'state': 'INSPECTING', 'active': True, 'outcomes': {'PT1': {'state': 'PENDING'}}},
+            mid,
+        )
+    recorder.record(
+        'mission_state',
+        {'received_monotonic': 113.5, 'ros_time': 13.5},
+        {'mission_id': mid, 'state': 'COMPLETED', 'active': False, 'returned_home': True, 'outcomes': {'PT1': {'state': 'ARRIVED'}, 'PT2': {'state': 'ARRIVED'}}},
+        mid,
+    )
+    archive.finish_mission(mid, 'COMPLETED', ros_time=13.5)
+    recorder.end_activity(mid, status='COMPLETED', mission_id=mid, summary='巡检任务结束 · COMPLETED')
+    assert recorder.flush_segments()
+
+    # Without stopping simulation (recorder.close() NOT called yet!), the mission log is already READY in SQLite!
+    listed = logs.list()
+    assert len(listed) == 1
+    m_row = listed[0]
+    assert m_row['status'] == 'READY'
+    assert m_row['mission_ids'] == [mid]
+    assert m_row['missions_detail'][0]['target_ids'] == ['PT1', 'PT2']
+    assert m_row['missions_detail'][0]['status'] == 'COMPLETED'
+    assert m_row['started_utc'] and m_row['ended_utc']
+    assert '自动巡检' in m_row['display_title']
+    assert len(notified) == 1
+
+    series = logs.series(m_row['id'], ['ss_mission[0].active', 'ss_motion[0].x'], 0, 20, limit=0)
+    # All 7 ss_mission numeric samples preserved without dropping, while duplicate event logs collapsed!
+    assert series['channels'][0]['samples'] == 7
+    assert series['channels'][1]['samples'] == 6
+    summaries = [e['summary'] for e in series['events']]
+    assert any('巡检任务启动' in s for s in summaries)
+    assert any('巡检任务结束' in s for s in summaries)
+    assert len(series['events']) <= 6
+
+    # 3. Trailing static hover + residual terminal mission_state broadcasts after mission completion
+    # must NOT pollute the idle segment or create an empty duplicate log on close().
+    recorder.record(
+        'mission_state',
+        {'received_monotonic': 118.0, 'ros_time': 18.0},
+        {'mission_id': mid, 'state': 'COMPLETED', 'active': False},
+        mid,
+    )
+    recorder.record(
+        'motion',
+        {'received_monotonic': 120.0, 'ros_time': 20.0},
+        {'world_pose': {'x': 5.0, 'y': 1.0, 'z': 2.0}, 'motion_state': 'READY_HOVER'},
+    )
+    recorder.close()
+    assert len(logs.list()) == 1
+    archive.close()

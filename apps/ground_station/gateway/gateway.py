@@ -350,10 +350,16 @@ def record(key,topic,msg,payload,typ):
   }
   if flight_recorder is not None and isinstance(payload, dict) and key in ('motion', 'odom', 'imu', 'gt_pose', 'lio_world', 'mission', 'mission_state', 'map_handover', 'exploration', 'perception_result'):
    mission_id = payload.get('mission_id')
-   active_mission = state.get('mission_state') or {}
-   if not mission_id and key not in ('perception_result', 'mission', 'mission_state') and active_mission.get('active'):
-    mission_id = active_mission.get('mission_id')
-   flight_recorder.record(key, state['sources'][key], payload, mission_id)
+   done_mids = getattr(bridge, '_logged_terminal_missions', set()) if bridge is not None else set()
+   if key in ('mission', 'mission_state') and mission_id in done_mids:
+    pass
+   else:
+    active_mission = state.get('mission_state') or {}
+    if not mission_id and key not in ('perception_result', 'mission', 'mission_state') and active_mission.get('active'):
+     mission_id = active_mission.get('mission_id')
+    if mission_id in done_mids and key != 'perception_result':
+     mission_id = None
+    flight_recorder.record(key, state['sources'][key], payload, mission_id)
 class GatewayNode(BaseNode):
  def __init__(self):
   if not ROS:
@@ -401,6 +407,9 @@ class GatewayNode(BaseNode):
   self.commands = {}
   self.kinematic_cfg = cfg
   self.mission_future = None
+  self._logged_terminal_missions = set()
+  self._active_route_goal = None
+  self._active_exploration_logged = False
   self.recorder = MediaRecorder()
   self.home = None
   if configured_home := os.environ.get('GCS_HOME_WORLD'):
@@ -462,6 +471,19 @@ class GatewayNode(BaseNode):
   }, 'sky_sentinel_msgs/msg/NavigationMapSlice')
  def motion(self,m):
   p={k:getattr(m,k) for k in ('backend_mode','motion_state','abort_phase','armed','offboard_active','landed','failsafe','ekf_ev_active','health_ok','active_goal_id','active_path_revision','active_waypoint_index','total_waypoints','goal_status','distance_to_goal_m','yaw_error_rad','detail')}; q=m.world_pose.position; p['world_pose']={'x':q.x,'y':q.y,'z':q.z}; p['orientation']={k:getattr(m.world_pose.orientation,k) for k in ('x','y','z','w')}; v=m.velocity_world; p['velocity']={'x':v.x,'y':v.y,'z':v.z}; p['attitude']=angles(tuple(p['orientation'][k] for k in ('x','y','z','w'))); p['horizontal_speed']=math.hypot(v.x,v.y); record('motion','/sky_sentinel/motion/status',m,p,'sky_sentinel_msgs/msg/MotionStatus')
+  route = self._active_route_goal
+  if route is not None and flight_recorder is not None:
+   gid = route['goal_id']
+   m_st = str(p.get('motion_state') or '')
+   g_st = str(p.get('goal_status') or '').upper()
+   if p.get('active_goal_id') == gid or m_st in ('EXECUTING_PATH', 'PAUSED'):
+    route['started'] = True
+   terminal_goal = p.get('active_goal_id') == gid and g_st in ('SUCCEEDED', 'FAILED', 'CANCELLED', 'ABORTED')
+   returned_idle = route.get('started') and m_st in ('READY_HOVER', 'LANDED', 'ABORTING', 'FAILSAFE') and p.get('active_goal_id') != gid
+   if terminal_goal or returned_idle:
+    self._active_route_goal = None
+    final_st = g_st if g_st in ('SUCCEEDED', 'FAILED', 'CANCELLED', 'ABORTED') else ('SUCCEEDED' if m_st == 'READY_HOVER' else m_st)
+    flight_recorder.end_activity(gid, status=final_st, summary=f'航线飞行结束 · {route["label"]} · {final_st}')
   if m.header.frame_id == 'world':
    with lock:
     track = state.setdefault('world_trajectory', [])
@@ -519,17 +541,35 @@ class GatewayNode(BaseNode):
    'angular_velocity': {'x': angular.x, 'y': angular.y, 'z': angular.z},
    'orientation': {'x': m.orientation.x, 'y': m.orientation.y, 'z': m.orientation.z, 'w': m.orientation.w},
   }, 'sensor_msgs/msg/Imu')
+ def _finalize_mission_log(self, mission_id, terminal):
+  if not mission_id:
+   return
+  if archive is not None:
+   archive.finish_mission(mission_id, terminal, ros_time=snapshot().get('clock'))
+  if flight_recorder is not None and mission_id not in self._logged_terminal_missions:
+   self._logged_terminal_missions.add(mission_id)
+   flight_recorder.end_activity(
+    mission_id,
+    status=terminal,
+    mission_id=mission_id,
+    summary=f'巡检任务结束 · {terminal}',
+   )
  def mission_msg(self,m):
   payload = {'mission_id':m.mission_id,'mission_state':m.mission_state,'total_devices':m.total_devices,'completed_devices':m.completed_devices,'abnormal_devices':m.abnormal_devices,'failed_devices':m.failed_devices,'skipped_devices':m.skipped_devices,'report_markdown_path':m.report_markdown_path}
   record('mission','/sky_sentinel/mission/summary',m,payload,'sky_sentinel_msgs/msg/MissionSummary')
-  if archive is not None and m.mission_id:
+  if m.mission_id:
    terminal = str(m.mission_state).upper()
    if terminal in ('COMPLETED', 'PARTIAL', 'FAILED', 'ABORTED', 'CANCELLED'):
-    archive.finish_mission(m.mission_id, terminal, ros_time=snapshot().get('clock'))
+    self._finalize_mission_log(m.mission_id, terminal)
  def mission_state(self,m):
   try: payload=json.loads(m.data)
   except (TypeError,json.JSONDecodeError): payload={'raw':m.data}
   record('mission_state','/sky_sentinel/mission/state',m,payload,'std_msgs/msg/String')
+  if isinstance(payload, dict) and payload.get('mission_id'):
+   mid = str(payload['mission_id'])
+   terminal = str(payload.get('state') or '').upper()
+   if terminal in ('COMPLETED', 'PARTIAL', 'FAILED', 'ABORTED', 'CANCELLED') and not payload.get('active', False):
+    self._finalize_mission_log(mid, terminal)
  def perception_result(self, m):
   """Persist typed perception feedback; the message remains the inference source."""
   payload = {
@@ -597,6 +637,12 @@ class GatewayNode(BaseNode):
   try: payload=json.loads(m.data)
   except json.JSONDecodeError: return
   record('map_handover','/sky_sentinel/navigation/map_handover',m,payload,'std_msgs/msg/String')
+  if self._active_exploration_logged and isinstance(payload, dict) and not payload.get('handover_pending'):
+   st = str(payload.get('state') or '').upper()
+   if st in ('READY', 'FAILED'):
+    self._active_exploration_logged = False
+    if flight_recorder is not None:
+     flight_recorder.end_activity('exploration', status=st, summary=f'自主探索与地图交接结束 · {st}')
  def exploration(self,m):
   try: payload=json.loads(m.data)
   except (TypeError,json.JSONDecodeError): payload={'raw':m.data}
@@ -668,7 +714,14 @@ class GatewayNode(BaseNode):
    req.reason = 'GCS-2 ' + request_id
    self.commands[request_id] = decision.command
    self.pending_plan = None
-   return {'request_id': request_id, **self._wait(self.command_client, req)}
+   res = {'request_id': request_id, **self._wait(self.command_client, req)}
+   if flight_recorder is not None and res.get('accepted', True):
+    flight_recorder.record_event('control_event', f'飞行控制指令 · {decision.command}', {'action': decision.command, 'request_id': request_id})
+    if decision.command == 'CANCEL_PATH' and self._active_route_goal is not None:
+     route = self._active_route_goal
+     self._active_route_goal = None
+     flight_recorder.end_activity(route['goal_id'], status='CANCELLED', summary=f'航线飞行已取消 · {route["label"]}')
+   return res
 
  def path(self, payload):
   if set(payload) != {'plan_id'} or not isinstance(payload['plan_id'], str):
@@ -706,7 +759,20 @@ class GatewayNode(BaseNode):
    req.settle_time_s = 0.5
    req.timeout_s = 120.0
    self.pending_plan = None
-   return {'plan_id': req.goal_id, **self._wait(self.path_client, req)}
+   res = {'plan_id': req.goal_id, **self._wait(self.path_client, req)}
+   if flight_recorder is not None and res.get('accepted', True):
+    n_targets = len(plan.get('targets') or [])
+    length_m = float(route.get('length_m') or 0.0)
+    label = f'航线飞行 · {n_targets} 航点 ({length_m:.1f}m)'
+    self._active_route_goal = {'goal_id': req.goal_id, 'label': label, 'started': False}
+    flight_recorder.begin_activity(
+     'route', req.goal_id, label,
+     plan_id=req.goal_id,
+     summary=f'航线飞行启动 · {n_targets} 航点 · {length_m:.1f} m',
+     payload={'plan_id': req.goal_id, 'target_count': n_targets, 'length_m': length_m},
+    )
+    flight_recorder.record('plan', {'received_monotonic': time.monotonic(), 'frame_id': 'world'}, dict(route, start=start))
+   return res
 
  def mission_control(self, payload):
   with self.control_lock:
@@ -725,7 +791,12 @@ class GatewayNode(BaseNode):
    req.command = command
    if command != 'START':
     self.commands[request_id] = command
-    return {'request_id': request_id, **self._wait(self.mission_client, req)}
+    active_mid = ((snapshot().get('mission_state') or {}).get('mission_id')
+                  or (snapshot().get('mission_request') or {}).get('mission_id'))
+    res = {'request_id': request_id, **self._wait(self.mission_client, req)}
+    if flight_recorder is not None:
+     flight_recorder.record_event('control_event', f'巡检任务控制 · {command}', {'action': command, 'request_id': request_id}, mission_id=active_mid)
+    return res
    if motion['motion_state'] != 'READY_HOVER':
     raise ControlRejection('mission cannot start unless Motion is in READY_HOVER')
    if self.mission_future is not None and not self.mission_future.done():
@@ -803,12 +874,23 @@ class GatewayNode(BaseNode):
    with lock:
     state['mission_request'] = {'request_id': request_id, 'mission_id': req.mission_id,
                                 'state': 'AWAITING_ROBOT_RESPONSE'}
+   if flight_recorder is not None:
+    t_desc = f'{wanted[0]}..{wanted[-1]} ({len(wanted)}点)' if len(wanted) > 4 else ', '.join(wanted)
+    label = f'自动巡检 · {t_desc}'
+    flight_recorder.begin_activity(
+     'inspection', req.mission_id, label,
+     mission_id=req.mission_id,
+     summary=f'巡检任务启动 · {t_desc}',
+     payload={'target_ids': wanted, 'request_id': request_id},
+    )
    self.mission_future = self.mission_client.call_async(req)
    self.mission_future.add_done_callback(self._mission_done)
    return {'pending': True, 'request_id': request_id, 'mission_id': req.mission_id,
            'message': 'Mission request sent; waiting for robot response'}
 
  def _mission_done(self, future):
+  rejected_mid = None
+  rejected_status = None
   with lock:
    mission_id = (state.get('mission_request') or {}).get('mission_id')
    try:
@@ -821,10 +903,15 @@ class GatewayNode(BaseNode):
       archive.promote_mission_running(mission_id)
      else:
       archive.finish_mission(mission_id, 'FAILED', ros_time=snapshot().get('clock'))
+      rejected_mid, rejected_status = mission_id, 'FAILED'
    except Exception:
     state['mission_request']['state'] = 'RESULT_UNKNOWN'
     if archive is not None and mission_id:
      archive.finish_mission(mission_id, 'RESULT_UNKNOWN', ros_time=snapshot().get('clock'))
+     rejected_mid, rejected_status = mission_id, 'RESULT_UNKNOWN'
+  if rejected_mid and flight_recorder is not None and rejected_mid not in self._logged_terminal_missions:
+   self._logged_terminal_missions.add(rejected_mid)
+   flight_recorder.end_activity(rejected_mid, status=rejected_status, mission_id=rejected_mid, summary=f'巡检任务未通过启动校验 · {rejected_status}')
  @staticmethod
  def _pose(point):
   if not isinstance(point, dict):
@@ -903,7 +990,12 @@ class GatewayNode(BaseNode):
     result = self._wait(self.explore_client, req, timeout=4.0)
     hold = MotionCommand.Request()
     hold.command = 'DISABLE_EXTERNAL_TRAJ'
-    return {**result, 'motion_release': self._wait(self.command_client, hold)}
+    out = {**result, 'motion_release': self._wait(self.command_client, hold)}
+    if self._active_exploration_logged:
+     self._active_exploration_logged = False
+     if flight_recorder is not None:
+      flight_recorder.end_activity('exploration', status='CANCELLED', summary='自主探索已手动取消')
+    return out
    if command != 'START':
     raise ValueError('unsupported exploration command')
    publishers = self.get_publishers_info_by_topic('/planning/pos_cmd')
@@ -933,6 +1025,12 @@ class GatewayNode(BaseNode):
     disable = MotionCommand.Request()
     disable.command = 'DISABLE_EXTERNAL_TRAJ'
     self._wait(self.command_client, disable)
+   else:
+    self._active_exploration_logged = True
+    if flight_recorder is not None:
+     prof = os.getenv('GCS_PROFILE') or ''
+     prof_zh = next((p['label_zh'] for p in DEFAULT_ALLOWED_PROFILES if p['id'] == prof), prof or '当前场景')
+     flight_recorder.begin_activity('exploration', 'exploration', f'自主探索 · {prof_zh}', summary=f'自主探索启动 · {prof_zh}')
    return result
  def _latest_camera(self):
   with lock:
@@ -1389,7 +1487,7 @@ class Handler(BaseHTTPRequestHandler):
     return self.send_json({'logs': flight_logs.list()})
    log_id = parts[2]
    if len(parts) == 3:
-    return self.send_json(archive.flight_log(log_id))
+    return self.send_json(flight_logs.get(log_id))
    if len(parts) != 4:
     raise KeyError(log_id)
    if parts[3] == 'verify':
@@ -1594,7 +1692,10 @@ def main(argv=None):
  port = int(args.bridge_port or os.environ.get('GCS_BRIDGE_PORT') or os.environ.get('GCS_PORT', '8765'))
  init_archive()
  if flight_logs is not None:
-  flight_recorder = TelemetryRecorder(flight_logs, SESSION_ID or uuid.uuid4().hex, os.getenv('GCS_PROFILE'), MODE)
+  flight_recorder = TelemetryRecorder(
+   flight_logs, SESSION_ID or uuid.uuid4().hex, os.getenv('GCS_PROFILE'), MODE,
+   on_segment_registered=lambda _row: _notify_sse(),
+  )
  rclpy.init(); node=GatewayNode(); bridge=node; server=ThreadingHTTPServer((host,port),Handler); threading.Thread(target=server.serve_forever,daemon=True).start()
  print(f'GCS {ROLE} gateway listening http://{host}:{port} mode={MODE} ros={ROS} session={SESSION_ID}', flush=True)
  try:rclpy.spin(node)
