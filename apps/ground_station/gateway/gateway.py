@@ -1475,6 +1475,7 @@ def main(argv=None):
  if ROLE == 'resident':
   port = int(os.environ.get('GCS_PORT', '8769'))
   init_archive()
+  init_px4_ulog_store()
   reset_live_state('')
   _load_runtime_manager(REPO_ROOT)
   server = ThreadingHTTPServer((host, port), Handler)
