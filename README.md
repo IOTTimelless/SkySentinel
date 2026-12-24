@@ -9,10 +9,6 @@ SkySentinel 是一套面向工业管廊巡检场景的模块化自主无人机�
 
 ---
 
-## GCS 2.2 飞行数据分析（ULog 标准化）
-
-Web 地面站全面淘汰在线 JSONL，统一采用纯 Python **PX4 ULog v1 二进制格式（`.ulg`）** 直接录制、归档、导入与分析：支持 **`96 MiB` 自动分卷**、**巡检/航线/探索活动即时分段封存归档**（无需停仿真即可见日志）、中文去重事件时间轴、多变量归一化对比、三维轨迹回放、SHA-256 校验以及完整精度 CSV/JSON/ULog 导出（`limit=0`）。参见 [GCS 使用说明](docs/gcs/README.md)、[地面站 API](docs/interfaces/ground_station_api.md) 与 [当前状态](docs/roadmap/current_status.md)。
-
 ## 1. 核心能力与自研工程价值
 
 | 领域 | SkySentinel 自研 Overlay 能力 | 复用的 Underlay / 第三方能力 |

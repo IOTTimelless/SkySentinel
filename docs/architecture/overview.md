@@ -100,8 +100,3 @@ GCS-3 已在 KINEMATIC 范围内完成浏览器监控、T2→T1 自动巡检、�
 ### GCS-3 载荷与档案边界
 
 GCS-3 在 `apps/ground_station/gateway/archive_store.py` 提供 SQLite + 内容寻址媒体档案。Gateway 从真实 `/drone/camera/image_raw` 读取新鲜帧，拍照或录像后写入 `MissionRecord`、`InspectionRecord`、`MediaAsset`、`DetectionResult`、`ReviewRecord` 和 `EventRecord`。Gateway 可调用既有 `/sky_sentinel/perception/inspect_device`，但不把期望设备 ID 当作检测结果，也不将 Ground Truth 送入推理。载荷接口与 Motion 控制隔离；当前实时 Gazebo 录像、断流恢复和重启恢复仍需按 GCS-3 报告重新实测。
-
-
-## GCS 2.2 飞行数据分析路径（ULog 标准化）
-
-场景 Bridge 的真实 ROS 回调将遥测投递到有界写入队列，由 `TelemetryRecorder` 经纯 Python `ulog_io.ULogWriter` **直接异步写入标准 PX4 ULog v1 二进制文件（`.ulg`）**，各数据源按独立原始频率落盘（零重采样），并在关闭或崩溃恢复（`.ulg.lock` PID 校验与尾部截断容错）后注册 SHA-256 索引至既有 `ArchiveStore`。SkySentinel 特有数据采用 `ss_*` 双精度主题（原生 ENU/FLU），兼容视图输出语义诚实的 PX4 标准主题（ENU→NED / FLU→FRD，标记 `ss_synthetic_px4_topics=1`，缺失填 `NaN`），离散事件写入 ULog `'L'` 记录；在线链路已彻底移除 JSONL 记录与解析。Frontend 仅消费 `.ulg` 归档数据，支持字段搜索、多变量叠加、完整精度 CSV/JSON/ULog 导出、统计/RMSE 与三维轨迹回放，处理完全独立于控制链路，参见 [GCS API](../interfaces/ground_station_api.md)。
