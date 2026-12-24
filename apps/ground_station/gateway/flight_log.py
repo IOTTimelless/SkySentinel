@@ -334,7 +334,12 @@ def _is_skysentinel_ulog(info: dict[str, Any]) -> bool:
     )
 
 
-def extract_with_meta(path: Path, *, allow_truncated_tail: bool = False):
+def extract_with_meta(
+    path: Path,
+    *,
+    allow_truncated_tail: bool = False,
+    topic_filter: set[str] | None = None,
+):
     """Parse a `.ulg` file and return channels, events, timing, and ULog metadata."""
     path = Path(path)
     if path.stat().st_size > MAX_BYTES:
@@ -342,7 +347,7 @@ def extract_with_meta(path: Path, *, allow_truncated_tail: bool = False):
     if path.suffix.lower() != '.ulg':
         raise ValueError(f'only .ulg format is supported (got {path.suffix or "none"})')
 
-    parsed = read_ulog(path, allow_truncated_tail=allow_truncated_tail)
+    parsed = read_ulog(path, topic_filter=topic_filter, allow_truncated_tail=allow_truncated_tail)
     is_ss = _is_skysentinel_ulog(parsed.info)
     if not parsed.datasets and not parsed.logged_messages:
         raise ValueError('corrupt or empty ULog')
@@ -730,8 +735,11 @@ class FlightLogs:
             row = self.archive.flight_log(log_id)
             if row['status'] != 'READY' or not self.verify(log_id):
                 raise ValueError('log failed parsing or integrity check')
-            channels, events, _, domain, duration = extract(
-                self.raw(log_id), allow_truncated_tail=bool(row.get('recovered'))
+            requested_topics = {f.split('[', 1)[0].split('.', 1)[0] for f in fields if f}
+            channels, events, _, domain, duration, _ = extract_with_meta(
+                self.raw(log_id),
+                allow_truncated_tail=bool(row.get('recovered')),
+                topic_filter=requested_topics or None,
             )
             end = duration if end is None else end
             result = select_series(channels, fields, start, end, limit)
@@ -937,6 +945,9 @@ class TelemetryRecorder:
         self.on_segment_registered = on_segment_registered
         self.queue: queue.Queue = queue.Queue(maxsize=8192)
         self.dropped = 0
+        self._enqueued = 0
+        self._written = 0
+        self._started_mono = time.monotonic()
         self.failure: str | None = None
         self._dropout_pending = False
         self._completed_segments = 0
@@ -962,9 +973,36 @@ class TelemetryRecorder:
         row = ('__DATA__', source, stamp, metadata.get('ros_time'), payload, mission_id)
         try:
             self.queue.put_nowait(row)
+            self._enqueued += 1
         except queue.Full:
             self.dropped += 1
             self._dropout_pending = True
+
+    def health_stats(self, *, low_disk_bytes: int = 512 * 1024 * 1024) -> dict[str, Any]:
+        """Return live telemetry writer health metrics for /api/health diagnostics."""
+        elapsed = max(1e-3, time.monotonic() - self._started_mono)
+        total = self._enqueued + self.dropped
+        disk_free: int | None = None
+        try:
+            st = os.statvfs(self.logs.directory)
+            disk_free = int(st.f_bavail) * int(st.f_frsize)
+        except OSError:
+            disk_free = None
+        return {
+            'alive': self.thread.is_alive(),
+            'active_log_id': self.log_id,
+            'queue_depth': int(self.queue.qsize()),
+            'queue_maxsize': int(self.queue.maxsize),
+            'enqueued_samples': int(self._enqueued),
+            'written_samples': int(self._written),
+            'dropped_samples': int(self.dropped),
+            'drop_rate': round(self.dropped / total, 6) if total > 0 else 0.0,
+            'write_hz': round(self._written / elapsed, 2),
+            'completed_segments': int(self._completed_segments),
+            'disk_free_bytes': disk_free,
+            'low_disk_warning': (disk_free is not None and disk_free < low_disk_bytes),
+            'failure': self.failure,
+        }
 
     def record_event(
         self,
@@ -1280,6 +1318,7 @@ class TelemetryRecorder:
                     emit_event_log=emit_ev,
                 )
                 seg.samples_written += 1
+                self._written += 1
         except Exception as exc:
             self.failure = str(exc)
             if self._seg is not None:
@@ -1288,14 +1327,23 @@ class TelemetryRecorder:
                 except Exception:
                     pass
 
-    def close(self) -> None:
+    def close(self, timeout: float = 5.0) -> None:
+        deadline = time.monotonic() + max(0.2, float(timeout))
         while self.thread.is_alive():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                self.failure = self.failure or 'writer_shutdown_timeout'
+                break
             try:
-                self.queue.put(None, timeout=0.1)
+                self.queue.put(None, timeout=min(0.1, remaining))
                 break
             except queue.Full:
                 continue
-        self.thread.join()
+        remaining = max(0.0, deadline - time.monotonic())
+        self.thread.join(timeout=remaining)
+        if self.thread.is_alive():
+            self.failure = self.failure or 'writer_shutdown_timeout'
+            return
         seg = self._seg
         if seg is None:
             return

@@ -312,3 +312,38 @@ def test_live_mission_and_route_segmentation_without_sim_stop(tmp_path):
     recorder.close()
     assert len(logs.list()) == 1
     archive.close()
+
+
+def test_topic_filter_health_stats_and_bounded_close(tmp_path):
+    from apps.ground_station.gateway.flight_log import extract_with_meta
+
+    archive = ArchiveStore(tmp_path)
+    logs = FlightLogs(archive)
+    recorder = TelemetryRecorder(logs, 'health-run', 'zone_c_inspection', 'KINEMATIC')
+    for i in range(5):
+        recorder.record(
+            'imu',
+            {'received_monotonic': 1.0 + i * 0.01, 'ros_time': i * 0.01},
+            {'linear_acceleration': {'x': 0.0, 'y': 0.0, 'z': 9.81}},
+        )
+    recorder.record(
+        'motion',
+        {'received_monotonic': 1.05, 'ros_time': 0.05},
+        {'world_pose': {'x': 3.5, 'y': 1.0, 'z': 2.0}, 'motion_state': 'READY_HOVER'},
+    )
+    stats = recorder.health_stats()
+    assert stats['alive'] is True
+    assert stats['queue_maxsize'] == 8192
+    assert stats['enqueued_samples'] == 6
+    assert stats['drop_rate'] == 0.0
+    assert stats['disk_free_bytes'] is not None and stats['disk_free_bytes'] > 0
+    recorder.close(timeout=3.0)
+
+    row = logs.list()[0]
+    channels, _, _, _, _, _ = extract_with_meta(logs.raw(row['id']), topic_filter={'ss_motion'})
+    assert any(k.startswith('ss_motion[0].') for k in channels)
+    assert not any(k.startswith('ss_imu[0].') for k in channels)
+
+    series = logs.series(row['id'], ['ss_motion[0].x'], 0, 5, limit=0)
+    assert series['channels'][0]['points'] == [[0.05, 3.5]]
+    archive.close()
