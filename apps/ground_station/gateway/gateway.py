@@ -71,7 +71,7 @@ except ImportError:
  from archive_store import ArchiveStore
  from flightlog import FlightLogService
 BaseNode = Node if ROS else object
-MODE = os.environ.get('GCS_MODE', 'OBSERVE_ONLY').upper()
+MODE = 'SITL_CONTROL'
 ROOT=Path(__file__).resolve().parents[1]; REPO_ROOT=ROOT.parents[1]; FRONTEND=ROOT/'frontend'; lock=threading.RLock()
 camera_frame = None
 SESSION_ID = os.environ.get('GCS_SESSION_ID', '')
@@ -100,9 +100,7 @@ DEFAULT_ALLOWED_PROFILES = (
  {'id': 'ltu_cave', 'label_zh': 'LTU 复杂洞穴', 'label_en': 'LTU Cave'},
 )
 DEFAULT_ALLOWED_MODES = (
- {'id': 'KINEMATIC', 'label_zh': '运动学仿真', 'label_en': 'Kinematic Sim'},
  {'id': 'SITL_CONTROL', 'label_zh': 'PX4 SITL 仿真', 'label_en': 'PX4 SITL'},
- {'id': 'OBSERVE_ONLY', 'label_zh': '仅观察', 'label_en': 'Observe Only'},
 )
 PROXY_GET_PATHS = ('/api/state', '/api/health', '/api/mission/targets', '/api/camera/frame', '/api/map/layers')
 PROXY_POST_PATHS = (
@@ -214,11 +212,7 @@ def validate_runtime_control_payload(payload):
  if profile is not None:
   if not isinstance(profile, str) or profile not in allowed_profile_ids:
    raise ValueError(f'unknown profile: {profile!r}')
- mode = payload.get('mode')
- if mode is not None:
-  if not isinstance(mode, str) or mode.upper() not in allowed_mode_ids:
-   raise ValueError(f'unknown mode: {mode!r}')
-  mode = mode.upper()
+ mode = 'SITL_CONTROL'
  if action in ('START', 'SWITCH') and profile is None:
   raise ValueError(f'profile is required for {action}')
  return {'action': action, 'request_id': request_id, 'profile': profile, 'mode': mode}
@@ -394,8 +388,8 @@ class GatewayNode(BaseNode):
     raise ValueError('GCS_HOME_WORLD must contain finite x,y,z,yaw')
    self.home = dict(zip(('x', 'y', 'z', 'yaw'), coordinates))
   with lock:
-   state['gateway']['vertical_pad'] = MODE == 'KINEMATIC' and os.getenv('GCS_VERTICAL_PAD') == '1'
-   state['gateway']['return_home_available'] = MODE == 'KINEMATIC' and self.home is not None
+   state['gateway']['vertical_pad'] = MODE == 'SITL_CONTROL' and os.getenv('GCS_VERTICAL_PAD') == '1'
+   state['gateway']['return_home_available'] = MODE == 'SITL_CONTROL' and self.home is not None
   if archive is None:
    init_archive()
    if archive is None and archive_error:
@@ -588,7 +582,7 @@ class GatewayNode(BaseNode):
   record('exploration','/sky_sentinel/mode_a/status',m,payload,'std_msgs/msg/String')
   with lock:
    external = (state['motion'] or {}).get('motion_state') == 'EXTERNAL_TRAJ'
-  if (MODE == 'KINEMATIC' and payload.get('terminated') and not payload.get('handover_pending')
+  if (MODE == 'SITL_CONTROL' and payload.get('terminated') and not payload.get('handover_pending')
       and external and self.command_client.service_is_ready()):
    hold = MotionCommand.Request()
    hold.command = 'DISABLE_EXTERNAL_TRAJ'
@@ -619,8 +613,8 @@ class GatewayNode(BaseNode):
   if not allow_mission and ((self.mission_future is not None and not self.mission_future.done())
                             or (data.get('mission_state') or {}).get('active')):
    raise ControlRejection('Motion ownership is reserved by the active mission')
-  if MODE != 'KINEMATIC' or not motion or motion['backend_mode'] != 'KINEMATIC':
-   raise ControlRejection('fresh KINEMATIC motion feedback is required')
+  if MODE != 'SITL_CONTROL' or not motion or motion['backend_mode'] != 'SITL_CONTROL':
+   raise ControlRejection('fresh SITL_CONTROL motion feedback is required')
   if not motion['health_ok'] or motion['failsafe'] or not data.get('health', {}).get('clock'):
    raise ControlRejection('motion or simulation clock is unhealthy')
   if self.count_publishers('/sky_sentinel/motion/status') != 1:
@@ -1522,8 +1516,8 @@ def main(argv=None):
   return
  if not ROS:
   raise SystemExit('GCS gateway requires the verified ROS 2 environment (rclpy and sky_sentinel_msgs)')
- if MODE not in ('OBSERVE_ONLY', 'KINEMATIC', 'SITL_CONTROL'):
-  raise SystemExit('GCS gateway supports OBSERVE_ONLY, KINEMATIC, or SITL_CONTROL')
+ if MODE != 'SITL_CONTROL':
+  raise SystemExit('GCS gateway requires SITL_CONTROL')
  port = int(args.bridge_port or os.environ.get('GCS_BRIDGE_PORT') or os.environ.get('GCS_PORT', '8765'))
  init_archive()
  init_flight_log_service()

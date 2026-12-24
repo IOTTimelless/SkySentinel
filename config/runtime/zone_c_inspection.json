@@ -2,8 +2,8 @@
   "profile": "zone_c_inspection",
   "scene": "industrial_zone_c",
   "scene_version": "gcs3_zone_c_v1",
-  "mode": "KINEMATIC",
-  "motion_backend": "KINEMATIC",
+  "mode": "SITL_CONTROL",
+  "motion_backend": "SITL_CONTROL",
   "ros_domain_id": 204,
   "gazebo_master_uri": "http://127.0.0.1:11604",
   "gcs_port": 8769,
@@ -14,7 +14,11 @@
   "camera_topic": "/drone/camera/image_raw",
   "archive_dir": "apps/logs/gcs3_archive",
   "evidence_dir": "logs/runtime",
-  "spawn_world": [15.0, 18.5, 2.055],
+  "spawn_world": [
+    15.0,
+    18.5,
+    2.055
+  ],
   "mission": true,
   "exploration": false,
   "expected_frame": "world",

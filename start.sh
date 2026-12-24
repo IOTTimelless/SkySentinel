@@ -38,7 +38,7 @@ while [[ $# -gt 0 ]]; do
         echo "Missing value for --mode" >&2
         exit 2
       fi
-      DEFAULT_MODE="$2"
+      DEFAULT_MODE="SITL_CONTROL"
       shift 2
       ;;
     --port)
@@ -50,7 +50,7 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     -h|--help)
-      echo "Usage: ./start.sh [--no-autostart] [--headless] [--profile zone_c_inspection|zone_a_exploration|aws_warehouse] [--mode SITL_CONTROL|KINEMATIC|OBSERVE_ONLY] [--port 8769]"
+      echo "Usage: ./start.sh [--no-autostart] [--headless] [--profile zone_c_inspection|zone_a_exploration|aws_warehouse] [--port 8769]"
       exit 0
       ;;
     *)
@@ -68,13 +68,7 @@ case "$DEFAULT_PROFILE" in
     ;;
 esac
 
-case "$DEFAULT_MODE" in
-  SITL_CONTROL|KINEMATIC|OBSERVE_ONLY) ;;
-  *)
-    echo "Unsupported mode: $DEFAULT_MODE" >&2
-    exit 2
-    ;;
-esac
+DEFAULT_MODE="SITL_CONTROL"
 
 UNDERLAY_ROOT="${SKY_SENTINEL_UNDERLAY_ROOT:-/workspace/mid360-uav-sim}"
 START_EPOCH_S=$(date +%s)

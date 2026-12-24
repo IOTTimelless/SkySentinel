@@ -60,7 +60,7 @@ def error_envelope(
 class GatewayContext:
     """Thread-safe container holding shared runtime services and state for Gateway."""
 
-    mode: str = 'OBSERVE_ONLY'
+    mode: str = 'SITL_CONTROL'
     role: str = 'legacy'
     session_id: str = ''
     lock: threading.RLock = field(default_factory=threading.RLock)

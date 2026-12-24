@@ -4,8 +4,8 @@
   "scene_version": "external_ltu_cave_v1",
   "label_zh": "LTU 复杂洞穴",
   "description_zh": "复杂多分支三维洞穴探索场景（MIT），适合自主探索前沿点（Frontier）与三维建图测试。",
-  "mode": "KINEMATIC",
-  "motion_backend": "KINEMATIC",
+  "mode": "SITL_CONTROL",
+  "motion_backend": "SITL_CONTROL",
   "ros_domain_id": 207,
   "gazebo_master_uri": "http://127.0.0.1:11607",
   "gcs_port": 8769,
@@ -13,14 +13,29 @@
   "mission_config": "",
   "world_file": ".cache/external_worlds/ltu_cave/worlds/cave_world.world",
   "models_dir": ".cache/external_worlds/ltu_cave/worlds/models",
-  "world_anchor": [10.0, -21.5, 0.0],
-  "explore_bounds_local": [-12.0, -10.0, 0.5, 12.0, 10.0, 3.5],
+  "world_anchor": [
+    10.0,
+    -21.5,
+    0.0
+  ],
+  "explore_bounds_local": [
+    -12.0,
+    -10.0,
+    0.5,
+    12.0,
+    10.0,
+    3.5
+  ],
   "map_frame": "world",
   "navigation_config": "drone_ws/src/sky_sentinel_navigation/config/navigation_default.yaml",
   "camera_topic": "/drone/camera/image_raw",
   "archive_dir": "apps/logs/gcs3_archive",
   "evidence_dir": "logs/runtime",
-  "spawn_world": [10.0, -21.5, 1.5],
+  "spawn_world": [
+    10.0,
+    -21.5,
+    1.5
+  ],
   "mission": false,
   "exploration": true,
   "expected_frame": "world",

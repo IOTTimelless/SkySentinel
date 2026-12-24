@@ -102,12 +102,10 @@ SERVICE_LABELS_ZH = {
 }
 
 ALLOWED_MODES = (
-    {"id": "KINEMATIC", "label_zh": "运动学仿真", "label_en": "Kinematic"},
     {"id": "SITL_CONTROL", "label_zh": "PX4 SITL 仿真", "label_en": "PX4 SITL"},
-    {"id": "OBSERVE_ONLY", "label_zh": "只读观察", "label_en": "Observe Only"},
 )
 ALLOWED_MODE_IDS = frozenset(item["id"] for item in ALLOWED_MODES)
-DEFAULT_MODE = "KINEMATIC"
+DEFAULT_MODE = "SITL_CONTROL"
 
 
 class RuntimeValidationError(ValueError):
@@ -155,8 +153,8 @@ def read_profile(root: Path, name: str) -> dict:
         data = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         raise SystemExit(f"invalid profile JSON: {path}: {exc}")
-    if data.get("profile") != name or data.get("mode") not in ("KINEMATIC", "SITL_CONTROL"):
-        raise SystemExit(f"profile {name} must declare a supported runtime mode")
+    if data.get("profile") != name:
+        raise SystemExit(f"profile {name} does not match its file")
     if bool(data.get("mission")) == bool(data.get("exploration")):
         raise SystemExit("profile must select exactly one of mission or exploration")
     for key in (
@@ -493,7 +491,7 @@ def runtime_environment(root: Path, profile: dict, log_dir: Path) -> dict[str, s
         "ROS_DOMAIN_ID": str(profile["ros_domain_id"]),
         "ROS_LOCALHOST_ONLY": "1",
         "GAZEBO_MASTER_URI": profile["gazebo_master_uri"],
-        "GCS_MODE": "KINEMATIC",
+        "GCS_MODE": "SITL_CONTROL",
         "GCS_PORT": str(profile["gcs_port"]),
         "GCS_RUN_DIR": str(log_dir),
         "GCS_ARCHIVE_DIR": str(archive_dir),
@@ -754,11 +752,10 @@ class RuntimeManager:
 
     @staticmethod
     def validate_mode(mode: str | None) -> str:
-        if mode is None or mode == "":
-            return DEFAULT_MODE
-        if not isinstance(mode, str) or mode not in ALLOWED_MODE_IDS:
-            raise RuntimeValidationError(f"mode not in allowlist: {mode!r}")
-        return mode
+        # All runtime profiles share the PX4 SITL backend. Legacy callers may
+        # still send KINEMATIC or OBSERVE_ONLY, but they are normalized here so
+        # a scene switch cannot silently create a second control architecture.
+        return DEFAULT_MODE
 
     def _check_active_work_guard(self, action: str, *, force: bool = False) -> None:
         if force:
@@ -1387,7 +1384,7 @@ def start(root: Path, profile: dict) -> int:
         "pid_start_ticks": (_proc_stat(proc.pid) or ("?", 0))[1],
         "pgid": pgid,
         "profile": profile["profile"],
-        "mode": "KINEMATIC",
+        "mode": "SITL_CONTROL",
         "ros_domain_id": profile["ros_domain_id"],
         "gazebo_master_uri": profile["gazebo_master_uri"],
         "gcs_port": profile["gcs_port"],

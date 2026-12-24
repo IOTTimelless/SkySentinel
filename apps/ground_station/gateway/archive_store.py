@@ -148,7 +148,7 @@ class ArchiveStore:
             )
             return cursor.rowcount > 0
 
-    def upsert_mission(self, mission_id: str, *, status: str = "RUNNING", source_mode: str = "KINEMATIC", ros_time: Optional[float] = None, metadata: Optional[Mapping[str, Any]] = None) -> None:
+    def upsert_mission(self, mission_id: str, *, status: str = "RUNNING", source_mode: str = "SITL_CONTROL", ros_time: Optional[float] = None, metadata: Optional[Mapping[str, Any]] = None) -> None:
         with self._lock, self._db:
             self._db.execute(
                 """INSERT INTO mission_records(mission_id,started_utc,ros_start,status,source_mode,metadata_json)

@@ -16,7 +16,7 @@ class ControlPolicy:
     SAFE_COMMANDS = {"TAKEOFF", "HOVER", "PAUSE", "RESUME", "CANCEL_PATH", "LAND", "ABORT"}
     MAX_WAYPOINTS = 512
 
-    def __init__(self, mode: str = "OBSERVE_ONLY", status_timeout_s: float = 2.0):
+    def __init__(self, mode: str = "SITL_CONTROL", status_timeout_s: float = 2.0):
         self.mode = str(mode).upper()
         self.status_timeout_s = float(status_timeout_s)
         self._last_revision = -1
@@ -26,8 +26,8 @@ class ControlPolicy:
 
     def validate_command(self, command: str, status) -> CommandDecision:
         cmd = str(command or "").strip().upper()
-        if self.mode != "KINEMATIC":
-            raise ControlRejection("control is disabled unless gateway mode is KINEMATIC")
+        if self.mode != "SITL_CONTROL":
+            raise ControlRejection("control is disabled unless gateway mode is SITL_CONTROL")
         if cmd not in self.SAFE_COMMANDS:
             raise ControlRejection(f"unsupported motion command: {cmd or '<empty>'}")
         if not self._status_ok(status):
@@ -35,8 +35,8 @@ class ControlPolicy:
         return CommandDecision(cmd)
 
     def validate_path(self, payload: dict) -> int:
-        if self.mode != "KINEMATIC":
-            raise ControlRejection("path execution is disabled unless gateway mode is KINEMATIC")
+        if self.mode != "SITL_CONTROL":
+            raise ControlRejection("path execution is disabled unless gateway mode is SITL_CONTROL")
         revision = int(payload.get("path_revision", -1))
         waypoints = payload.get("waypoints")
         if revision <= self._last_revision:

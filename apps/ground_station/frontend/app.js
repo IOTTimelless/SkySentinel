@@ -97,7 +97,7 @@ const errorCenter = new ErrorCenter(
   byId("toast-container"),
   (action, info) => {
     if (action === "open_system") switchPage("system");
-    else if (action === "switch_zone_a") requestRuntimeAction("SWITCH", "zone_a_exploration", "KINEMATIC");
+    else if (action === "switch_zone_a") requestRuntimeAction("SWITCH", "zone_a_exploration", "SITL_CONTROL");
     else if (action === "fit_map") {
       const c = byId("tactical-map");
       if (c) mapEngine.fitToMapOrPose(c, S.data.motion);
@@ -214,7 +214,7 @@ function renderHeader() {
   const rt = S.runtime;
   const rtState = !S.online && !rt ? "OFFLINE" : (rt?.runtime_state || "IDLE");
   const meta = RUNTIME_META[rtState] || RUNTIME_META.IDLE;
-  const modeLabel = (rt?.active_mode || S.data.gateway?.mode) === "OBSERVE_ONLY" ? "只读观察" : "运动学仿真";
+  const modeLabel = "PX4 SITL 仿真";
   const activeScene = S.scenes.find(s => s.id === rt?.active_profile);
   const sceneName = activeScene?.label_zh || (rt?.active_profile || "未启动");
 
@@ -357,7 +357,7 @@ function renderFlightSidebar() {
             <div class="metric"><div class="metric-label">地图版本</div><div class="metric-val" id="m-map">—</div></div>
             <div class="metric"><div class="metric-label">航线进度</div><div class="metric-val" id="m-wp">—</div></div>
           </div>
-          <div id="motion-guide" class="muted" style="font-size:11px;line-height:1.45;">当前 KINEMATIC 仿真出生即悬停（READY_HOVER），无垂直起降台时“起飞/降落”默认锁定。</div>
+          <div id="motion-guide" class="muted" style="font-size:11px;line-height:1.45;">当前运行后端为 PX4 SITL_CONTROL，状态与指令以 PX4 实际反馈为准。</div>
         </div>
       </section>
       <section class="panel">
@@ -380,7 +380,7 @@ function renderFlightSidebar() {
               <div class="metric"><div class="metric-label">相对高度 / 延迟</div><div class="mono">N/A</div></div>
             </div>
           </details>
-          <div id="motion-guide" class="muted" style="font-size:10.5px;line-height:1.38;">当前 KINEMATIC 仿真出生即悬停（READY_HOVER），无垂直起降台时“起飞/降落”默认锁定。</div>
+          <div id="motion-guide" class="muted" style="font-size:10.5px;line-height:1.38;">当前运行后端为 PX4 SITL_CONTROL，状态与指令以 PX4 实际反馈为准。</div>
         </div>
       </section>
     </aside>`;
@@ -693,10 +693,7 @@ function renderSystemPage() {
       <div style="display:flex;align-items:center;justify-content:space-between;">
         <h1 style="margin:0;font-size:17px;">系统管理与运行生命周期</h1>
         <div class="btn-row">
-          <select id="sys-mode">
-            <option value="KINEMATIC" ${(rt?.active_mode || "KINEMATIC") === "KINEMATIC" ? "selected" : ""}>运动学仿真 (KINEMATIC)</option>
-            <option value="OBSERVE_ONLY" ${rt?.active_mode === "OBSERVE_ONLY" ? "selected" : ""}>只读观察 (OBSERVE_ONLY)</option>
-          </select>
+          <span class="pill">PX4 SITL_CONTROL</span>
           <button class="btn btn-sm" id="sys-restart" ${["READY", "ERROR"].includes(rtState) ? "" : "disabled"}>重启当前场景</button>
           <button class="btn btn-sm btn-danger" id="sys-stop" ${["READY", "ERROR"].includes(rtState) ? "" : "disabled"}>停止仿真</button>
         </div>
@@ -805,7 +802,7 @@ function renderStatusBar() {
       </div>
       <div class="statusbar-group">
         <span>SkySentinel GCS v2.0</span>
-        <span>KINEMATIC 仿真 · 仅本地回环</span>
+        <span>PX4 SITL_CONTROL · 真实仿真反馈</span>
       </div>
     </footer>`;
 }
@@ -831,7 +828,7 @@ function bindEvents() {
   app.querySelectorAll("[data-page]").forEach(btn => {
     btn.onclick = () => switchPage(btn.dataset.page);
   });
-  byId("hdr-start")?.addEventListener("click", () => requestRuntimeAction("START", S.runtime?.active_profile || "zone_c_inspection", S.runtime?.active_mode || "KINEMATIC"));
+  byId("hdr-start")?.addEventListener("click", () => requestRuntimeAction("START", S.runtime?.active_profile || "zone_c_inspection", "SITL_CONTROL"));
   byId("hdr-stop")?.addEventListener("click", () => requestRuntimeAction("STOP"));
   byId("hdr-notify")?.addEventListener("click", openNotificationModal);
   byId("sidebar-toggle")?.addEventListener("click", () => { S.sidebarCollapsed = !S.sidebarCollapsed; render(); });
@@ -915,7 +912,7 @@ function bindEvents() {
 
   // 探索页
   app.querySelectorAll("[data-exmode]").forEach(btn => { btn.onclick = () => { S.exploreMode = btn.dataset.exmode; render(); }; });
-  byId("btn-switch-a")?.addEventListener("click", () => requestRuntimeAction("SWITCH", "zone_a_exploration", "KINEMATIC"));
+  byId("btn-switch-a")?.addEventListener("click", () => requestRuntimeAction("SWITCH", "zone_a_exploration", "SITL_CONTROL"));
   byId("ez-default")?.addEventListener("click", () => {
     S.exploreDrawTool = null;
     S.exploreZone = { type: "default", points: defaultExplorePoints(), ...validateExploreZone({ points: defaultExplorePoints() }) };
@@ -1021,9 +1018,8 @@ function bindEvents() {
   app.querySelectorAll("[data-scene-switch]").forEach(btn => {
     btn.onclick = () => {
       const id = btn.dataset.sceneSwitch;
-      const mode = byId("sys-mode")?.value || S.runtime?.active_mode || "KINEMATIC";
       const act = S.runtime?.runtime_state === "READY" ? "SWITCH" : "START";
-      requestRuntimeAction(act, id, mode);
+      requestRuntimeAction(act, id, "SITL_CONTROL");
     };
   });
   app.querySelectorAll("[data-scene-info]").forEach(btn => {
@@ -1033,7 +1029,7 @@ function bindEvents() {
       errorCenter.confirm({
         title: `${sc?.label_zh || btn.dataset.sceneInfo} · 外部场景资源`,
         body: isCached
-          ? "该开源静态场景资源已拉取至本地缓存目录（.cache/external_worlds/），但尚未绑定 SkySentinel 地图与 KINEMATIC 启动适配器，因此暂不可直接一键切换。"
+          ? "该开源静态场景资源已拉取至本地缓存目录（.cache/external_worlds/），当前仅支持通过 SITL_CONTROL 启动适配。"
           : "该开源场景体积较大，按仓库规范不直接提交至 Git 主分支，需通过脚本按需拉取至本地缓存目录。",
         consequences: isCached
           ? [
@@ -1301,7 +1297,7 @@ async function requestRuntimeAction(action, profile = null, mode = null) {
   const payload = { action, request_id: crypto.randomUUID() };
   if (action === "START" || action === "SWITCH") {
     payload.profile = profile || S.runtime?.active_profile || "zone_c_inspection";
-    payload.mode = mode || S.runtime?.active_mode || "KINEMATIC";
+    payload.mode = "SITL_CONTROL";
   }
   S.lastActionRetry = () => requestRuntimeAction(action, profile, mode);
   submitPost("/api/runtime/control", payload, labels[action], () => {
@@ -1426,7 +1422,7 @@ function updateLiveUI() {
   }
 
   // 按钮状态门控
-  const ready = S.online && rtState === "READY" && S.data.gateway?.mode === "KINEMATIC" && m?.health_ok && !S.busy;
+  const ready = S.online && rtState === "READY" && S.data.gateway?.mode === "SITL_CONTROL" && m?.health_ok && !S.busy;
   app.querySelectorAll("[data-cmd]").forEach(btn => {
     const cmd = btn.dataset.cmd;
     const allowed = {
