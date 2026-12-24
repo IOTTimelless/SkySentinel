@@ -211,24 +211,68 @@ def load_manifest(root: Path):
     return data if isinstance(data.get("pid"), int) else None
 
 
+def _proc_stat(pid: int) -> tuple[str, int] | None:
+    """Return process state and Linux start ticks, excluding vanished PIDs."""
+    try:
+        fields = (Path(f"/proc/{pid}/stat").read_text(encoding="ascii").split())
+        # /proc/<pid>/stat field 3 is state and field 22 is starttime.
+        return fields[2], int(fields[21])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
 def pid_alive(pid: int) -> bool:
     if pid <= 0:
         return False
-    try:
-        os.kill(pid, 0)
-        return True
-    except OSError:
-        return False
+    state = _proc_stat(pid)
+    return state is not None and state[0] not in {"Z", "X"}
 
 
 def process_group_alive(pgid: int) -> bool:
     if pgid <= 0:
         return False
+    proc_root = Path("/proc")
+    for entry in proc_root.iterdir():
+        if not entry.name.isdigit():
+            continue
+        state = _proc_stat(int(entry.name))
+        if state is None or state[0] in {"Z", "X"}:
+            continue
+        try:
+            fields = (entry / "stat").read_text(encoding="ascii").split()
+            if int(fields[4]) == pgid:
+                return True
+        except (OSError, ValueError, IndexError):
+            continue
+    return False
+
+
+def manifest_owner_alive(manifest: dict) -> bool:
+    """Validate an instance manifest against a live, matching supervisor."""
     try:
-        os.killpg(pgid, 0)
-        return True
+        pid = int(manifest["pid"])
+        pgid = int(manifest.get("pgid") or pid)
+    except (TypeError, ValueError):
+        return False
+    proc = _proc_stat(pid)
+    if proc is None or proc[0] in {"Z", "X"}:
+        return False
+    recorded_ticks = manifest.get("pid_start_ticks")
+    if recorded_ticks is not None:
+        try:
+            if proc[1] != int(recorded_ticks):
+                return False
+        except (TypeError, ValueError):
+            return False
+    try:
+        cmdline = (Path(f"/proc/{pid}/cmdline").read_bytes().replace(b"\0", b" "))
     except OSError:
         return False
+    command = " ".join(str(item) for item in manifest.get("command", ()))
+    known_scripts = ("scripts/skysentinel_runtime.py", "scripts/sitl_runtime.py", "scripts/gcs2_kinematic_start.py")
+    if not any(script.encode() in cmdline or script in command for script in known_scripts):
+        return False
+    return process_group_alive(pgid)
 
 
 def terminate_process_group(
@@ -351,10 +395,13 @@ def preflight_problems(
     if check_manifest:
         existing = load_manifest(root)
         if existing:
-            pid = int(existing["pid"])
-            pgid = int(existing.get("pgid") or pid)
-            if pid_alive(pid) or process_group_alive(pgid):
+            if manifest_owner_alive(existing):
+                pid = int(existing["pid"])
+                pgid = int(existing.get("pgid") or pid)
                 problems.append(f"owned instance already running: pid {pid} (pgid {pgid})")
+            else:
+                # A dead or zombie supervisor must never block a new session.
+                manifest_path(root).unlink(missing_ok=True)
     return problems
 
 
@@ -989,6 +1036,7 @@ class RuntimeManager:
 
             manifest = {
                 "pid": sim_proc.pid,
+                "pid_start_ticks": (_proc_stat(sim_proc.pid) or ("?", 0))[1],
                 "pgid": self._sim_pgid,
                 "bridge_pid": bridge_proc.pid,
                 "bridge_pgid": self._bridge_pgid,
@@ -1336,6 +1384,7 @@ def start(root: Path, profile: dict) -> int:
     pgid = os.getpgid(proc.pid)
     manifest = {
         "pid": proc.pid,
+        "pid_start_ticks": (_proc_stat(proc.pid) or ("?", 0))[1],
         "pgid": pgid,
         "profile": profile["profile"],
         "mode": "KINEMATIC",
@@ -1381,7 +1430,7 @@ def status(root: Path) -> int:
     required_services = manifest_required_service_names(manifest)
     pid = int(manifest["pid"])
     pgid = int(manifest.get("pgid") or pid)
-    alive = pid_alive(pid) or process_group_alive(pgid)
+    alive = manifest_owner_alive(manifest)
     gateway_ok, details = (
         gateway_ready(int(manifest.get("gcs_port", 0)), required_services) if alive else (False, {})
     )
@@ -1405,7 +1454,7 @@ def stop(root: Path) -> int:
     escalation = "ALREADY_EXITED"
     if isinstance(bridge_pgid, int) and bridge_pgid > 0:
         terminate_process_group(bridge_pgid, sigint_timeout=5.0, sigterm_timeout=5.0)
-    if pid_alive(pid) or process_group_alive(pgid):
+    if manifest_owner_alive(manifest):
         escalation = terminate_process_group(pgid, sigint_timeout=15.0, sigterm_timeout=10.0)
     manifest_path(root).unlink(missing_ok=True)
     print(json.dumps({"state": "STOPPED", "pid": pid, "pgid": pgid, "escalation": escalation}))

@@ -121,7 +121,11 @@ import json, sys, urllib.request
 try:
     with urllib.request.urlopen(sys.argv[1], timeout=1.5) as resp:
         data = json.loads(resp.read())
-    sys.exit(0 if resp.status == 200 and isinstance(data, dict) and "runtime_state" in data else 1)
+    # Reuse a resident Gateway only when it is in a usable lifecycle state.
+    # An old ERROR response keeps the browser connected to a dead session and
+    # must be replaced by a fresh resident process.
+    reusable = {"IDLE", "STARTING", "READY", "SWITCHING", "STOPPING"}
+    sys.exit(0 if resp.status == 200 and isinstance(data, dict) and data.get("runtime_state") in reusable else 1)
 except Exception:
     sys.exit(1)
 PY
