@@ -1,5 +1,6 @@
 import { ErrorCenter, escapeHtml } from "./js/errors.js";
 import { TacticalMap, drawIrisModel, loadIrisMesh, pointInPolygon } from "./js/map_renderer.js";
+import { renderPx4Analysis, bindPx4Analysis, initPx4Analysis } from "./js/px4_analysis.js";
 
 const app = document.getElementById("app");
 const mapEngine = new TacticalMap();
@@ -10,6 +11,7 @@ const PAGES = [
   { id: "explore", label: "自主探索", icon: "◫" },
   { id: "inspect", label: "自动巡检", icon: "◎" },
   { id: "archive", label: "巡检档案", icon: "▤" },
+  { id: "px4-analysis", label: "PX4 飞行分析", icon: "▥" },
   { id: "system", label: "系统管理", icon: "⚙" },
 ];
 
@@ -815,10 +817,12 @@ function render() {
   else if (S.page === "explore") body = `<main class="workspace">${renderMapStage({})}${renderExploreSidebar()}</main>`;
   else if (S.page === "inspect") body = `<main class="workspace">${renderMapStage({})}${renderInspectSidebar()}</main>`;
   else if (S.page === "archive") body = `<main class="workspace">${renderArchivePage()}</main>`;
+  else if (S.page === "px4-analysis") body = renderPx4Analysis();
   else body = `<main class="workspace">${renderSystemPage()}</main>`;
 
   app.innerHTML = `${renderHeader()}${body}${renderStatusBar()}`;
   bindEvents();
+  if (S.page === "px4-analysis") bindPx4Analysis(app, render);
   if (S.page === "plan") renderWaypointRows();
   updateLiveUI();
 }
@@ -1633,6 +1637,7 @@ stream.onmessage = ev => {
 stream.onerror = markOffline;
 
 render();
+initPx4Analysis().then(() => { if (S.page === "px4-analysis") render(); });
 fetchScenes();
 refreshRuntime();
 healthTick();

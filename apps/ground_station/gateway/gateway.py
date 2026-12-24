@@ -39,7 +39,7 @@ except Exception:
  yaml = None
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 try:
  import rclpy
  from rclpy.node import Node
@@ -1262,13 +1262,32 @@ class Handler(BaseHTTPRequestHandler):
   if self.path.startswith('/api/px4-logs/'):
    if px4_ulog_store is None:
     return self.send_json({'error':'px4_log_root_unavailable'}, 503)
-   filename = self.path.rsplit('/', 1)[-1]
-   candidate = (px4_ulog_store.root / filename).resolve()
+   parsed = urlsplit(self.path)
+   prefix = '/api/px4-logs/'
+   suffix = parsed.path[len(prefix):] if parsed.path.startswith(prefix) else ''
+   parts = suffix.split('/')
+   is_series = len(parts) > 1 and parts[-1] == 'series'
+   filename = unquote('/'.join(parts[:-1] if is_series else parts))
    try:
-    item = next(item for item in px4_ulog_store.scan() if item.path == candidate)
-   except StopIteration:
+    if is_series:
+     query = parse_qs(parsed.query)
+     field = query.get('field', [''])[0]
+     if not field:
+      return self.send_json({'error':'field_required'}, 400)
+     start = query.get('start', [None])[0]
+     end = query.get('end', [None])[0]
+     limit = int(query.get('limit', ['2000'])[0])
+     return self.send_json(px4_ulog_store.series(filename, field,
+       start_us=int(start) if start is not None else None,
+       end_us=int(end) if end is not None else None, limit=limit))
+    _, item = px4_ulog_store.resolve(filename)
+    return self.send_json(item.as_dict())
+   except KeyError:
+    return self.send_json({'error':'px4_field_not_found'}, 404)
+   except FileNotFoundError:
     return self.send_json({'error':'px4_ulog_not_found'}, 404)
-   return self.send_json(item.as_dict())
+   except (ValueError, TypeError) as exc:
+    return self.send_json({'error':'px4_ulog_invalid_request','detail':str(exc)}, 400)
   if self.path.startswith('/api/archive/media/') or self.path.startswith('/api/media/'):
    if archive is None: return self.send_json({'error':'archive_unavailable'}, 503)
    try:

@@ -25,7 +25,9 @@ class ULogIndex:
     error: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
-        return {"filename": self.path.name, "path": str(self.path), "status": self.status,
+        return {"filename": self.path.name, "path": str(self.path),
+                "relative_path": self.path.name,
+                "status": self.status,
                 "source": self.source, "size_bytes": self.size_bytes, "sha256": self.sha256,
                 "start_time_us": self.start_time_us, "end_time_us": self.end_time_us,
                 "duration_s": self.duration_s, "fields": list(self.fields), "error": self.error}
@@ -78,7 +80,12 @@ class PX4ULogStore:
         return sorted(items, key=lambda item: item.path.stat().st_mtime, reverse=True)
 
     def list(self) -> list[dict[str, Any]]:
-        return [item.as_dict() for item in self.scan()]
+        rows = []
+        for item in self.scan():
+            row = item.as_dict()
+            row["relative_path"] = str(item.path.relative_to(self.root))
+            rows.append(row)
+        return rows
 
     def open(self, path: str | Path):
         candidate = Path(path).expanduser().resolve()
@@ -89,6 +96,63 @@ class PX4ULogStore:
             raise ValueError(item.error or item.status)
         from pyulog import ULog
         return ULog(str(candidate))
+
+    def resolve(self, filename: str) -> tuple[Path, ULogIndex]:
+        candidate = (self.root / filename).resolve()
+        if self.root not in candidate.parents or candidate.suffix.lower() != ".ulg":
+            raise ValueError("ULog path is outside configured PX4 logger directory")
+        item = index_ulog(candidate, quiet_s=self.quiet_s)
+        if item.status != "COMPLETE":
+            raise ValueError(item.error or item.status)
+        return candidate, item
+
+    def series(self, filename: str, field: str, *, start_us: int | None = None,
+               end_us: int | None = None, limit: int = 2000) -> dict[str, Any]:
+        path, item = self.resolve(filename)
+        if limit < 1 or limit > 20000:
+            raise ValueError("limit must be between 1 and 20000")
+        log = self.open(path)
+        dataset_name, field_name = _split_field(field)
+        dataset = next((entry for entry in log.data_list if entry.name == dataset_name), None)
+        if dataset is None or field_name not in dataset.data:
+            raise KeyError(field)
+        values = dataset.data[field_name]
+        timestamps = dataset.data.get("timestamp")
+        if timestamps is None:
+            raise ValueError(f"dataset {dataset_name} has no timestamp")
+        rows = []
+        for timestamp, value in zip(timestamps, values):
+            timestamp = int(timestamp)
+            if start_us is not None and timestamp < start_us:
+                continue
+            if end_us is not None and timestamp > end_us:
+                continue
+            rows.append({"t_us": timestamp, "value": _json_value(value)})
+            if len(rows) >= limit:
+                break
+        return {"filename": item.path.name, "field": field, "source": item.source,
+                "time_domain": "PX4_LOG_TIMESTAMP_US", "unit": None, "frame": None,
+                "sample_count": len(rows), "samples": rows,
+                "start_time_us": item.start_time_us, "end_time_us": item.end_time_us}
+
+def _split_field(field: str) -> tuple[str, str]:
+    if "." not in field:
+        raise ValueError("field must use dataset.field notation")
+    dataset, name = field.split(".", 1)
+    if dataset.endswith("]") and "[" in dataset:
+        dataset = dataset[:dataset.rfind("[")]
+    if not dataset or not name:
+        raise ValueError("field must use dataset.field notation")
+    return dataset, name
+
+def _json_value(value: Any) -> Any:
+    if hasattr(value, "item"):
+        value = value.item()
+    if isinstance(value, (list, tuple)):
+        return [_json_value(item) for item in value]
+    if isinstance(value, (int, float, str, bool)) or value is None:
+        return value
+    return str(value)
 
 def default_px4_log_root(underlay_root: str | Path) -> Path:
     return Path(underlay_root).expanduser().resolve() / "PX4-Autopilot/build/px4_sitl_default/log"
