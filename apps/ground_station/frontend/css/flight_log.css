@@ -1,0 +1,23 @@
+/* Native PX4 ULog flight analysis workspace */
+.flight-log-page { display:grid; grid-template-columns:minmax(230px,.8fr) minmax(480px,2fr) minmax(250px,.9fr); gap:12px; padding:14px; min-height:calc(100vh - 120px); }
+.flight-log-library,.flight-log-center,.flight-log-fields { min-width:0; }
+.flight-log-center { display:flex; flex-direction:column; gap:12px; }
+.flight-log-tools { display:grid; gap:8px; padding:10px; }
+.flight-log-tools .input { width:100%; box-sizing:border-box; }
+.flight-log-row { display:flex; flex-direction:column; gap:4px; width:100%; text-align:left; padding:10px; margin-bottom:6px; border:1px solid var(--border); background:transparent; color:inherit; border-radius:6px; cursor:pointer; }
+.flight-log-row:hover,.flight-log-row.active { border-color:var(--accent); background:rgba(88,213,255,.08); }
+.flight-log-row span { color:var(--text-dim); font-size:11px; }
+.flight-log-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; padding:12px 14px; }
+.flight-log-metrics span { padding:9px; border:1px solid var(--border); border-radius:5px; color:var(--text-dim); font-size:11px; overflow:hidden; }
+.flight-log-metrics b { display:block; margin-top:4px; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.flight-log-chart-panel { min-height:300px; }
+.flight-log-chart-host { padding:12px; min-height:250px; }
+.flight-log-chart { width:100%; height:auto; min-height:230px; background:#0b111a; border:1px solid var(--border); }
+.flight-log-chart line { stroke:#4b6075; stroke-width:1; }
+.flight-log-chart polyline { fill:none; stroke:#55d6ff; stroke-width:2; vector-effect:non-scaling-stroke; }
+.flight-log-chart text { fill:#9fb3c8; font:12px monospace; }
+.flight-log-stats { padding-top:8px; color:var(--text-dim); font:12px monospace; }
+.flight-log-field { display:block; padding:4px 0; color:var(--text-muted); font:12px monospace; overflow-wrap:anywhere; }
+.flight-log-fields .panel-body { max-height:72vh; overflow:auto; }
+@media (max-width:1200px) { .flight-log-page { grid-template-columns:220px minmax(420px,1fr); } .flight-log-fields { grid-column:1 / -1; } .flight-log-fields .panel-body { max-height:260px; } }
+@media (max-width:800px) { .flight-log-page { grid-template-columns:1fr; } .flight-log-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
