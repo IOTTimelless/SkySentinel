@@ -112,6 +112,22 @@ def proc_start(pid):
         return None
 
 
+def supervisor_marker_is_active(marker=MARKER):
+    """Return true only when the recorded supervisor is a live matching process."""
+    try:
+        info = json.loads(marker.read_text())
+        pid = info['pid']
+        if not isinstance(pid, int) or proc_start(pid) != info.get('start_time'):
+            return False
+        stat = Path(f'/proc/{pid}/stat').read_text().rsplit(')', 1)[1].split()
+        if not stat or stat[0] in {'Z', 'X'}:
+            return False
+        cmd = Path(f'/proc/{pid}/cmdline').read_bytes().split(b'\0')
+        return any(Path(os.fsdecode(arg)).name == 'm0_5_start.py' for arg in cmd if arg)
+    except (OSError, ValueError, KeyError, json.JSONDecodeError):
+        return False
+
+
 def stop(marker=MARKER):
     info = json.loads(marker.read_text())
     pid = info['pid']
@@ -316,7 +332,9 @@ def run(fast_lio_config=None, spawn_config=None, log_dir=None):
         raise RuntimeError(f'Missing FAST-LIO config: {lio_config}')
     RUN.mkdir(mode=0o700, parents=True, exist_ok=True)
     if MARKER.exists():
-        raise RuntimeError(f'Existing supervisor marker {MARKER}; inspect it before proceeding')
+        if supervisor_marker_is_active():
+            raise RuntimeError(f'Existing supervisor marker {MARKER}; inspect it before proceeding')
+        MARKER.unlink(missing_ok=True)
     # Exclusive creation makes simultaneous starts fail closed.
     fd = os.open(MARKER, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, 'w') as marker:

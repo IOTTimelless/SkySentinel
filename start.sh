@@ -50,7 +50,7 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     -h|--help)
-      echo "Usage: ./start.sh [--no-autostart] [--headless] [--profile zone_c_inspection|zone_a_exploration] [--mode SITL_CONTROL|KINEMATIC|OBSERVE_ONLY] [--port 8769]"
+      echo "Usage: ./start.sh [--no-autostart] [--headless] [--profile zone_c_inspection|zone_a_exploration|aws_warehouse] [--mode SITL_CONTROL|KINEMATIC|OBSERVE_ONLY] [--port 8769]"
       exit 0
       ;;
     *)
@@ -61,7 +61,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 case "$DEFAULT_PROFILE" in
-  zone_c_inspection|zone_a_exploration) ;;
+  zone_c_inspection|zone_a_exploration|aws_warehouse) ;;
   *)
     echo "Unsupported profile: $DEFAULT_PROFILE" >&2
     exit 2

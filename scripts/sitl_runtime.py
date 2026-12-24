@@ -67,7 +67,7 @@ def wait_for_marker(path: Path, process: subprocess.Popen, timeout: float = 180.
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--profile", required=True, choices=("zone_c_inspection", "zone_a_exploration"))
+    parser.add_argument("--profile", required=True, choices=("zone_c_inspection", "zone_a_exploration", "aws_warehouse"))
     parser.add_argument("--log-dir", required=True)
     args = parser.parse_args()
     profile = load_profile(args.profile)
