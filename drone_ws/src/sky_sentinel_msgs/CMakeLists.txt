@@ -23,6 +23,10 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "srv/ExecutePath.srv"
   "srv/PlanRoute.srv"
   "srv/ExplorationCommand.srv"
+  "action/ExecuteExploration.action"
+  "action/ExecuteRoute.action"
+  "action/ExecuteInspection.action"
+  "action/ReturnHome.action"
   DEPENDENCIES builtin_interfaces geometry_msgs nav_msgs std_msgs
 )
 

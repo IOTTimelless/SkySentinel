@@ -1,0 +1,18 @@
+# Execute a safe return-to-home route on the active certified map.
+string goal_id
+string frame_id
+geometry_msgs/Pose home_pose
+string map_version
+float64 max_speed_mps
+float64 timeout_s
+---
+bool success
+string terminal_state
+string detail
+float64 final_distance_to_home_m
+float64 elapsed_s
+---
+string stage
+float64 distance_to_home_m
+float64 elapsed_s
+string detail

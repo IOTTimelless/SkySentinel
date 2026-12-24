@@ -1,0 +1,18 @@
+# Execute autonomous exploration (Mode A) with explicit goal lifecycle.
+string goal_id
+string frame_id
+float64[] bounds_xyz_minmax
+float64 target_coverage
+float64 timeout_s
+---
+bool success
+string terminal_state
+string termination_reason
+float64 final_coverage
+string map_version
+---
+string stage
+float64 coverage
+int32 active_frontier_clusters
+float64 elapsed_s
+string detail

@@ -1,0 +1,25 @@
+# Execute a multi-target autonomous inspection mission with explicit mission_id correlation.
+string goal_id
+string mission_id
+string mission_config_path
+float64 timeout_s
+---
+bool success
+string mission_id
+string terminal_state
+int32 total_devices
+int32 completed_devices
+int32 abnormal_devices
+int32 failed_devices
+int32 skipped_devices
+bool returned_home
+string report_markdown_path
+string detail
+---
+string mission_id
+string mission_state
+string current_device_id
+int32 completed_devices
+int32 total_devices
+float64 elapsed_s
+string detail

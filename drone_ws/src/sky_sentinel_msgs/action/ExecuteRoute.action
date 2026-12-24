@@ -1,0 +1,25 @@
+# Execute a certified multi-waypoint route owned exclusively by Motion.
+string goal_id
+string frame_id
+uint32 path_revision
+string map_version
+geometry_msgs/Pose[] waypoints
+float64 max_speed_mps
+float64 yaw_rate_radps
+float64 position_tolerance_m
+float64 yaw_tolerance_rad
+float64 settle_time_s
+float64 timeout_s
+---
+bool success
+string terminal_state
+string detail
+uint32 active_path_revision
+float64 elapsed_s
+---
+string motion_state
+uint32 active_waypoint_index
+uint32 total_waypoints
+float64 distance_to_goal_m
+float64 yaw_error_rad
+float64 elapsed_s
