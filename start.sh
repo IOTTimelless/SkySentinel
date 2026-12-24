@@ -9,7 +9,7 @@ GATEWAY_LOG_FILE="$RUNTIME_DIR/gateway.log"
 AUTOSTART=1
 GUI=1
 DEFAULT_PROFILE="zone_c_inspection"
-DEFAULT_MODE="KINEMATIC"
+DEFAULT_MODE="SITL_CONTROL"
 
 if [[ "${SKY_SENTINEL_NO_AUTOSTART:-0}" == "1" ]]; then
   AUTOSTART=0
@@ -50,7 +50,7 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     -h|--help)
-      echo "Usage: ./start.sh [--no-autostart] [--headless] [--profile zone_c_inspection|zone_a_exploration] [--mode KINEMATIC|OBSERVE_ONLY] [--port 8769]"
+      echo "Usage: ./start.sh [--no-autostart] [--headless] [--profile zone_c_inspection|zone_a_exploration] [--mode SITL_CONTROL|KINEMATIC|OBSERVE_ONLY] [--port 8769]"
       exit 0
       ;;
     *)
@@ -69,7 +69,7 @@ case "$DEFAULT_PROFILE" in
 esac
 
 case "$DEFAULT_MODE" in
-  KINEMATIC|OBSERVE_ONLY) ;;
+  SITL_CONTROL|KINEMATIC|OBSERVE_ONLY) ;;
   *)
     echo "Unsupported mode: $DEFAULT_MODE" >&2
     exit 2

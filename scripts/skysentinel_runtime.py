@@ -103,6 +103,7 @@ SERVICE_LABELS_ZH = {
 
 ALLOWED_MODES = (
     {"id": "KINEMATIC", "label_zh": "运动学仿真", "label_en": "Kinematic"},
+    {"id": "SITL_CONTROL", "label_zh": "PX4 SITL 仿真", "label_en": "PX4 SITL"},
     {"id": "OBSERVE_ONLY", "label_zh": "只读观察", "label_en": "Observe Only"},
 )
 ALLOWED_MODE_IDS = frozenset(item["id"] for item in ALLOWED_MODES)
@@ -154,8 +155,8 @@ def read_profile(root: Path, name: str) -> dict:
         data = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         raise SystemExit(f"invalid profile JSON: {path}: {exc}")
-    if data.get("profile") != name or data.get("mode") != "KINEMATIC":
-        raise SystemExit(f"profile {name} must declare matching KINEMATIC mode")
+    if data.get("profile") != name or data.get("mode") not in ("KINEMATIC", "SITL_CONTROL"):
+        raise SystemExit(f"profile {name} must declare a supported runtime mode")
     if bool(data.get("mission")) == bool(data.get("exploration")):
         raise SystemExit("profile must select exactly one of mission or exploration")
     for key in (
@@ -463,6 +464,13 @@ def runtime_environment(root: Path, profile: dict, log_dir: Path) -> dict[str, s
 
 
 def _sim_command(root: Path, profile: dict, log_dir: Path, *, no_gateway: bool = False) -> list[str]:
+    if profile.get("_runtime_mode") == "SITL_CONTROL":
+        return [
+            sys.executable,
+            str(root / "scripts" / "sitl_runtime.py"),
+            "--profile", str(profile["profile"]),
+            "--log-dir", str(log_dir),
+        ]
     command = [sys.executable, "scripts/gcs2_kinematic_start.py", "--log-dir", str(log_dir)]
     if no_gateway:
         command.append("--no-gateway")
@@ -904,6 +912,10 @@ class RuntimeManager:
 
         env = runtime_environment(self.repo_root, profile, log_dir)
         env["GCS_MODE"] = mode
+        if mode == "SITL_CONTROL":
+            # PX4's Micro XRCE-DDS agent and the bridge must share the
+            # non-localhost DDS discovery setting used by Phase 2 SITL.
+            env["ROS_LOCALHOST_ONLY"] = "0"
         env["GCS_REQUIRED_SERVICES"] = ",".join(required_service_names)
         env["GCS_SESSION_ID"] = session_id
         env["GCS_VERTICAL_PAD"] = "0"
@@ -921,6 +933,8 @@ class RuntimeManager:
             return self.status_dict()
 
         b_port = self._fixed_bridge_port if self._fixed_bridge_port is not None else pick_free_port()
+        profile = dict(profile)
+        profile["_runtime_mode"] = mode
         sim_cmd = _sim_command(self.repo_root, profile, log_dir, no_gateway=True)
         t_sim = time.monotonic()
         self._mark_step("spawning_sim", "running", detail=f"ROS Domain {profile['ros_domain_id']}")
@@ -942,6 +956,25 @@ class RuntimeManager:
                 self._sim_pid = sim_proc.pid
                 self._sim_pgid = os.getpgid(sim_proc.pid)
             self._mark_step("spawning_sim", "done", detail=f"PID {sim_proc.pid}", elapsed_s=time.monotonic() - t_sim)
+
+            if mode == "SITL_CONTROL":
+                marker = log_dir / "sitl_ready.json"
+                deadline = time.monotonic() + 210.0
+                while time.monotonic() < deadline and not marker.is_file():
+                    if sim_proc.poll() is not None:
+                        raise RuntimeError(f"SITL runtime exited during PX4 startup (code={sim_proc.returncode})")
+                    time.sleep(0.5)
+                if not marker.is_file():
+                    raise RuntimeError("timeout waiting for SITL runtime readiness marker")
+                try:
+                    sitl_meta = json.loads(marker.read_text(encoding="utf-8"))
+                    px4_log_root = Path(sitl_meta["px4_log_root"]).resolve()
+                except (OSError, ValueError, KeyError) as exc:
+                    raise RuntimeError(f"invalid SITL readiness marker: {exc}") from exc
+                if not px4_log_root.is_dir():
+                    raise RuntimeError(f"PX4 Logger directory is unavailable: {px4_log_root}")
+                env["PX4_LOG_ROOT"] = str(px4_log_root)
+                (log_dir / "px4_log_root").write_text(str(px4_log_root) + "\n", encoding="utf-8")
 
             t_br = time.monotonic()
             self._mark_step("spawning_bridge", "running", detail=f"桥接端口 {b_port}")

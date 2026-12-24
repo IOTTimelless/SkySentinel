@@ -101,6 +101,7 @@ DEFAULT_ALLOWED_PROFILES = (
 )
 DEFAULT_ALLOWED_MODES = (
  {'id': 'KINEMATIC', 'label_zh': '运动学仿真', 'label_en': 'Kinematic Sim'},
+ {'id': 'SITL_CONTROL', 'label_zh': 'PX4 SITL 仿真', 'label_en': 'PX4 SITL'},
  {'id': 'OBSERVE_ONLY', 'label_zh': '仅观察', 'label_en': 'Observe Only'},
 )
 PROXY_GET_PATHS = ('/api/state', '/api/health', '/api/mission/targets', '/api/camera/frame', '/api/map/layers')
@@ -1521,8 +1522,8 @@ def main(argv=None):
   return
  if not ROS:
   raise SystemExit('GCS gateway requires the verified ROS 2 environment (rclpy and sky_sentinel_msgs)')
- if MODE not in ('OBSERVE_ONLY', 'KINEMATIC'):
-  raise SystemExit('GCS gateway supports OBSERVE_ONLY or KINEMATIC')
+ if MODE not in ('OBSERVE_ONLY', 'KINEMATIC', 'SITL_CONTROL'):
+  raise SystemExit('GCS gateway supports OBSERVE_ONLY, KINEMATIC, or SITL_CONTROL')
  port = int(args.bridge_port or os.environ.get('GCS_BRIDGE_PORT') or os.environ.get('GCS_PORT', '8765'))
  init_archive()
  init_flight_log_service()

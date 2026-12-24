@@ -13,7 +13,7 @@ import tempfile
 import time
 import xml.etree.ElementTree as ET
 
-PROJECT = Path('/workspace/SkySentinel')
+PROJECT = Path(os.environ.get('SKY_SENTINEL_PROJECT_ROOT', '').strip() or '/workspace/SkySentinel')
 OLD = Path(os.environ.get('SKY_SENTINEL_UNDERLAY_ROOT', '').strip() or '/workspace/mid360-uav-sim')
 RUN = Path(tempfile.gettempdir()) / f'skysentinel-m05-{os.getuid()}'
 MARKER = RUN / 'supervisor.json'
@@ -23,9 +23,11 @@ BLOCKED = {'gzserver', 'gzclient', 'gazebo', 'px4', 'MicroXRCEAgent', 'fastlio_m
 def validate_spawn(p):
     if set(p) != {'x', 'y', 'z', 'roll', 'pitch', 'yaw'} or any(type(v) not in (int, float) or not math.isfinite(v) for v in p.values()):
         raise ValueError('spawn must contain six finite numeric values')
-    # Conservative initial A-area bounds; not a dynamic-flight safety certificate.
-    if not (2 <= p['x'] <= 6 and 11 <= p['y'] <= 17 and .20 <= p['z'] <= .5 and abs(p['roll']) < 1e-9 and abs(p['pitch']) < 1e-9):
-        raise ValueError('spawn must be upright within the A-area starting envelope')
+    # Keep the PX4 startup pose upright and above the ground. Scene-specific
+    # bounds belong to the profile, while this check protects the SITL launcher
+    # from accidentally starting an inverted or underground vehicle.
+    if not (-100 <= p['x'] <= 100 and -100 <= p['y'] <= 100 and .05 <= p['z'] <= 20 and abs(p['roll']) < 1e-9 and abs(p['pitch']) < 1e-9):
+        raise ValueError('spawn must be upright inside the supported SITL envelope')
 
 
 def ensure_imu_noise_entries(tree):
@@ -72,6 +74,12 @@ def active_processes():
         try:
             name = (directory / 'comm').read_text().strip()
             if name in BLOCKED:
+                # Container PID 1 may leave a killed Gazebo child as a zombie.
+                # It no longer owns sockets or simulation resources and must not
+                # block a fresh, isolated SITL session.
+                stat = (directory / 'stat').read_text().split(') ', 1)[-1].split()
+                if stat and stat[0] == 'Z':
+                    continue
                 result.append(f'{directory.name} {name}')
         except (OSError, PermissionError):
             continue
@@ -142,6 +150,22 @@ def command(args, timeout=10):
     except (subprocess.SubprocessError, OSError) as exc:
         output = getattr(exc, 'stdout', None) or ''
         raise RuntimeError(f'command failed: {args}: {exc}\n{output}') from exc
+
+
+def resolve_px4_topic(topic):
+    """Resolve PX4 DDS topics across installations with or without rt/ prefix."""
+    deadline = time.monotonic() + 30
+    candidates = (topic, '/rt' + topic)
+    while time.monotonic() < deadline:
+        try:
+            topics = command(['ros2', 'topic', 'list', '--no-daemon'], timeout=5).splitlines()
+        except RuntimeError:
+            topics = []
+        for candidate in candidates:
+            if candidate in topics:
+                return candidate
+        time.sleep(1)
+    return topic
 
 
 def check_ros_graph():
@@ -282,8 +306,9 @@ class Supervisor:
                 pass
 
 
-def run(fast_lio_config=None):
-    spawn = json.loads((PROJECT/'config/m0_5_spawn.json').read_text())
+def run(fast_lio_config=None, spawn_config=None, log_dir=None):
+    spawn_path = Path(spawn_config or os.environ.get('M05_SPAWN_CONFIG', '') or PROJECT/'config/m0_5_spawn.json')
+    spawn = json.loads(spawn_path.read_text())
     validate_spawn(spawn)
     preflight()
     lio_config = Path(fast_lio_config) if fast_lio_config else (PROJECT / 'config/m061r2/fast_lio_mid360.yaml')
@@ -296,7 +321,8 @@ def run(fast_lio_config=None):
     fd = os.open(MARKER, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, 'w') as marker:
         json.dump({'pid': os.getpid(), 'start_time': proc_start(os.getpid())}, marker)
-    logdir = Path(tempfile.mkdtemp(prefix='run-', dir=RUN))
+    logdir = Path(log_dir) if log_dir else Path(tempfile.mkdtemp(prefix='run-', dir=RUN))
+    logdir.mkdir(mode=0o700, parents=True, exist_ok=True)
     manager = Supervisor(logdir)
     def interrupted(signum, frame):
         raise KeyboardInterrupt()
@@ -325,7 +351,8 @@ def run(fast_lio_config=None):
         px4env = dict(env, PX4_SYS_AUTOSTART='10020')
         manager.launch('px4', [str(build/'bin/px4'), '-d', '-w', str(px4dir), '-s', 'etc/init.d-posix/rcS', str(build/'etc')], env=px4env)
         command(['ros2', 'run', 'gazebo_ros', 'spawn_entity.py', '-entity', 'iris_mid360', '-file', str(adapted_model), '-x', str(spawn['x']), '-y', str(spawn['y']), '-z', str(spawn['z']), '-R', str(spawn['roll']), '-P', str(spawn['pitch']), '-Y', str(spawn['yaw'])], timeout=60)
-        status = manager.wait_ros(['ros2', 'topic', 'echo', '--once', '/fmu/out/vehicle_status', 'px4_msgs/msg/VehicleStatus'], '/fmu/out/vehicle_status', timeout=90)
+        status_topic = resolve_px4_topic('/fmu/out/vehicle_status')
+        status = manager.wait_ros(['ros2', 'topic', 'echo', '--once', status_topic, 'px4_msgs/msg/VehicleStatus'], status_topic, timeout=90)
         validate_vehicle_status(status)
         for topic, msg in (('/livox/lidar', 'livox_ros_driver2/msg/CustomMsg'), ('/drone/imu/data', 'sensor_msgs/msg/Imu'), ('/sky_sentinel/gt/model_pose', 'nav_msgs/msg/Odometry'), ('/sky_sentinel/gt/imu_pose', 'nav_msgs/msg/Odometry'), ('/sky_sentinel/gt/lidar_pose', 'nav_msgs/msg/Odometry')):
             manager.wait_ros(['ros2', 'topic', 'echo', '--once', topic, msg], topic, timeout=90)
@@ -373,7 +400,13 @@ def run(fast_lio_config=None):
             bridge = PROJECT/'scripts/m063_ev_jump.py'
             env['M063_FI3_DIR'] = str(logdir)
         manager.launch('lio_px4_bridge', ['python3', str(bridge), '--ros-args', '-p', 'use_sim_time:=true'], env=env)
-        manager.wait_ros(['ros2', 'topic', 'echo', '--once', '/fmu/in/vehicle_visual_odometry', 'px4_msgs/msg/VehicleOdometry'], '/fmu/in/vehicle_visual_odometry', timeout=90)
+        visual_odom_topic = resolve_px4_topic('/fmu/in/vehicle_visual_odometry')
+        manager.wait_ros(['ros2', 'topic', 'echo', '--once', visual_odom_topic, 'px4_msgs/msg/VehicleOdometry'], visual_odom_topic, timeout=90)
+        (logdir / 'sitl_ready.json').write_text(json.dumps({
+            'px4_workdir': str(px4dir),
+            'px4_log_root': str(px4dir / 'log'),
+            'log_dir': str(logdir),
+        }, indent=2) + '\n', encoding='utf-8')
         print('Processes, initial sensors, simulation TF and Odometry observed; sustained PX4 fusion still requires verification.', flush=True)
         while True:
             manager.check_children()
@@ -389,6 +422,8 @@ def main():
     parser.add_argument('--stop', action='store_true')
     parser.add_argument('--check', action='store_true')
     parser.add_argument('--fast-lio-config', default=None, help='Override FAST-LIO YAML config path')
+    parser.add_argument('--spawn-config', default=None, help='Scene-specific upright spawn JSON')
+    parser.add_argument('--log-dir', default=None, help='Owned output directory for this SITL session')
     args = parser.parse_args()
     try:
         if args.stop:
@@ -398,7 +433,7 @@ def main():
             preflight()
             print('Preflight passed; runtime validation has not run.')
         else:
-            run(fast_lio_config=args.fast_lio_config)
+            run(fast_lio_config=args.fast_lio_config, spawn_config=args.spawn_config, log_dir=args.log_dir)
     except (RuntimeError, OSError, ValueError, json.JSONDecodeError) as exc:
         print(f'M0.5 stopped: {exc}', file=sys.stderr)
         return 1
