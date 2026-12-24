@@ -836,12 +836,19 @@ select:focus, input:focus { border-color: var(--accent); }
   width: 100%;
   border-collapse: collapse;
   font-size: 12px;
+  table-layout: fixed;
 }
 .health-table th, .health-table td {
   padding: 6px 8px;
   border-bottom: 1px solid var(--border);
   text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
+.health-table th:nth-child(1) { width: 32%; }
+.health-table th:nth-child(2) { width: 20%; }
+.health-table th:nth-child(3) { width: 48%; }
 .health-table th { color: var(--text-muted); font-weight: 500; font-size: 11px; }
 
 /* 底部简洁状态栏 */
@@ -1077,9 +1084,10 @@ select:focus, input:focus { border-color: var(--accent); }
   .sys-grid, .archive-grid { grid-template-columns: 1fr; }
 }
 
-.flight-log-workspace { display:grid; grid-template-columns:minmax(220px, 280px) minmax(0,1fr); gap:12px; width:100%; min-height:0; }
+.flight-log-workspace { display:grid; grid-template-columns:minmax(240px, 300px) minmax(0,1fr); gap:12px; width:100%; min-height:0; }
 .fl-library,.fl-analysis { overflow:auto; min-height:0; }
-.fl-log-row { display:flex; flex-direction:column; align-items:flex-start; width:100%; margin-top:8px; overflow-wrap:anywhere; text-align:left; }
+.fl-log-row { display:flex; flex-direction:column; align-items:flex-start; width:100%; height:auto; min-height:44px; padding:8px 10px; margin-top:8px; white-space:normal; overflow-wrap:anywhere; word-break:break-word; text-align:left; line-height:1.35; }
+.fl-log-row strong,.fl-log-row small { max-width:100%; overflow-wrap:anywhere; word-break:break-word; }
 .fl-log-row small { color:var(--text-dim); font-size:11px; }
 .fl-toolbar { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; margin:12px 0; }
 .fl-toolbar label { display:flex; flex-direction:column; gap:4px; }
