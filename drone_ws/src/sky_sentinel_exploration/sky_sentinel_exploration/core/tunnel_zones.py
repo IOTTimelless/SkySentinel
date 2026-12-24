@@ -48,22 +48,12 @@ class WorldAnchor:
     yaw_rad: float = 0.0
 
     def camera_init_to_world(self, x: float, y: float, z: float) -> Tuple[float, float, float]:
-        c = math.cos(self.yaw_rad)
-        s = math.sin(self.yaw_rad)
-        wx = self.origin_x + c * x - s * y
-        wy = self.origin_y + s * x + c * y
-        wz = self.origin_z + z
-        return (wx, wy, wz)
+        from sky_sentinel_mapping.core.transforms import planar_anchor_to_world
+        return planar_anchor_to_world(x, y, z, self.origin_x, self.origin_y, self.origin_z, self.yaw_rad)
 
     def world_to_camera_init(self, wx: float, wy: float, wz: float) -> Tuple[float, float, float]:
-        dx = wx - self.origin_x
-        dy = wy - self.origin_y
-        dz = wz - self.origin_z
-        c = math.cos(self.yaw_rad)
-        s = math.sin(self.yaw_rad)
-        x = c * dx + s * dy
-        y = -s * dx + c * dy
-        return (x, y, dz)
+        from sky_sentinel_mapping.core.transforms import world_to_planar_anchor
+        return world_to_planar_anchor(wx, wy, wz, self.origin_x, self.origin_y, self.origin_z, self.yaw_rad)
 
 
 def classify_tunnel_zones(x_world: float, y_world: float) -> List[str]:

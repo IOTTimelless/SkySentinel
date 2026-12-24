@@ -2,11 +2,20 @@
 from .geometry import aabb, audit, compose, gap, geometry_half, pose
 from .snapshot import BinaryOctreeSnapshot, save_snapshot_bytes, verify_snapshot_metadata
 from .time_align import AlignmentResult, SeriesAudit, align_by_sim_timestamp, audit_timestamps
+from .time_sync import (
+    AlignmentErrorStats,
+    StampedSample,
+    TimeAnchor,
+    TimeDomain,
+    TimeDomainManager,
+    compute_alignment_error_stats,
+)
 from .transforms import (
     C_ENU_TO_NED,
     C_FLU_TO_FRD,
     C_FRD_TO_FLU,
     C_NED_TO_ENU,
+    FrameTransformRegistry,
     OneShotWorldAnchorGuard,
     assert_same_reference_point,
     compose_se3,
@@ -17,7 +26,9 @@ from .transforms import (
     invert_se3,
     ned_frd_to_enu_flu_quat,
     ned_to_enu_pos,
+    planar_anchor_to_world,
     transform_point,
+    world_to_planar_anchor,
 )
 from .volume import (
     CELL_FREE,
@@ -33,6 +44,7 @@ from .volume import (
 from .world_math import anchor_from_sample, stable_anchor
 
 __all__ = [
+    'AlignmentErrorStats',
     'AlignmentResult',
     'BinaryOctreeSnapshot',
     'CELL_FREE',
@@ -42,11 +54,16 @@ __all__ = [
     'C_FLU_TO_FRD',
     'C_FRD_TO_FLU',
     'C_NED_TO_ENU',
+    'FrameTransformRegistry',
     'HEIGHTS',
     'OneShotWorldAnchorGuard',
     'RADIUS',
     'STEP',
     'SeriesAudit',
+    'StampedSample',
+    'TimeAnchor',
+    'TimeDomain',
+    'TimeDomainManager',
     'Volume',
     'aabb',
     'align_by_sim_timestamp',
@@ -57,6 +74,7 @@ __all__ = [
     'audit_timestamps',
     'compose',
     'compose_se3',
+    'compute_alignment_error_stats',
     'enu_flu_to_ned_frd_quat',
     'enu_to_ned_pos',
     'find_read_tree_binary',
@@ -67,9 +85,11 @@ __all__ = [
     'invert_se3',
     'ned_frd_to_enu_flu_quat',
     'ned_to_enu_pos',
+    'planar_anchor_to_world',
     'pose',
     'save_snapshot_bytes',
     'stable_anchor',
     'transform_point',
     'verify_snapshot_metadata',
+    'world_to_planar_anchor',
 ]

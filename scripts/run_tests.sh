@@ -72,6 +72,7 @@ L1_TESTS=(
   tests/m4/test_perception_pipeline.py
   tests/m5/test_inspection_mission.py
   tests/p1/test_runtime_config.py
+  tests/p1/test_time_sync_and_frames.py
   tests/p2/test_fault_and_concurrency.py
   tests/phase1/test_snapshot_core.py
   tests/phase1/test_volume_slices.py

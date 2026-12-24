@@ -171,3 +171,97 @@ class OneShotWorldAnchorGuard:
         if not self._locked:
             raise RuntimeError('world -> camera_init anchor not initialized')
         return transform_point(self._translation, self._quaternion, lio_pos)
+
+
+def planar_anchor_to_world(
+    x: float,
+    y: float,
+    z: float,
+    origin_x: float,
+    origin_y: float,
+    origin_z: float,
+    yaw_rad: float = 0.0,
+) -> tuple[float, float, float]:
+    """Convert camera_init ENU point to world ENU using a fixed yaw+translation anchor."""
+    c = float(np.cos(yaw_rad))
+    s = float(np.sin(yaw_rad))
+    return (
+        float(origin_x) + c * float(x) - s * float(y),
+        float(origin_y) + s * float(x) + c * float(y),
+        float(origin_z) + float(z),
+    )
+
+
+def world_to_planar_anchor(
+    wx: float,
+    wy: float,
+    wz: float,
+    origin_x: float,
+    origin_y: float,
+    origin_z: float,
+    yaw_rad: float = 0.0,
+) -> tuple[float, float, float]:
+    """Convert world ENU point to camera_init ENU using the inverse yaw+translation anchor."""
+    dx = float(wx) - float(origin_x)
+    dy = float(wy) - float(origin_y)
+    dz = float(wz) - float(origin_z)
+    c = float(np.cos(yaw_rad))
+    s = float(np.sin(yaw_rad))
+    return (
+        c * dx + s * dy,
+        -s * dx + c * dy,
+        dz,
+    )
+
+
+class FrameTransformRegistry:
+    """Single authoritative SE(3) frame graph for SkySentinel core modules.
+
+    Covers world, map, odom, camera_init, base_link, and sensor frames
+    (ros_imu_link, mid360_link, camera_link). Pure NumPy/SciPy, zero ROS imports.
+    """
+
+    CANONICAL_FRAMES = frozenset({
+        'world', 'map', 'odom', 'camera_init', 'base_link',
+        'ros_imu_link', 'mid360_link', 'camera_link',
+    })
+
+    def __init__(self) -> None:
+        self._edges: dict[tuple[str, str], tuple[np.ndarray, np.ndarray]] = {}
+
+    def register_se3(self, parent_frame: str, child_frame: str, trans, quat_xyzw) -> None:
+        """Register bidirectional SE(3) transform T_parent_child."""
+        t = np.asarray(trans, dtype=float)
+        q = np.asarray(quat_xyzw, dtype=float)
+        if t.shape != (3,) or q.shape != (4,) or not (np.all(np.isfinite(t)) and np.all(np.isfinite(q))):
+            raise ValueError(f'invalid SE(3) transform {parent_frame}->{child_frame}')
+        self._edges[(parent_frame, child_frame)] = (t.copy(), q.copy())
+        self._edges[(child_frame, parent_frame)] = invert_se3(t, q)
+
+    def lookup(self, target_frame: str, source_frame: str) -> tuple[np.ndarray, np.ndarray]:
+        """Resolve T_target_source via BFS across registered edges."""
+        if target_frame == source_frame:
+            return np.zeros(3, dtype=float), np.array([0.0, 0.0, 0.0, 1.0], dtype=float)
+        direct = self._edges.get((target_frame, source_frame))
+        if direct is not None:
+            return direct
+        queue: list[tuple[str, np.ndarray, np.ndarray]] = [
+            (target_frame, np.zeros(3, dtype=float), np.array([0.0, 0.0, 0.0, 1.0], dtype=float))
+        ]
+        visited = {target_frame}
+        while queue:
+            cur, t_tc, q_tc = queue.pop(0)
+            for (parent, child), (t_pc, q_pc) in self._edges.items():
+                if parent != cur or child in visited:
+                    continue
+                t_new, q_new = compose_se3(t_tc, q_tc, t_pc, q_pc)
+                if child == source_frame:
+                    return t_new, q_new
+                visited.add(child)
+                queue.append((child, t_new, q_new))
+        raise KeyError(f'no transform path from {source_frame!r} to {target_frame!r}')
+
+    def transform_point(self, target_frame: str, source_frame: str, point) -> np.ndarray:
+        """Transform a 3D point from `source_frame` into `target_frame`."""
+        t, q = self.lookup(target_frame, source_frame)
+        return transform_point(t, q, point)
