@@ -39,7 +39,7 @@ except Exception:
  yaml = None
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, unquote, urlsplit
+from urllib.parse import urlsplit
 try:
  import rclpy
  from rclpy.node import Node
@@ -66,10 +66,8 @@ except Exception:
  np = None
 try:
  from .archive_store import ArchiveStore
- from .px4_ulog import PX4ULogStore, default_px4_log_root
 except ImportError:
  from archive_store import ArchiveStore
- from px4_ulog import PX4ULogStore, default_px4_log_root
 BaseNode = Node if ROS else object
 MODE = os.environ.get('GCS_MODE', 'OBSERVE_ONLY').upper()
 ROOT=Path(__file__).resolve().parents[1]; REPO_ROOT=ROOT.parents[1]; FRONTEND=ROOT/'frontend'; lock=threading.RLock()
@@ -80,7 +78,6 @@ state={'schema_version':'gcs.state.v1','gateway':{'mode':MODE,'source':'sky_sent
 map_layers_cache = None
 bridge = None
 archive = None
-px4_ulog_store = None
 archive_error = None
 runtime_manager = None
 _runtime_exc_types = ()
@@ -125,18 +122,6 @@ def init_archive(archive_root=None):
   archive = None
   archive_error = f'{type(exc).__name__}: {exc}'
  return archive
-
-def init_px4_ulog_store():
- global px4_ulog_store
- root = os.environ.get('PX4_LOG_ROOT')
- if not root:
-  underlay = os.environ.get('SKY_SENTINEL_UNDERLAY_ROOT', '/workspace/mid360-uav-sim')
-  root = str(default_px4_log_root(underlay))
- try:
-  px4_ulog_store = PX4ULogStore(root)
- except (OSError, ValueError):
-  px4_ulog_store = None
- return px4_ulog_store
 
 def reset_live_state(session_id=''):
  global camera_frame, _active_session_id, map_layers_cache
@@ -1255,39 +1240,6 @@ class Handler(BaseHTTPRequestHandler):
    try: return self.send_json(archive.mission(mission_id))
    except KeyError: return self.send_json({'error':'mission_not_found'}, 404)
   if self.path=='/api/archive/integrity': return self.send_json({'issues': archive.integrity_scan() if archive else [{'issue':'archive_unavailable'}]})
-  if self.path=='/api/px4-logs':
-   if px4_ulog_store is None:
-    return self.send_json({'source':'PX4_ULOG','root':None,'logs':[],'error':'px4_log_root_unavailable'}, 503)
-   return self.send_json({'source':'PX4_ULOG','root':str(px4_ulog_store.root),'logs':px4_ulog_store.list()})
-  if self.path.startswith('/api/px4-logs/'):
-   if px4_ulog_store is None:
-    return self.send_json({'error':'px4_log_root_unavailable'}, 503)
-   parsed = urlsplit(self.path)
-   prefix = '/api/px4-logs/'
-   suffix = parsed.path[len(prefix):] if parsed.path.startswith(prefix) else ''
-   parts = suffix.split('/')
-   is_series = len(parts) > 1 and parts[-1] == 'series'
-   filename = unquote('/'.join(parts[:-1] if is_series else parts))
-   try:
-    if is_series:
-     query = parse_qs(parsed.query)
-     field = query.get('field', [''])[0]
-     if not field:
-      return self.send_json({'error':'field_required'}, 400)
-     start = query.get('start', [None])[0]
-     end = query.get('end', [None])[0]
-     limit = int(query.get('limit', ['2000'])[0])
-     return self.send_json(px4_ulog_store.series(filename, field,
-       start_us=int(start) if start is not None else None,
-       end_us=int(end) if end is not None else None, limit=limit))
-    _, item = px4_ulog_store.resolve(filename)
-    return self.send_json(item.as_dict())
-   except KeyError:
-    return self.send_json({'error':'px4_field_not_found'}, 404)
-   except FileNotFoundError:
-    return self.send_json({'error':'px4_ulog_not_found'}, 404)
-   except (ValueError, TypeError) as exc:
-    return self.send_json({'error':'px4_ulog_invalid_request','detail':str(exc)}, 400)
   if self.path.startswith('/api/archive/media/') or self.path.startswith('/api/media/'):
    if archive is None: return self.send_json({'error':'archive_unavailable'}, 503)
    try:
@@ -1475,7 +1427,6 @@ def main(argv=None):
  if ROLE == 'resident':
   port = int(os.environ.get('GCS_PORT', '8769'))
   init_archive()
-  init_px4_ulog_store()
   reset_live_state('')
   _load_runtime_manager(REPO_ROOT)
   server = ThreadingHTTPServer((host, port), Handler)
@@ -1509,7 +1460,6 @@ def main(argv=None):
   raise SystemExit('GCS gateway supports OBSERVE_ONLY or KINEMATIC')
  port = int(args.bridge_port or os.environ.get('GCS_BRIDGE_PORT') or os.environ.get('GCS_PORT', '8765'))
  init_archive()
- init_px4_ulog_store()
  rclpy.init(); node=GatewayNode(); bridge=node; server=ThreadingHTTPServer((host,port),Handler); threading.Thread(target=server.serve_forever,daemon=True).start()
  print(f'GCS {ROLE} gateway listening http://{host}:{port} mode={MODE} ros={ROS} session={SESSION_ID}', flush=True)
  try:rclpy.spin(node)
