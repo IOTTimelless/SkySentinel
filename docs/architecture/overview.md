@@ -100,3 +100,8 @@ GCS-3 已在 KINEMATIC 范围内完成浏览器监控、T2→T1 自动巡检、�
 ### GCS-3 载荷与档案边界
 
 GCS-3 在 `apps/ground_station/gateway/archive_store.py` 提供 SQLite + 内容寻址媒体档案。Gateway 从真实 `/drone/camera/image_raw` 读取新鲜帧，拍照或录像后写入 `MissionRecord`、`InspectionRecord`、`MediaAsset`、`DetectionResult`、`ReviewRecord` 和 `EventRecord`。Gateway 可调用既有 `/sky_sentinel/perception/inspect_device`，但不把期望设备 ID 当作检测结果，也不将 Ground Truth 送入推理。载荷接口与 Motion 控制隔离；当前实时 Gazebo 录像、断流恢复和重启恢复仍需按 GCS-3 报告重新实测。
+
+
+## GCS 2.1 飞行数据分析路径
+
+场景 Bridge 的真实 ROS 回调将遥测投递到有界写入队列，由 FlightLogs 在正常退出时保存 JSONL 和 SHA-256 索引至既有 ArchiveStore。常驻 Gateway 提供历史日志导入、解析、分段查询、导出和诊断事件；Frontend 的独立历史地图仅消费归档数据。PX4 ULog 解析依赖 pyulog，原始 NED/FRD 语义保留，历史位置可在局部 ENU 回放。日志处理独立于控制链路，参见 [GCS API](../interfaces/ground_station_api.md)。

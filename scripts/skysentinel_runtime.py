@@ -906,7 +906,6 @@ class RuntimeManager:
         env["GCS_MODE"] = mode
         env["GCS_REQUIRED_SERVICES"] = ",".join(required_service_names)
         env["GCS_SESSION_ID"] = session_id
-        env["GCS_PROFILE"] = profile_name
         env["GCS_VERTICAL_PAD"] = "0"
         sx, sy, sz = profile["spawn_world"]
         env["GCS_HOME_WORLD"] = f"{sx},{sy},{sz},0"

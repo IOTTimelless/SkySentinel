@@ -70,8 +70,6 @@ class GatewayContext:
     map_layers_cache: Optional[dict[str, Any]] = None
     bridge: Any = None
     archive: Any = None
-    flight_logs: Any = None
-    flight_recorder: Any = None
     archive_error: Optional[str] = None
     runtime_manager: Any = None
     sse_clients: int = 0

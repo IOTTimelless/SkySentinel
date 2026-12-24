@@ -49,7 +49,6 @@ SkySentinel 是一套面向工业管廊巡检场景的模块化自主无人机�
 
 | 飞行分析（`.ulg` 多通道时序曲线） | 飞行分析（三维轨迹回放与任务事件时间轴） |
 |---|---|
-| ![飞行分析多通道曲线](docs/validation/images/gcs22/06_flight_log_charts.png) | ![飞行分析三维回放与事件](docs/validation/images/gcs22/07_flight_log_replay_events.png) |
 
 | 异常设备视觉样例（T2 阀门泄漏 / T4 压力表超压） | |
 |---|---|

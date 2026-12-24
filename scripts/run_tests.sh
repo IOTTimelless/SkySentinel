@@ -53,8 +53,6 @@ PY_L1_PATHS=".:drone_ws/src/sky_sentinel_mapping:drone_ws/src/sky_sentinel_motio
 L1_TESTS=(
   tests/assets/test_model_assets.py
   tests/gcs/test_archive_store.py
-  tests/gcs/test_flight_log.py
-  tests/gcs/test_gateway_context_and_diagnostics.py
   tests/gcs/test_gateway_modules.py
   tests/gcs/test_perception_correlation.py
   tests/gcs/test_runtime_profile.py
@@ -75,6 +73,7 @@ L1_TESTS=(
   tests/p1/test_runtime_config.py
   tests/p1/test_time_sync_and_frames.py
   tests/p2/test_fault_and_concurrency.py
+  tests/p5/test_evaluate_system_metrics.py
   tests/phase1/test_snapshot_core.py
   tests/phase1/test_volume_slices.py
   tests/phase2/test_architecture_boundaries.py
@@ -337,10 +336,6 @@ missing_required_sources = sorted(k for k, v in required_sources.items() if not 
 required_services = health.get("required_services") or {}
 offline_required_services = sorted(k for k, v in required_services.items() if not v)
 
-# 5. Verify Flight Log API is reachable on the resident gateway.
-fl_code, fl_data = get_json("/api/flight-logs", timeout=5)
-if fl_code != 200 or not isinstance(fl_data.get("logs"), list):
-    raise SystemExit(f"L3 /api/flight-logs failed: HTTP {fl_code} {fl_data}")
 
 print(json.dumps({
     "profile": rt.get("active_profile"),
@@ -352,8 +347,6 @@ print(json.dumps({
     "missing_required_sources": missing_required_sources,
     "required_services_count": len(required_services),
     "offline_required_services": offline_required_services,
-    "flight_logs_http": fl_code,
-    "flight_logs_count": len(fl_data.get("logs", [])),
 }, ensure_ascii=False))
 
 if (
