@@ -1,6 +1,6 @@
 # Ground Station REST / SSE 接口
 
-正式地面站由 `apps/ground_station/frontend` 通过本地 Gateway 访问。Gateway 绑定 IPv4 loopback，默认端口 `8765`，运行实例可用 `GCS_PORT` 覆盖。浏览器状态来自 ROS 2 反馈，缺失或超过时效的数据由前端显示为 `N/A` 或离线。
+正式地面站由 `apps/ground_station/frontend` 通过本地 Gateway 访问。Gateway 绑定 IPv4 loopback，默认端口 `8769`（通过根目录 `./start.sh` 启动；兼容 `GCS_PORT` 覆盖与旧版内部端口 `8765`）。浏览器状态来自 ROS 2 反馈，缺失或超过时效的数据由前端显示为 `N/A` 或离线。
 
 ## 只读接口
 
@@ -30,6 +30,6 @@
 
 在线记录与分析全面统一为 PX4 ULog v1 二进制格式（`.ulg`），不再以 JSONL 作为中间存储。SkySentinel 权威自定义主题（`ss_motion`、`ss_odom`、`ss_imu`、`ss_gt_pose`、`ss_lio_world`、`ss_exploration`、`ss_map_handover`、`ss_mission`、`ss_perception`、`ss_plan`、`ss_plan_waypoint`）保留双精度 `double` 与原生 ROS 坐标系；语义一致的 PX4 兼容主题（`vehicle_attitude`、`vehicle_local_position`、`sensor_combined`、`vehicle_odometry`、`trajectory_setpoint`、`vehicle_status`）显式转换至 NED/FRD 并通过 `ss_synthetic_px4_topics=1` 标记，缺失字段填 `NaN`，不伪造 `actuator_motors`/`battery_status` 等未采集数据。离散事件同步写入标准 ULog `'L'`（LOG）记录。
 
-series 返回 format、source、time_domain、duration_s、channels（name、frame_id、unit、samples、sample_rate_hz、points、statistics、downsampled）及范围内事件。统计基于范围内有效原始样本；RMS 表示单通道均方根；选择两个已知且相同坐标系和单位的通道后，可增加 compare_tolerance（0–0.5 秒，开区间下限）计算最近时间配对 RMSE，返回匹配数和最大时间差。角度误差使用 ±π 环绕。单次最多 16 通道、文件 128 MiB；CSV/JSON 导出默认 `limit=0` 完整双精度输出；处理器忙时明确拒绝。损坏文件在已完整收到后保留并索引为 FAILED。
+series 返回 format、source、time_domain、duration_s、channels（name、frame_id、unit、samples、sample_rate_hz、points、statistics、downsampled）及范围内去重后的事件列表（含可读中文 `summary` 摘要）。统计基于范围内有效原始样本；RMS 表示单通道均方根；选择两个已知且相同坐标系和单位的通道后，可增加 compare_tolerance（0–0.5 秒，开区间下限）计算最近时间配对 RMSE，返回匹配数和最大时间差。角度误差使用 ±π 环绕。单次最多 16 通道、单卷默认 `96 MiB` 自动分卷（硬上限 `128 MiB`）；巡检/航线/探索活动结束时即时分段封存归档至 SQLite，无需停止仿真；CSV/JSON 导出默认 `limit=0` 完整双精度输出；处理器忙时明确拒绝。损坏文件在已完整收到后保留并索引为 FAILED。
 
 实时 state.sources.<key> 新增可空 receive_hz，以至少 1 s 的 Gateway 接收计数窗口计算；age_s 为最后接收后经过的单调时间，二者不代表端到端通信延迟。历史回放只访问分析 API，依旧采用既有 loopback REST/SSE 与控制门禁。

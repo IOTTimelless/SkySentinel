@@ -26,16 +26,38 @@ GCS-3 在 KINEMATIC 范围内补齐了 RGB、视觉识别、媒体归档、人�
 新增的生命周期与归档保证见 [系统架构](../architecture/SkySentinel_System_Architecture.md) 和 [部署指南](../deployment/SkySentinel_Deployment_Guide.md)。完整逐项状态以 [GCS-4 验收报告](../validation/GCS-4_acceptance_report.md) 及 [验收矩阵](../validation/evidence/gcs4/final_coverage_matrix_20261222.json) 为准。
 
 
-## GCS 2.1
+## GCS 2.2（ULog 标准化与实时任务分段）
 
-飞行分析工作区使用 Gateway 的真实遥测 JSONL 和历史 PX4 ULog，支持字段选择、时间范围、曲线、轨迹回放、事件、SHA-256 和导出。详细 REST 接口见 [地面站 API](../interfaces/ground_station_api.md)，本轮运行状态见 [GCS 2.1 验收报告](../validation/GCS-2.1_acceptance_report.md)。
+飞行分析工作区已彻底淘汰在线 JSONL，统一使用纯 Python PX4 ULog v1 二进制格式（`.ulg`）直接写入、归档、导入与分析（零第三方运行期依赖），支持：
 
-已有容器中安装可选 ULog 解析依赖到项目忽略目录（无需系统安装）：
+- `96 MiB` 自动分卷与同会话关联；
+- 巡检/航线/探索活动结束时即时分段封存归档至 SQLite（无需停止仿真即可在地面站看到对应 `.ulg`）；
+- 中文去重事件摘要与时间轴跳转、字段搜索、多变量归一化叠加对比、三维轨迹回放；
+- SHA-256 完整性校验与完整精度 CSV/JSON/ULog 导出（`limit=0`）；
+- `.ulg.lock` PID 校验与尾部截断崩溃恢复。
 
-    docker exec -w /workspace/SkySentinel skysentinel-dev python3 -m pip install --no-deps --target .cache/flightlog-deps -r apps/ground_station/gateway/requirements-flight-log.txt
+详细 REST 接口见 [地面站 API](../interfaces/ground_station_api.md)，历史阶段验证见 [GCS 2.1 验收报告](../validation/GCS-2.1_acceptance_report.md)。
 
-CLI 使用相同的依赖（在容器内运行）：
+CLI 离线解析命令（无需额外安装 `pyulog`）：
 
-    PYTHONPATH=.cache/flightlog-deps python3 -m apps.ground_station.gateway.flight_log /path/to/flight.ulg --field 'vehicle_local_position[0].x' --start 0 --end 10 --format csv
+```bash
+python3 -m apps.ground_station.gateway.flight_log /path/to/flight.ulg --field 'ss_motion[0].x' --start 0 --end 10 --format csv
+```
 
-JSONL 记录器在场景 Bridge 内工作，正常停止时关闭并索引，常驻 Gateway 停止场景后仍能提供已有档案。当前限制以验收报告为准。
+### 地面站全工作区实测截图（GCS 2.2 · Zone C KINEMATIC）
+
+| 飞行监控 | 任务规划 |
+|---|---|
+| ![飞行监控](../validation/images/gcs22/01_flight_monitor.png) | ![任务规划](../validation/images/gcs22/02_mission_planning.png) |
+
+| 自主探索 | 自动巡检 |
+|---|---|
+| ![自主探索](../validation/images/gcs22/03_autonomous_exploration.png) | ![自动巡检](../validation/images/gcs22/04_auto_inspection.png) |
+
+| 巡检档案 | 系统管理 |
+|---|---|
+| ![巡检档案](../validation/images/gcs22/05_inspection_archive.png) | ![系统管理](../validation/images/gcs22/08_system_management.png) |
+
+| 飞行分析（曲线） | 飞行分析（三维回放与事件） |
+|---|---|
+| ![飞行分析曲线](../validation/images/gcs22/06_flight_log_charts.png) | ![飞行分析三维回放](../validation/images/gcs22/07_flight_log_replay_events.png) |

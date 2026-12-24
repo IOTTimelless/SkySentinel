@@ -9,9 +9,9 @@ SkySentinel 是一套面向工业管廊巡检场景的模块化自主无人机�
 
 ---
 
-## GCS 2.1 飞行数据分析
+## GCS 2.2 飞行数据分析（ULog 标准化）
 
-Web 地面站增加真实 ROS 遥测记录、历史 PX4 ULog 导入、通道曲线、时间范围与轨迹回放、SHA-256 校验以及 CSV/JSON 导出。日志与已有 SQLite 巡检档案关联。参见 [使用说明](docs/gcs/README.md)、[接口](docs/interfaces/ground_station_api.md) 和 [本轮验收边界](docs/validation/GCS-2.1_acceptance_report.md)。
+Web 地面站全面淘汰在线 JSONL，统一采用纯 Python **PX4 ULog v1 二进制格式（`.ulg`）** 直接录制、归档、导入与分析：支持 **`96 MiB` 自动分卷**、**巡检/航线/探索活动即时分段封存归档**（无需停仿真即可见日志）、中文去重事件时间轴、多变量归一化对比、三维轨迹回放、SHA-256 校验以及完整精度 CSV/JSON/ULog 导出（`limit=0`）。参见 [GCS 使用说明](docs/gcs/README.md)、[地面站 API](docs/interfaces/ground_station_api.md) 与 [当前状态](docs/roadmap/current_status.md)。
 
 ## 1. 核心能力与自研工程价值
 
@@ -39,9 +39,25 @@ Web 地面站增加真实 ROS 遥测记录、历史 PX4 ULog 导入、通道曲�
 |---|---|
 | ![Gazebo 工业管廊场景](docs/development/images/m05-acceptance-gazebo.png) | ![RViz 点云与定位视图](docs/development/images/m05-acceptance-rviz.png) |
 
-| Web 地面站（Zone C 巡检实时监控） | 异常设备视觉样例（T2 阀门泄漏 / T4 压力表超压） |
+| 飞行监控（2D/RGB 分屏与实时遥测） | 任务规划（可通行体素切片与航点编辑） |
 |---|---|
-| ![Web 地面站实时监控](docs/validation/evidence/gcs4/browser_demo_c_20261223/screenshot-000240.png) | ![T2 阀门异常](docs/development/images/m03-T2-anomaly.jpg) ![T4 压力表超压](docs/development/images/m03-T4-anomaly.jpg) |
+| ![飞行监控分屏](docs/validation/images/gcs22/01_flight_monitor.png) | ![任务规划工作区](docs/validation/images/gcs22/02_mission_planning.png) |
+
+| 自主探索（区域边界与覆盖率） | 自动巡检（设备清单与状态反馈） |
+|---|---|
+| ![自主探索工作区](docs/validation/images/gcs22/03_autonomous_exploration.png) | ![自动巡检工作区](docs/validation/images/gcs22/04_auto_inspection.png) |
+
+| 巡检档案（任务列表与原图/标注图复核） | 系统管理（场景生命周期与模块健康） |
+|---|---|
+| ![巡检档案工作区](docs/validation/images/gcs22/05_inspection_archive.png) | ![系统管理工作区](docs/validation/images/gcs22/08_system_management.png) |
+
+| 飞行分析（`.ulg` 多通道时序曲线） | 飞行分析（三维轨迹回放与任务事件时间轴） |
+|---|---|
+| ![飞行分析多通道曲线](docs/validation/images/gcs22/06_flight_log_charts.png) | ![飞行分析三维回放与事件](docs/validation/images/gcs22/07_flight_log_replay_events.png) |
+
+| 异常设备视觉样例（T2 阀门泄漏 / T4 压力表超压） | |
+|---|---|
+| ![T2 阀门异常](docs/development/images/m03-T2-anomaly.jpg) | ![T4 压力表超压](docs/development/images/m03-T4-anomaly.jpg) |
 
 - **自主探索与地图交接（KINEMATIC）**：[GCS-4 Zone A 连续浏览器录像](docs/validation/evidence/gcs4/browser_demo_a_20261223/browser_demo_a_continuous_20261223.mp4) · [M3 探索到导航录像](docs/validation/m3/rviz.mp4)
 - **自动导航与多设备巡检（KINEMATIC）**：[GCS-4 Zone C 连续浏览器录像](docs/validation/evidence/gcs4/browser_demo_c_20261223/browser_demo_c_continuous_20261223.mp4) · [M2-Final 规划录像](docs/validation/m2final/demo2/rviz.mp4)

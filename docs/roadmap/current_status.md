@@ -2,11 +2,12 @@
 
 更新时间：2026-12-24（以当前 checkout 与 `skysentinel-dev` 实测为准）
 
-## GCS 2.1 当前状态
+## GCS 2.2 当前状态（2026-12-24）
 
-- 已新增真实日志分析、归档、时序曲线、历史回放与诊断中心；实际 Zone C 巡检、Zone A 交接后的两航点任务和 AWS 仓储连续浏览器任务已有证据。
-- 阶段验收为 PARTIAL：Zone A 退避重试交接与同场景巡检、Zone C 切换巡检、AWS 仓储切换及 Flight Log 浏览器全项已通过实测；遗留旧版 `run_tests.sh --tier L3` 与 `--resident` 默认入口未对齐、跨源 rosbag 同步、完整历史规划及媒体联动，以及未授权的 L4 PX4 SITL（NOT RUN）。
-- 详细实测数据、证据路径和缺口见 [GCS 2.1 验收](../validation/GCS-2.1_acceptance_report.md)。
+- **Flight Log 全量 ULog 标准化（`5fc7b4c` 及当前工作区增强）**：在线记录、导入、归档、解析与前端分析已彻底淘汰 JSONL，统一为 PX4 ULog v1 二进制格式（`.ulg`）；支持 `96 MiB` 自动分卷、按巡检/航线/探索任务活动即时分段封存归档（无需停止仿真即可见 `.ulg`）、中文去重事件摘要、`limit=0` 完整精度 CSV/JSON 导出、`format=ulg` 下载与 `.ulg.lock` 崩溃恢复。`pyulog 1.4.0` 解析校验通过；`tests/gcs/test_flight_log.py` 在容器内 `7/7` 通过；`L0` 静态一致性检查通过。
+- **L3 入口与统一启动**：`scripts/run_tests.sh --tier L3` 已在 `9622282` 中与 Resident Gateway / Bridge 架构对齐；根目录 `./start.sh` 与 `./stop.sh` 为唯一推荐启动/停止入口（默认 `http://127.0.0.1:8769`）。
+- **GCS 2.1 历史验证**：实际 Zone C 巡检、Zone A 退避重试交接与两航点任务、AWS 仓储连续浏览器任务及 Flight Log 浏览器全项已通过实测；详细数据见 [GCS 2.1 验收](../validation/GCS-2.1_acceptance_report.md)。
+- **平台级 P0–P7 升级路线**：全栈审计与分阶段实施计划已批准，待按序收敛 P1（统一时间域与坐标系变换中心）、P2（Gateway 与前端渐进解耦）、P3（ROS 2 Action 迁移与边界深化）、P4（15 项故障注入与长稳压测）、P5（五维算法量化评估体系）、P6（Dockerfile 与依赖锁定）与 P7（全量分层测试与文档收口）。
 
 ## 已确认（本轮实测通过）
 

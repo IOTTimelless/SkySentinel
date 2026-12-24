@@ -6,6 +6,7 @@
 - **Ground Station & API updates**: Enforced `.ulg`-only import, added `limit=0` full-precision CSV/JSON export and `format=ulg` download, added channel search, per-channel sample rate display, and multi-variable normalized overlay chart in `frontend/js/flight_log.js`.
 - **Historical migration**: Added `scripts/migrate_jsonl_to_ulog.py` with backup preservation in `flight_logs_jsonl_backup/`, migrating archived JSONL logs with `0.00e+00 m` position error and ~55–60% size reduction.
 - **Third-party compatibility**: Verified generated `.ulg` files with `pyulog 1.4.0` and `ulog_info` (`file_corruption: False`, `No Dropouts`). PlotJuggler / PX4 Flight Review online upload remain documented as environment-dependent manual checks.
+- **Live mission segmentation, rotation & GCS documentation/screenshots**: Verified live `96 MiB` rotation, per-mission/route/exploration immediate `.ulg` finalization without stopping simulation, and Chinese deduplicated event summaries (`tests/gcs/test_flight_log.py` `7/7` in container, `L0` `PASS`). Captured 8 fresh `1440×900` screenshots covering all 7 Ground Station tabs (`docs/validation/images/gcs22/`, 0 console errors) and refreshed `README.md`, `docs/gcs/README.md`, `docs/roadmap/current_status.md`, and `docs/interfaces/ground_station_api.md`.
 
 ## GCS 2.1 Flight Log Center (2026-12-24)
 
