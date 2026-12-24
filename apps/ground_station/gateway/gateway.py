@@ -39,7 +39,7 @@ except Exception:
  yaml = None
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 try:
  import rclpy
  from rclpy.node import Node
@@ -66,8 +66,10 @@ except Exception:
  np = None
 try:
  from .archive_store import ArchiveStore
+ from .flightlog import FlightLogService
 except ImportError:
  from archive_store import ArchiveStore
+ from flightlog import FlightLogService
 BaseNode = Node if ROS else object
 MODE = os.environ.get('GCS_MODE', 'OBSERVE_ONLY').upper()
 ROOT=Path(__file__).resolve().parents[1]; REPO_ROOT=ROOT.parents[1]; FRONTEND=ROOT/'frontend'; lock=threading.RLock()
@@ -78,6 +80,7 @@ state={'schema_version':'gcs.state.v1','gateway':{'mode':MODE,'source':'sky_sent
 map_layers_cache = None
 bridge = None
 archive = None
+flight_log_service = None
 archive_error = None
 runtime_manager = None
 _runtime_exc_types = ()
@@ -122,6 +125,19 @@ def init_archive(archive_root=None):
   archive = None
   archive_error = f'{type(exc).__name__}: {exc}'
  return archive
+
+def init_flight_log_service():
+ global flight_log_service
+ underlay = os.environ.get('SKY_SENTINEL_UNDERLAY_ROOT', '/workspace/mid360-uav-sim')
+ log_root = os.environ.get('PX4_LOG_ROOT', str(Path(underlay) / 'PX4-Autopilot/build/px4_sitl_default/log'))
+ archive_root = Path(os.environ.get('GCS_ARCHIVE_DIR', str(ROOT.parent / 'logs' / 'gcs3_archive')))
+ db_path = os.environ.get('GCS_FLIGHT_LOG_DB', str(archive_root / 'flight_logs.sqlite3'))
+ try:
+  flight_log_service = FlightLogService(log_root, db_path)
+ except (OSError, ValueError, sqlite3.Error) as exc:
+  flight_log_service = None
+  print(f'flight log service unavailable: {type(exc).__name__}: {exc}', flush=True)
+ return flight_log_service
 
 def reset_live_state(session_id=''):
  global camera_frame, _active_session_id, map_layers_cache
@@ -1240,6 +1256,54 @@ class Handler(BaseHTTPRequestHandler):
    try: return self.send_json(archive.mission(mission_id))
    except KeyError: return self.send_json({'error':'mission_not_found'}, 404)
   if self.path=='/api/archive/integrity': return self.send_json({'issues': archive.integrity_scan() if archive else [{'issue':'archive_unavailable'}]})
+  if self.path=='/api/flight-logs':
+   if flight_log_service is None:
+    return self.send_json({'source':'PX4_ULOG','logs':[],'error':'flight_log_service_unavailable'}, 503)
+   live = snapshot()
+   gateway = live.get('gateway') or {}
+   return self.send_json({'source':'PX4_ULOG','logs':flight_log_service.list(
+    session_id=str(gateway.get('session_id') or SESSION_ID),
+    mission_id=(live.get('mission') or {}).get('mission_id'),
+    plan_id=(live.get('mission') or {}).get('plan_id'),
+    scene=(live.get('mission') or {}).get('scene'),
+    mode=MODE,
+   )})
+  if self.path.startswith('/api/flight-logs/'):
+   if flight_log_service is None:
+    return self.send_json({'error':'flight_log_service_unavailable'}, 503)
+   parsed = urlsplit(self.path)
+   suffix = parsed.path[len('/api/flight-logs/'):]
+   parts = suffix.split('/')
+   is_series = len(parts) > 1 and parts[-1] == 'series'
+   is_download = len(parts) > 1 and parts[-1] == 'download'
+   relative_path = unquote('/'.join(parts[:-1] if (is_series or is_download) else parts))
+   try:
+    if is_series:
+     query = parse_qs(parsed.query)
+     field = query.get('field', [''])[0]
+     if not field:
+      return self.send_json({'error':'field_required'}, 400)
+     start = query.get('start_us', [None])[0]
+     end = query.get('end_us', [None])[0]
+     limit = int(query.get('limit', ['5000'])[0])
+     return self.send_json(flight_log_service.series(relative_path, field=field, start_us=int(start) if start else None, end_us=int(end) if end else None, limit=limit))
+    if is_download:
+     path = flight_log_service.file_path(relative_path)
+     data = path.read_bytes()
+     self.send_response(200)
+     self.send_header('Content-Type', 'application/octet-stream')
+     self.send_header('Content-Disposition', f'attachment; filename="{path.name}"')
+     self.send_header('Content-Length', str(len(data)))
+     self.end_headers()
+     self.wfile.write(data)
+     return
+    return self.send_json(flight_log_service.record(relative_path))
+   except KeyError:
+    return self.send_json({'error':'flight_log_field_not_found'}, 404)
+   except FileNotFoundError:
+    return self.send_json({'error':'flight_log_not_found'}, 404)
+   except (ValueError, TypeError) as exc:
+    return self.send_json({'error':'flight_log_invalid_request','detail':str(exc)}, 400)
   if self.path.startswith('/api/archive/media/') or self.path.startswith('/api/media/'):
    if archive is None: return self.send_json({'error':'archive_unavailable'}, 503)
    try:
@@ -1427,6 +1491,7 @@ def main(argv=None):
  if ROLE == 'resident':
   port = int(os.environ.get('GCS_PORT', '8769'))
   init_archive()
+  init_flight_log_service()
   reset_live_state('')
   _load_runtime_manager(REPO_ROOT)
   server = ThreadingHTTPServer((host, port), Handler)
@@ -1460,6 +1525,7 @@ def main(argv=None):
   raise SystemExit('GCS gateway supports OBSERVE_ONLY or KINEMATIC')
  port = int(args.bridge_port or os.environ.get('GCS_BRIDGE_PORT') or os.environ.get('GCS_PORT', '8765'))
  init_archive()
+ init_flight_log_service()
  rclpy.init(); node=GatewayNode(); bridge=node; server=ThreadingHTTPServer((host,port),Handler); threading.Thread(target=server.serve_forever,daemon=True).start()
  print(f'GCS {ROLE} gateway listening http://{host}:{port} mode={MODE} ros={ROS} session={SESSION_ID}', flush=True)
  try:rclpy.spin(node)

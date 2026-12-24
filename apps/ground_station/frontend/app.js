@@ -1,5 +1,6 @@
 import { ErrorCenter, escapeHtml } from "./js/errors.js";
 import { TacticalMap, drawIrisModel, loadIrisMesh, pointInPolygon } from "./js/map_renderer.js";
+import { initFlightLogPage, renderFlightLogPage } from "./js/flight_log_analysis.js";
 
 const app = document.getElementById("app");
 const mapEngine = new TacticalMap();
@@ -10,6 +11,7 @@ const PAGES = [
   { id: "explore", label: "自主探索", icon: "◫" },
   { id: "inspect", label: "自动巡检", icon: "◎" },
   { id: "archive", label: "巡检档案", icon: "▤" },
+  { id: "flight-log", label: "飞行日志", icon: "▥" },
   { id: "system", label: "系统管理", icon: "⚙" },
 ];
 
@@ -815,12 +817,14 @@ function render() {
   else if (S.page === "explore") body = `<main class="workspace">${renderMapStage({})}${renderExploreSidebar()}</main>`;
   else if (S.page === "inspect") body = `<main class="workspace">${renderMapStage({})}${renderInspectSidebar()}</main>`;
   else if (S.page === "archive") body = `<main class="workspace">${renderArchivePage()}</main>`;
+  else if (S.page === "flight-log") body = `<main class="workspace"><div id="flight-log-root" style="width:100%;min-width:0;overflow:auto"></div></main>`;
   else body = `<main class="workspace">${renderSystemPage()}</main>`;
 
   app.innerHTML = `${renderHeader()}${body}${renderStatusBar()}`;
   bindEvents();
   if (S.page === "plan") renderWaypointRows();
   updateLiveUI();
+  if (S.page === "flight-log") renderFlightLogPage(byId("flight-log-root"));
 }
 
 function bindEvents() {
@@ -1633,6 +1637,7 @@ stream.onmessage = ev => {
 stream.onerror = markOffline;
 
 render();
+initFlightLogPage().then(() => { if (S.page === "flight-log") renderFlightLogPage(byId("flight-log-root")); });
 fetchScenes();
 refreshRuntime();
 healthTick();
