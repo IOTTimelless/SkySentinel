@@ -1,4 +1,5 @@
 import { ErrorCenter, escapeHtml } from "./js/errors.js";
+import { flightLogPage, bindFlightLog } from "./js/flight_log.js";
 import { TacticalMap, drawIrisModel, loadIrisMesh, pointInPolygon } from "./js/map_renderer.js";
 
 const app = document.getElementById("app");
@@ -10,6 +11,7 @@ const PAGES = [
   { id: "explore", label: "自主探索", icon: "◫" },
   { id: "inspect", label: "自动巡检", icon: "◎" },
   { id: "archive", label: "巡检档案", icon: "▤" },
+  { id: "flight-log", label: "飞行分析", icon: "≋" },
   { id: "system", label: "系统管理", icon: "⚙" },
 ];
 
@@ -28,6 +30,8 @@ const S = {
   flightLayout: "map", // map | split | camera | pip
   sidebarCollapsed: false,
   online: false,
+  diagnosticEvents: [],
+  diagnosticSearch: "",
   prevOnline: null,
   busy: false,
   data: {},
@@ -65,7 +69,7 @@ const S = {
 };
 
 const byId = id => document.getElementById(id);
-const fmt = (v, d = 2) => (Number.isFinite(Number(v)) ? Number(v).toFixed(d) : "—");
+const fmt = (v, d = 2) => (v != null && Number.isFinite(Number(v)) ? Number(v).toFixed(d) : "—");
 const fmtTime = iso => {
   if (!iso) return "—";
   const d = new Date(iso);
@@ -210,9 +214,9 @@ function switchPage(page) {
 
 function renderHeader() {
   const rt = S.runtime;
-  const rtState = !S.online && !rt ? "OFFLINE" : (rt?.runtime_state || "IDLE");
+  const rtState = !S.online ? "OFFLINE" : (rt?.runtime_state || "IDLE");
   const meta = RUNTIME_META[rtState] || RUNTIME_META.IDLE;
-  const modeLabel = (rt?.active_mode || S.data.gateway?.mode) === "OBSERVE_ONLY" ? "只读观察" : "运动学仿真";
+  const modeLabel = ({OBSERVE_ONLY:"只读观察", KINEMATIC:"运动学仿真", SITL_CONTROL:"PX4 SITL"})[S.online ? (rt?.active_mode || S.data.gateway?.mode) : null] || "N/A";
   const activeScene = S.scenes.find(s => s.id === rt?.active_profile);
   const sceneName = activeScene?.label_zh || (rt?.active_profile || "未启动");
 
@@ -232,17 +236,13 @@ function renderHeader() {
           </button>`).join("")}
       </nav>
       <div class="topbar-right">
-        <span class="pill muted" title="当前活动场景">${escapeHtml(sceneName)}</span>
+        <span id="rt-scene" class="pill muted" title="当前活动场景">${escapeHtml(sceneName)}</span>
         <span id="rt-pill" class="pill ${meta.tone}"><span class="dot"></span>${meta.label}</span>
-        <span class="pill muted">${modeLabel}</span>
+        <span id="rt-mode" class="pill muted">${modeLabel}</span>
         <button class="btn btn-sm btn-ghost notify-btn" id="hdr-notify" title="通知与故障记录">
           通知${errorCenter.history.length ? ` <span class="notify-badge">${Math.min(99, errorCenter.history.length)}</span>` : ""}
         </button>
-        ${["IDLE", "ERROR"].includes(rtState)
-          ? `<button class="btn btn-primary btn-sm" id="hdr-start">启动仿真</button>`
-          : ["READY"].includes(rtState)
-          ? `<button class="btn btn-danger btn-sm" id="hdr-stop">停止仿真</button>`
-          : `<button class="btn btn-sm" disabled>${meta.label}…</button>`}
+        <button class="btn btn-sm" id="hdr-runtime-action" disabled>${meta.label}</button>
       </div>
     </header>
     <div id="rt-banner" class="rt-banner" hidden></div>`;
@@ -324,7 +324,7 @@ function renderFlightSidebar() {
             <canvas id="drone-preview" width="124" height="92"></canvas>
             <div class="drone-meta">
               <strong>Iris Mid-360</strong>
-              <span>运动模式: 运动学仿真</span>
+              <span id="drone-mode">运动模式: N/A</span>
               <span id="drone-yaw" class="mono">航向: —</span>
               <span id="drone-goal-status" class="mono">航点: —</span>
             </div>
@@ -337,6 +337,20 @@ function renderFlightSidebar() {
             <div class="metric"><div class="metric-label">地图版本</div><div class="metric-val" id="m-map">—</div></div>
             <div class="metric"><div class="metric-label">航线进度</div><div class="metric-val" id="m-wp">—</div></div>
           </div>
+          <div class="telemetry-grid" style="margin-top:8px">
+            <div class="metric"><div class="metric-label">Roll (°)</div><div id="m-roll" class="metric-val">—</div></div>
+            <div class="metric"><div class="metric-label">Pitch (°)</div><div id="m-pitch" class="metric-val">—</div></div>
+            <div class="metric"><div class="metric-label">Yaw (°)</div><div id="m-yaw" class="metric-val">—</div></div>
+            <div class="metric"><div class="metric-label">垂速 (m/s)</div><div id="m-vz" class="metric-val">—</div></div>
+            <div class="metric"><div class="metric-label">角速度 XYZ (rad/s)</div><div id="m-rates" class="mono">—</div></div>
+            <div class="metric"><div class="metric-label">状态时效 (ms)</div><div id="m-age" class="metric-val">—</div></div>
+            <div class="metric"><div class="metric-label">电池 / 解锁</div><div id="m-power" class="mono">N/A</div></div>
+            <div class="metric"><div class="metric-label">三轴速度 (m/s)</div><div id="m-velocity" class="mono">—</div></div>
+            <div class="metric"><div class="metric-label">运行时长 (s)</div><div id="m-run-time" class="mono">—</div></div>
+            <div class="metric"><div class="metric-label">定位</div><div id="m-loc" class="mono">—</div></div>
+            <div class="metric"><div class="metric-label">Motion 接收频率 (Hz)</div><div id="m-hz" class="mono">—</div></div>
+            <div class="metric"><div class="metric-label">相对高度 / 延迟</div><div class="mono">N/A</div></div>
+          </div><canvas id="attitude-horizon" width="240" height="88" style="width:100%;margin-top:8px" aria-label="人工地平仪"></canvas>
           <div id="motion-guide" class="muted" style="font-size:11px;line-height:1.45;">当前 KINEMATIC 仿真出生即悬停（READY_HOVER），无垂直起降台时“起飞/降落”默认锁定。</div>
         </div>
       </section>
@@ -745,6 +759,10 @@ function renderSystemPage() {
         </section>
       </div>
 
+      <section class="panel">
+        <div class="panel-head"><h2>结构化系统事件</h2><button id="diag-export" class="btn btn-sm">导出 JSON</button></div>
+        <div class="panel-body"><input id="diag-search" placeholder="搜索模块、任务、级别或错误" aria-label="搜索事件"><div id="diag-events"></div></div>
+      </section>
       ${errorCenter.history.length ? `
         <section class="panel">
           <div class="panel-head"><h2>最近故障记录 (${errorCenter.history.length})</h2></div>
@@ -770,7 +788,7 @@ function renderStatusBar() {
         <span>地图: ${b ? `${(b.x_max - b.x_min).toFixed(1)}×${(b.y_max - b.y_min).toFixed(1)} m` : "未加载"}</span>
       </div>
       <div class="statusbar-group">
-        <span>SkySentinel GCS v2.0</span>
+        <span>SkySentinel GCS v2.1</span>
         <span>KINEMATIC 仿真 · 仅本地回环</span>
       </div>
     </footer>`;
@@ -783,10 +801,12 @@ function render() {
   else if (S.page === "explore") body = `<main class="workspace">${renderMapStage({})}${renderExploreSidebar()}</main>`;
   else if (S.page === "inspect") body = `<main class="workspace">${renderMapStage({})}${renderInspectSidebar()}</main>`;
   else if (S.page === "archive") body = `<main class="workspace">${renderArchivePage()}</main>`;
+  else if (S.page === "flight-log") body = `<main class="workspace">${flightLogPage()}</main>`;
   else body = `<main class="workspace">${renderSystemPage()}</main>`;
 
   app.innerHTML = `${renderHeader()}${body}${renderStatusBar()}`;
   bindEvents();
+  bindFlightLog();
   if (S.page === "plan") renderWaypointRows();
   updateLiveUI();
 }
@@ -795,8 +815,11 @@ function bindEvents() {
   app.querySelectorAll("[data-page]").forEach(btn => {
     btn.onclick = () => switchPage(btn.dataset.page);
   });
-  byId("hdr-start")?.addEventListener("click", () => requestRuntimeAction("START", S.runtime?.active_profile || "zone_c_inspection", S.runtime?.active_mode || "KINEMATIC"));
-  byId("hdr-stop")?.addEventListener("click", () => requestRuntimeAction("STOP"));
+  byId("hdr-runtime-action")?.addEventListener("click", () => {
+    if (!S.online) return;
+    if (S.runtime?.runtime_state === "READY") requestRuntimeAction("STOP");
+    else if (["IDLE", "ERROR"].includes(S.runtime?.runtime_state)) requestRuntimeAction("START", S.runtime?.active_profile || "zone_c_inspection", S.runtime?.active_mode || "KINEMATIC");
+  });
   byId("hdr-notify")?.addEventListener("click", openNotificationModal);
   byId("sidebar-toggle")?.addEventListener("click", () => { S.sidebarCollapsed = !S.sidebarCollapsed; render(); });
   app.querySelectorAll("[data-flayout]").forEach(btn => {
@@ -980,6 +1003,15 @@ function bindEvents() {
   });
 
   // 系统管理页
+  if (byId("diag-search")) {
+    byId("diag-search").value = S.diagnosticSearch;
+    byId("diag-search").oninput = e => { S.diagnosticSearch = e.target.value; renderDiagnosticEvents(); };
+    byId("diag-export").onclick = () => {
+      const url = URL.createObjectURL(new Blob([JSON.stringify(filteredDiagnosticEvents(), null, 2)], {type:"application/json"}));
+      const link = document.createElement("a"); link.href=url;link.download="diagnostic-events.json";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    };
+    renderDiagnosticEvents();
+  }
   byId("sys-restart")?.addEventListener("click", () => requestRuntimeAction("RESTART"));
   byId("sys-stop")?.addEventListener("click", () => requestRuntimeAction("STOP"));
   app.querySelectorAll("[data-scene-switch]").forEach(btn => {
@@ -1327,10 +1359,19 @@ async function loadMissionDetail(id) {
 
 function updateLiveUI() {
   const rt = S.runtime;
-  const rtState = !S.online && !rt ? "OFFLINE" : (rt?.runtime_state || "IDLE");
+  const rtState = !S.online ? "OFFLINE" : (rt?.runtime_state || "IDLE");
   const meta = RUNTIME_META[rtState] || RUNTIME_META.IDLE;
   const pill = byId("rt-pill");
   if (pill) { pill.className = `pill ${meta.tone}`; pill.innerHTML = `<span class="dot"></span>${meta.label}`; }
+  if (byId("rt-scene")) byId("rt-scene").textContent = S.online ? (S.scenes.find(s=>s.id===rt?.active_profile)?.label_zh || rt?.active_profile || "未启动") : "N/A";
+  if (byId("rt-mode")) byId("rt-mode").textContent = ({OBSERVE_ONLY:"只读观察", KINEMATIC:"运动学仿真", SITL_CONTROL:"PX4 SITL"})[S.online ? rt?.active_mode : null] || "N/A";
+  const runtimeButton = byId("hdr-runtime-action");
+  if (runtimeButton) {
+    const canStart = ["IDLE", "ERROR"].includes(rtState);
+    runtimeButton.disabled = !S.online || (!canStart && rtState !== "READY");
+    runtimeButton.className = `btn btn-sm ${canStart ? "btn-primary" : rtState === "READY" ? "btn-danger" : ""}`;
+    runtimeButton.textContent = canStart ? "启动仿真" : rtState === "READY" ? "停止仿真" : meta.label;
+  }
 
   // 顶部生命周期进度横幅
   const banner = byId("rt-banner");
@@ -1357,13 +1398,25 @@ function updateLiveUI() {
   }
 
   // 飞行遥测
-  const m = S.data.motion;
+  const m = S.online ? S.data.motion : null;
   if (byId("m-x")) {
     byId("m-x").textContent = fmt(m?.world_pose?.x);
     byId("m-y").textContent = fmt(m?.world_pose?.y);
     byId("m-z").textContent = fmt(m?.world_pose?.z);
-    const spd = m?.velocity ? Math.hypot(m.velocity.x || 0, m.velocity.y || 0, m.velocity.z || 0) : NaN;
+    const spd = m?.horizontal_speed ?? NaN;
     byId("m-spd").textContent = fmt(spd);
+    byId('drone-mode').textContent = '运动模式: ' + (m?.backend_mode || 'N/A');
+    for (const key of ['roll','pitch','yaw']) byId('m-'+key).textContent = fmt(m?.attitude?.[key] == null ? NaN : m.attitude[key]*180/Math.PI,1);
+    byId('m-vz').textContent = fmt(m?.velocity?.z);
+    byId('m-velocity').textContent = m?.velocity ? ['x','y','z'].map(k=>fmt(m.velocity[k])).join(' / ') : 'N/A';
+    byId('m-run-time').textContent = fmt(S.online && m && S.data.gateway?.started_at ? Date.now()/1000-S.data.gateway.started_at : null,0);
+    const imu = S.online ? S.data.imu?.angular_velocity : null;
+    byId('m-rates').textContent = imu ? ['x','y','z'].map(k=>fmt(imu[k],2)).join(' / ') : 'N/A';
+    byId('m-age').textContent = fmt(S.online && S.data.sources?.motion?.age_s != null ? S.data.sources.motion.age_s*1000 : NaN,0);
+    byId('m-power').textContent = m?.backend_mode==='SITL_CONTROL' ? 'N/A / '+(m.armed?'ARMED':'DISARMED') : 'N/A';
+    byId('m-hz').textContent = fmt(S.online && S.data.sources?.motion?.online ? S.data.sources.motion.receive_hz : null,1);
+    byId('m-loc').textContent = S.online && S.data.sources?.odom?.online ? '在线' : 'N/A';
+    drawHorizon(byId('attitude-horizon'),m?.attitude);
     byId("m-map").textContent = (mapEngine.layersData?.map_version || S.data.map_slice?.map_version || "").slice(0, 8) || "—";
     byId("m-wp").textContent = m ? `${m.active_waypoint_index}/${m.total_waypoints || 0}` : "—";
     const mp = byId("motion-state-pill");
@@ -1456,6 +1509,16 @@ function updateLiveUI() {
   }
 }
 
+function drawHorizon(canvas, attitude) {
+  const ctx=canvas.getContext('2d'), w=canvas.width, h=canvas.height;
+  ctx.clearRect(0,0,w,h);ctx.fillStyle='#101923';ctx.fillRect(0,0,w,h);
+  if(!attitude || !Number.isFinite(attitude.roll) || !Number.isFinite(attitude.pitch)) {ctx.fillStyle='#a5b5c3';ctx.fillText('N/A',w/2-10,h/2);return;}
+  ctx.save();ctx.translate(w/2,h/2);ctx.rotate(-attitude.roll);ctx.translate(0,attitude.pitch*75);
+  ctx.fillStyle='#385c79';ctx.fillRect(-w,-h*3,w*2,h*3);ctx.fillStyle='#795f46';ctx.fillRect(-w,0,w*2,h*3);
+  ctx.strokeStyle='#e6edf5';ctx.beginPath();ctx.moveTo(-w,0);ctx.lineTo(w,0);ctx.stroke();ctx.restore();
+  ctx.strokeStyle='#e59a28';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(w/2-24,h/2);ctx.lineTo(w/2-7,h/2);ctx.moveTo(w/2+7,h/2);ctx.lineTo(w/2+24,h/2);ctx.stroke();
+}
+
 // 动画帧渲染地图与 3D 无人机小窗
 function animLoop() {
   const mapCanvas = byId("tactical-map");
@@ -1464,9 +1527,10 @@ function animLoop() {
   if (dp) {
     const ctx = dp.getContext("2d");
     ctx.clearRect(0, 0, dp.width, dp.height);
-    const q = S.data.motion?.orientation;
+    const m = S.online ? S.data.motion : null;
+    const q = m?.orientation;
     const yaw = q ? Math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z)) : 0;
-    drawIrisModel(ctx, dp.width / 2, dp.height / 2 + 4, 82, yaw + Math.sin(performance.now() / 3200) * 0.25, 0.08, 0, mapEngine.irisMesh, performance.now() / 70, 0.58);
+    if (q) drawIrisModel(ctx, dp.width / 2, dp.height / 2 + 4, 82, yaw, m.attitude?.pitch || 0, m.attitude?.roll || 0, mapEngine.irisMesh, 0, 0.58);
   }
   requestAnimationFrame(animLoop);
 }
@@ -1532,14 +1596,19 @@ function applyRuntime(rt) {
   if (!rt) return;
   const prevState = S.prevRuntimeState;
   const prevSession = S.runtimeSessionId;
+  const prevProfile = S.prevProfile;
   S.runtime = rt;
-  if (prevSession !== null && rt.session_id !== prevSession) {
+  const profileChanged = prevProfile != null && rt.active_profile != null && rt.active_profile !== prevProfile;
+  if ((prevSession !== null && rt.session_id !== prevSession) || profileChanged) {
     S.plan = null; S.activeRoute = null; S.failedWaypointIndex = null;
+    S.waypoints = [];
     S.recording = false; S.targets = []; S.selectedTargets.clear();
     mapEngine.clearMap(); S.lastLayersVersion = null;
     S.needAutoFocus = true;
+    if (S.page === "plan" || S.page === "inspect") render();
   }
   S.runtimeSessionId = rt.session_id ?? null;
+  if (rt.active_profile != null) S.prevProfile = rt.active_profile;
   if (prevState && prevState !== "ERROR" && rt.runtime_state === "ERROR" && rt.error) {
     errorCenter.report(rt.error, { context: "运行生命周期" });
   }
@@ -1552,11 +1621,30 @@ function applyRuntime(rt) {
   updateLiveUI();
 }
 
+function filteredDiagnosticEvents() {
+  return S.diagnosticEvents.filter(e => JSON.stringify(e).toLowerCase().includes(S.diagnosticSearch.toLowerCase()));
+}
+function renderDiagnosticEvents() {
+  const root = byId("diag-events"); if (!root) return;
+  root.replaceChildren();
+  for (const e of filteredDiagnosticEvents()) {
+    const row = document.createElement("div"); row.className="callout";
+    row.textContent = [e.event_utc,e.payload?.level||"UNKNOWN",e.payload?.module||"archive",e.event_type,e.payload?.run_id,e.mission_id,e.payload?.error_code,e.payload?.detail||e.payload?.reason].filter(Boolean).join(" · ");
+    root.append(row);
+  }
+  if (!root.childNodes.length) root.textContent="暂无匹配事件";
+}
 async function healthTick() {
   try {
     const r = await fetch("/api/health", { signal: AbortSignal.timeout(1500) });
     S.health = await r.json();
-    if (S.page === "system") render();
+    if (S.page === "system") {
+      try {
+        const response = await fetch("/api/diagnostics/events", {signal:AbortSignal.timeout(1500)});
+        if (response.ok) S.diagnosticEvents = (await response.json()).events.map(e=>({...e,payload:JSON.parse(e.payload_json)}));
+      } catch { /* Retain historical evidence. */ }
+      if (document.activeElement?.id !== "diag-search") render(); else renderDiagnosticEvents();
+    }
   } catch {
     S.health = { ok: false, reasons: ["gateway:offline"] };
   }
@@ -1580,6 +1668,7 @@ stream.onmessage = ev => {
     errorCenter.clearKey("gateway_offline");
     errorCenter.toast("地面站连接已恢复", "ok");
   }
+  const reconnect = !S.online;
   S.online = true;
   S.prevOnline = true;
   if (data.runtime) applyRuntime(data.runtime);
@@ -1596,6 +1685,7 @@ stream.onmessage = ev => {
   if (data.map_layers_meta?.map_version && data.map_layers_meta.map_version !== S.lastLayersVersion) {
     fetchMapLayers();
   }
+  if (reconnect && S.page !== "flight-log") render();
   updateLiveUI();
 };
 stream.onerror = markOffline;
