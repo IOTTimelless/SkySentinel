@@ -13,7 +13,7 @@ async function load() {
   const response = await fetch('/api/flight-logs', { cache: 'no-store' });
   if (!response.ok) throw new Error('flight-log service unavailable (' + response.status + ')');
   records = (await response.json()).logs || [];
-  if (!selected || !records.some(item => item.relative_path === selected)) selected = records[0]?.relative_path || null;
+  if (!selected || !records.some(item => item.relative_path === selected)) selected = records.find(item => item.status === 'COMPLETE')?.relative_path || records[0]?.relative_path || null;
 }
 
 async function draw(root) {

@@ -4,13 +4,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
 import math
+import os
 from pathlib import Path
 import statistics
 import time
 from typing import Any
 
 ULOG_MAGIC = b"ULog5"
-MAX_LOG_BYTES = 512 * 1024 * 1024
+MAX_LOG_BYTES = int(os.environ.get('GCS_MAX_FLIGHT_LOG_BYTES', str(2 * 1024 * 1024 * 1024)))
 
 
 @dataclass(frozen=True)
@@ -79,7 +80,7 @@ def inspect_file(path: Path, *, quiet_s: float = 3.0, now: float | None = None) 
     if path.suffix.lower() != ".ulg":
         return FlightLogRecord(relative, path.name, "REJECTED", "PX4_ULOG", size, None, None, None, None, (), "expected .ulg")
     if size > MAX_LOG_BYTES:
-        return FlightLogRecord(relative, path.name, "REJECTED", "PX4_ULOG", size, None, None, None, None, (), "log exceeds 512 MiB")
+        return FlightLogRecord(relative, path.name, "REJECTED", "PX4_ULOG", size, None, None, None, None, (), f"log exceeds {MAX_LOG_BYTES // (1024 * 1024)} MiB")
     now = time.time() if now is None else now
     if now - path.stat().st_mtime < quiet_s:
         return FlightLogRecord(relative, path.name, "INCOMPLETE", "PX4_ULOG", size, None, None, None, None, (), "file is still being written")
