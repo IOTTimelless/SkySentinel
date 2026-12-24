@@ -160,46 +160,213 @@ run_l3() {
     exit 4
   fi
 
-  local profile="${SKY_SENTINEL_L3_PROFILE:-zone_c_inspection}"
+  L3_PROFILE="${SKY_SENTINEL_L3_PROFILE:-zone_c_inspection}"
+  local profile="$L3_PROFILE"
   local runtime_dir="${SKY_SENTINEL_RUNTIME_DIR:-$ROOT/logs/l3_runtime_${profile}_$$}"
-  mkdir -p "$runtime_dir"
+  local archive_dir="${GCS_ARCHIVE_DIR:-$runtime_dir/archive}"
+  L3_GW_PORT="${SKY_SENTINEL_L3_PORT:-}"
+  if [[ -z "$L3_GW_PORT" ]]; then
+    L3_GW_PORT="$(python3 - <<'PY'
+import socket
+with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+    s.bind(("127.0.0.1", 0))
+    print(s.getsockname()[1])
+PY
+)"
+  fi
+  local gw_port="$L3_GW_PORT"
+  mkdir -p "$runtime_dir" "$archive_dir"
+  local gw_log="$runtime_dir/resident_gateway.log"
+  L3_GW_PID=""
 
   cleanup_l3() {
     local rc=$?
-    echo "=== [L3] Stopping owned runtime ($profile) ==="
-    SKY_SENTINEL_RUNTIME_DIR="$runtime_dir" python3 scripts/skysentinel_runtime.py --repo-root "$ROOT" stop || true
+    set +e
+    echo "=== [L3] Stopping owned runtime (${L3_PROFILE:-unknown}) via Resident Gateway ==="
+    if [[ -n "${L3_GW_PID:-}" ]] && kill -0 "$L3_GW_PID" 2>/dev/null; then
+      python3 - "$L3_GW_PORT" <<'PY' || true
+import json, sys, time, urllib.request
+port = int(sys.argv[1])
+base = f"http://127.0.0.1:{port}"
+try:
+    req = urllib.request.Request(
+        f"{base}/api/runtime/control",
+        data=json.dumps({"action": "STOP", "request_id": f"l3-stop-{int(time.time()*1000)}"}).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    urllib.request.urlopen(req, timeout=10).read()
+except Exception as exc:
+    print(f"[L3 cleanup] STOP request warning: {exc}")
+deadline = time.monotonic() + 45
+while time.monotonic() < deadline:
+    try:
+        with urllib.request.urlopen(f"{base}/api/runtime/status", timeout=3) as resp:
+            st = json.loads(resp.read().decode("utf-8"))
+        if st.get("runtime_state") in ("IDLE", "ERROR"):
+            print(f"[L3 cleanup] runtime_state={st.get('runtime_state')}")
+            break
+    except Exception:
+        break
+    time.sleep(1.0)
+PY
+      kill -TERM -- "-$L3_GW_PID" 2>/dev/null || kill -TERM "$L3_GW_PID" 2>/dev/null || true
+      for _ in $(seq 1 15); do
+        kill -0 "$L3_GW_PID" 2>/dev/null || break
+        sleep 0.5
+      done
+      if kill -0 "$L3_GW_PID" 2>/dev/null; then
+        kill -KILL -- "-$L3_GW_PID" 2>/dev/null || kill -KILL "$L3_GW_PID" 2>/dev/null || true
+      fi
+      wait "$L3_GW_PID" 2>/dev/null || true
+    fi
     exit "$rc"
   }
   trap cleanup_l3 EXIT INT TERM
 
   local t_start
   t_start=$(date +%s)
-  echo "=== [L3] Preflight ($profile, runtime_dir=$runtime_dir) ==="
-  SKY_SENTINEL_RUNTIME_DIR="$runtime_dir" python3 scripts/skysentinel_runtime.py --repo-root "$ROOT" preflight --profile "$profile"
+  echo "=== [L3] Starting Resident Gateway ($profile, port=$gw_port, runtime_dir=$runtime_dir) ==="
+  SKY_SENTINEL_RUNTIME_DIR="$runtime_dir" \
+    GCS_PORT="$gw_port" \
+    GCS_ARCHIVE_DIR="$archive_dir" \
+    SKY_SENTINEL_GUI="${SKY_SENTINEL_GUI:-0}" \
+    setsid bash "$ROOT/apps/ground_station/run_gateway.sh" --role resident >"$gw_log" 2>&1 &
+  L3_GW_PID=$!
+  local gw_pid="$L3_GW_PID"
 
-  echo "=== [L3] Starting owned runtime ($profile) ==="
-  SKY_SENTINEL_RUNTIME_DIR="$runtime_dir" python3 scripts/skysentinel_runtime.py --repo-root "$ROOT" start --profile "$profile"
+  echo "=== [L3] Starting owned runtime via POST /api/runtime/control and verifying health gates ==="
+  python3 - "$gw_port" "$profile" "$gw_pid" "$gw_log" <<'PY'
+import json, os, sys, time, urllib.error, urllib.request
 
-  echo "=== [L3] Verifying Gateway /api/health and owned status ==="
-  local status_json
-  status_json="$(SKY_SENTINEL_RUNTIME_DIR="$runtime_dir" python3 scripts/skysentinel_runtime.py --repo-root "$ROOT" status)"
-  python3 - "$status_json" <<'PY'
-import json, sys
-data = json.loads(sys.argv[1])
-state = data.get("state")
-gw = data.get("gateway") or {}
-ok = bool(gw.get("ok"))
-sources = gw.get("sources") or {}
-online = [k for k, v in sources.items() if isinstance(v, dict) and v.get("online")]
+port = int(sys.argv[1])
+profile = sys.argv[2]
+gw_pid = int(sys.argv[3])
+gw_log = sys.argv[4]
+base = f"http://127.0.0.1:{port}"
+
+def get_json(path, timeout=5):
+    with urllib.request.urlopen(f"{base}{path}", timeout=timeout) as resp:
+        return resp.status, json.loads(resp.read().decode("utf-8"))
+
+def post_json(path, payload, timeout=15):
+    req = urllib.request.Request(
+        f"{base}{path}",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.status, json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"HTTP {exc.code} on {path}: {body}") from exc
+
+def gw_alive():
+    try:
+        os.kill(gw_pid, 0)
+        return True
+    except OSError:
+        return False
+
+def dump_log_tail():
+    try:
+        lines = open(gw_log, encoding="utf-8", errors="replace").read().splitlines()
+        return "\n".join(lines[-25:])
+    except OSError:
+        return ""
+
+# 1. Wait for resident gateway to accept requests in IDLE state.
+deadline = time.monotonic() + 20
+status = None
+while time.monotonic() < deadline:
+    if not gw_alive():
+        raise SystemExit(f"Resident gateway exited early:\n{dump_log_tail()}")
+    try:
+        code, status = get_json("/api/runtime/status", timeout=3)
+        if code == 200 and status.get("runtime_state") == "IDLE":
+            break
+    except Exception:
+        pass
+    time.sleep(0.5)
+else:
+    raise SystemExit(f"Timed out waiting for resident gateway IDLE state: {status}\n{dump_log_tail()}")
+
+# 2. Trigger scenario START via the production Resident Gateway API.
+code, start_resp = post_json(
+    "/api/runtime/control",
+    {
+        "action": "START",
+        "request_id": f"l3-start-{int(time.time()*1000)}",
+        "profile": profile,
+        "mode": "KINEMATIC",
+    },
+    timeout=20,
+)
+if code not in (200, 202):
+    raise SystemExit(f"START rejected: HTTP {code} {start_resp}")
+
+# 3. Poll until READY (or fail immediately on ERROR / timeout).
+deadline = time.monotonic() + 120
+rt = {}
+while time.monotonic() < deadline:
+    if not gw_alive():
+        raise SystemExit(f"Resident gateway exited during START:\n{dump_log_tail()}")
+    _, rt = get_json("/api/runtime/status", timeout=5)
+    st = rt.get("runtime_state")
+    if st == "READY":
+        break
+    if st == "ERROR":
+        raise SystemExit(f"L3 runtime entered ERROR: {json.dumps(rt, ensure_ascii=False)}")
+    time.sleep(1.0)
+else:
+    raise SystemExit(f"L3 runtime START timed out: {json.dumps(rt, ensure_ascii=False)}")
+
+# 4. Strict health gate verification (bridge /api/health proxied by resident).
+h_code, health = get_json("/api/health", timeout=5)
+if h_code != 200:
+    raise SystemExit(f"L3 /api/health returned HTTP {h_code}: {health}")
+ok = bool(health.get("ok"))
+sources = health.get("sources") or {}
+online_sources = sorted(k for k, v in sources.items() if isinstance(v, dict) and v.get("online"))
+required_sources = health.get("required_sources") or {}
+missing_required_sources = sorted(k for k, v in required_sources.items() if not v)
+required_services = health.get("required_services") or {}
+offline_required_services = sorted(k for k, v in required_services.items() if not v)
+
+# 5. Verify Flight Log API is reachable on the resident gateway.
+fl_code, fl_data = get_json("/api/flight-logs", timeout=5)
+if fl_code != 200 or not isinstance(fl_data.get("logs"), list):
+    raise SystemExit(f"L3 /api/flight-logs failed: HTTP {fl_code} {fl_data}")
+
 print(json.dumps({
-    "profile": data.get("profile"),
-    "state": state,
-    "pid_alive": data.get("pid_alive"),
+    "profile": rt.get("active_profile"),
+    "runtime_state": rt.get("runtime_state"),
+    "session_id": rt.get("session_id"),
     "gateway_ok": ok,
-    "online_sources": sorted(online),
+    "online_sources": online_sources,
+    "required_sources_count": len(required_sources),
+    "missing_required_sources": missing_required_sources,
+    "required_services_count": len(required_services),
+    "offline_required_services": offline_required_services,
+    "flight_logs_http": fl_code,
+    "flight_logs_count": len(fl_data.get("logs", [])),
 }, ensure_ascii=False))
-if state != "READY" or not ok:
-    raise SystemExit(f"L3 health gate failed: state={state} gateway_ok={ok}")
+
+if (
+    rt.get("runtime_state") != "READY"
+    or not ok
+    or not required_sources
+    or missing_required_sources
+    or not required_services
+    or offline_required_services
+):
+    raise SystemExit(
+        f"L3 health gate failed: state={rt.get('runtime_state')} gateway_ok={ok} "
+        f"missing_required_sources={missing_required_sources} "
+        f"offline_required_services={offline_required_services} health={health}"
+    )
 PY
 
   local t_end
