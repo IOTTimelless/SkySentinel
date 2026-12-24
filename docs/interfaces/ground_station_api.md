@@ -14,5 +14,3 @@
 任务规划、巡检、拍照、录像和人工复核接口由 Gateway 做模式、时效、重复请求、Motion 所有权和路径版本校验。`OBSERVE_ONLY` 拒绝运动控制。Gateway 不创建 `/fmu/in/*` 发布者，不调用 Gazebo 状态修改服务作为控制路径。
 
 接口字段以 `apps/ground_station/contracts/gcs_state.schema.json`、Gateway 实现和 ROS 2 Msg/Srv 定义为准。本文只记录稳定入口，具体字段变更应同步更新契约和测试。
-
-

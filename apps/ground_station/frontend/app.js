@@ -354,7 +354,6 @@ function renderFlightSidebar() {
             <div class="metric"><div class="metric-label">地速 (m/s)</div><div class="metric-val" id="m-spd">—</div></div>
             <div class="metric"><div class="metric-label">地图版本</div><div class="metric-val" id="m-map">—</div></div>
             <div class="metric"><div class="metric-label">航线进度</div><div class="metric-val" id="m-wp">—</div></div>
-<<<<<<< Updated upstream
           </div>
           <div id="motion-guide" class="muted" style="font-size:11px;line-height:1.45;">当前 KINEMATIC 仿真出生即悬停（READY_HOVER），无垂直起降台时“起飞/降落”默认锁定。</div>
         </div>
@@ -366,14 +365,6 @@ function renderFlightSidebar() {
             <canvas id="rgb-frame" hidden></canvas>
             <div id="camera-empty" class="camera-empty">相机画面暂不可用<br><span class="muted">请确认仿真已就绪</span></div>
             <span class="camera-badge" id="cam-res" hidden>RGB</span>
-=======
-            <div class="metric"><div class="metric-label">Roll (°)</div><div id="m-roll" class="metric-val">—</div></div>
-            <div class="metric"><div class="metric-label">Pitch (°)</div><div id="m-pitch" class="metric-val">—</div></div>
-            <div class="metric"><div class="metric-label">Yaw (°)</div><div id="m-yaw" class="metric-val">—</div></div>
-            <div class="metric"><div class="metric-label">垂速 (m/s)</div><div id="m-vz" class="metric-val">—</div></div>
-            <div class="metric"><div class="metric-label">定位</div><div id="m-loc" class="metric-val">—</div></div>
-            <div class="metric"><div class="metric-label">频率 (Hz)</div><div id="m-hz" class="metric-val">—</div></div>
->>>>>>> Stashed changes
           </div>
           <canvas id="attitude-horizon" width="240" height="56" style="width:100%;" aria-label="人工地平仪"></canvas>
           <details class="telemetry-more">
@@ -1507,11 +1498,7 @@ function animLoop() {
     ctx.clearRect(0, 0, dp.width, dp.height);
     const q = S.data.motion?.orientation;
     const yaw = q ? Math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z)) : 0;
-<<<<<<< Updated upstream
     drawIrisModel(ctx, dp.width / 2, dp.height / 2 + 4, 82, yaw + Math.sin(performance.now() / 3200) * 0.25, 0.08, 0, mapEngine.irisMesh, performance.now() / 70, 0.58);
-=======
-    if (q) drawIrisModel(ctx, dp.width / 2, dp.height / 2 + 3, 62, yaw, m.attitude?.pitch || 0, m.attitude?.roll || 0, mapEngine.irisMesh, 0, 0.58);
->>>>>>> Stashed changes
   }
   requestAnimationFrame(animLoop);
 }
