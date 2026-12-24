@@ -607,9 +607,12 @@ export class TacticalMap {
       const yaw = q ? Math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z)) : 0;
       const [dx, dy] = tf.project(p.x, p.y, p.z);
       const size = Math.max(26, Math.min(54, this.scale * 0.95));
-      drawIrisModel(
-        ctx, dx, dy, size, yaw, 0, 0, this.irisMesh,
-        performance.now() / 85,
+      if (state.historical && !q) {
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();ctx.arc(dx, dy, 5, 0, 2 * Math.PI);ctx.fill();
+      } else drawIrisModel(
+        ctx, dx, dy, size, yaw, motion.attitude?.pitch || 0, motion.attitude?.roll || 0, this.irisMesh,
+        state.historical ? 0 : performance.now() / 85,
         this.view === "2D" ? 0 : this.pitch3d,
       );
     }

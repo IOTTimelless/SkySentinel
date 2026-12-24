@@ -1076,3 +1076,18 @@ select:focus, input:focus { border-color: var(--accent); }
   .sidebar { width: 340px; min-width: 300px; }
   .sys-grid, .archive-grid { grid-template-columns: 1fr; }
 }
+
+.flight-log-workspace { display:grid; grid-template-columns:minmax(220px, 280px) minmax(0,1fr); gap:12px; width:100%; min-height:0; }
+.fl-library,.fl-analysis { overflow:auto; min-height:0; }
+.fl-log-row { display:flex; flex-direction:column; align-items:flex-start; width:100%; margin-top:8px; overflow-wrap:anywhere; text-align:left; }
+.fl-log-row small { color:var(--text-dim); font-size:11px; }
+.fl-toolbar { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; margin:12px 0; }
+.fl-toolbar label { display:flex; flex-direction:column; gap:4px; }
+.fl-toolbar select { max-width:420px; width:100%; height:116px; }
+.fl-toolbar input { width:100px; }
+.fl-toolbar input,.fl-toolbar select,.fl-replay select { background:#101923; color:#dbe7ef; border:1px solid #405466; padding:6px; }
+.fl-channel { margin:14px 0; border-bottom:1px solid #324354; padding-bottom:8px; }
+.fl-channel canvas,.fl-replay canvas { display:block; width:100%; height:auto; }
+.fl-replay input[type=range] { width:100%; }
+.fl-replay { margin-top:12px; }
+@media(max-width:900px){ .flight-log-workspace {grid-template-columns:1fr} }

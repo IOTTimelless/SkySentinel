@@ -49,6 +49,9 @@ class ArchiveStore:
         with self._db:
             self._db.executescript(
                 """
+                CREATE TABLE IF NOT EXISTS flight_logs (
+                    id TEXT PRIMARY KEY, metadata_json TEXT NOT NULL
+                );
                 CREATE TABLE IF NOT EXISTS mission_records (
                     mission_id TEXT PRIMARY KEY, started_utc TEXT NOT NULL,
                     ended_utc TEXT, ros_start REAL, ros_end REAL,
@@ -114,6 +117,23 @@ class ArchiveStore:
             ):
                 if name not in columns:
                     self._db.execute(f"ALTER TABLE media_asset_links ADD COLUMN {name} {definition}")
+
+    def save_flight_log(self, row: dict) -> None:
+        with self._lock, self._db:
+            self._db.execute("INSERT OR REPLACE INTO flight_logs VALUES (?,?)",
+                             (row["id"], json.dumps(row, ensure_ascii=False)))
+
+    def list_flight_logs(self) -> list[dict]:
+        with self._lock:
+            return [json.loads(row[0]) for row in self._db.execute(
+                "SELECT metadata_json FROM flight_logs ORDER BY rowid DESC")]
+
+    def flight_log(self, log_id: str) -> dict:
+        with self._lock:
+            row = self._db.execute("SELECT metadata_json FROM flight_logs WHERE id=?", (log_id,)).fetchone()
+        if row is None:
+            raise KeyError(log_id)
+        return json.loads(row[0])
 
     def close(self) -> None:
         with self._lock:
@@ -275,6 +295,11 @@ class ArchiveStore:
     def list_missions(self) -> list[dict[str, Any]]:
         with self._lock:
             return [dict(row) for row in self._db.execute("SELECT * FROM mission_records ORDER BY started_utc DESC")]
+
+    def list_events(self, limit: int = 500) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self._db.execute("SELECT * FROM event_records ORDER BY event_utc DESC LIMIT ?", (limit,)).fetchall()
+        return [dict(row) for row in rows]
 
     def mission(self, mission_id: str) -> dict[str, Any]:
         with self._lock:

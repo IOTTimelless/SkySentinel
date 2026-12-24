@@ -53,6 +53,7 @@ PY_L1_PATHS=".:drone_ws/src/sky_sentinel_mapping:drone_ws/src/sky_sentinel_motio
 L1_TESTS=(
   tests/assets/test_model_assets.py
   tests/gcs/test_archive_store.py
+  tests/gcs/test_flight_log.py
   tests/gcs/test_gateway_modules.py
   tests/gcs/test_perception_correlation.py
   tests/gcs/test_runtime_profile.py

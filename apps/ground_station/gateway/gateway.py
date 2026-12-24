@@ -39,7 +39,7 @@ except Exception:
  yaml = None
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qs, unquote
 try:
  import rclpy
  from rclpy.node import Node
@@ -66,8 +66,10 @@ except Exception:
  np = None
 try:
  from .archive_store import ArchiveStore
+ from .flight_log import FlightLogs, TelemetryRecorder, angles, csv_bytes, MAX_BYTES
 except ImportError:
  from archive_store import ArchiveStore
+ from flight_log import FlightLogs, TelemetryRecorder, angles, csv_bytes, MAX_BYTES
 BaseNode = Node if ROS else object
 MODE = os.environ.get('GCS_MODE', 'OBSERVE_ONLY').upper()
 ROOT=Path(__file__).resolve().parents[1]; REPO_ROOT=ROOT.parents[1]; FRONTEND=ROOT/'frontend'; lock=threading.RLock()
@@ -78,6 +80,8 @@ state={'schema_version':'gcs.state.v1','gateway':{'mode':MODE,'source':'sky_sent
 map_layers_cache = None
 bridge = None
 archive = None
+flight_logs = None
+flight_recorder = None
 archive_error = None
 runtime_manager = None
 _runtime_exc_types = ()
@@ -112,14 +116,16 @@ def _notify_sse():
   _sse_cond.notify_all()
 
 def init_archive(archive_root=None):
- global archive, archive_error
+ global archive, archive_error, flight_logs
  root = archive_root or os.getenv('GCS_ARCHIVE_DIR', str(ROOT.parent / 'logs' / 'gcs3_archive'))
  try:
   archive = ArchiveStore(root)
+  flight_logs = FlightLogs(archive)
   archive_error = None
   integrity_cache.invalidate()
  except (OSError, sqlite3.Error, ValueError) as exc:
   archive = None
+  flight_logs = None
   archive_error = f'{type(exc).__name__}: {exc}'
  return archive
 
@@ -265,6 +271,16 @@ def _on_runtime_session_change(session_id, runtime_state):
  _notify_sse()
 
 def _on_runtime_state_change(_status):
+ if archive is not None:
+  try:
+   archive.add_event('runtime_transition', {
+    'module': 'runtime', 'level': 'ERROR' if _status.get('runtime_state') == 'ERROR' else 'INFO',
+    'run_id': _status.get('session_id'), 'operation_id': _status.get('operation_id'),
+    'state': _status.get('runtime_state'), 'step': _status.get('step'),
+    'detail': _status.get('error') or _status.get('step_detail'), 'error_code': _status.get('error_code'),
+   }, monotonic_ns=time.monotonic_ns())
+  except (OSError, sqlite3.Error):
+   pass
  _notify_sse()
 
 def _load_runtime_manager(repo_root=None):
@@ -317,11 +333,27 @@ def record(key,topic,msg,payload,typ):
  with lock:
   prior = state['sources'].get(key, {})
   state[key] = payload
+  received = time.monotonic()
+  sequence = prior.get('sequence', 0) + 1
+  window_start = prior.get('_rate_window_start', received)
+  window_sequence = prior.get('_rate_window_sequence', sequence)
+  hz = prior.get('receive_hz')
+  elapsed = received - window_start
+  if elapsed >= 1.0:
+   hz = (sequence - window_sequence) / elapsed
+   window_start, window_sequence = received, sequence
   state['sources'][key] = {
    'topic': topic, 'type': typ, 'frame_id': getattr(getattr(msg, 'header', None), 'frame_id', ''),
-   'ros_time': stamp(msg), 'received_at': time.time(), 'received_monotonic': time.monotonic(),
-   'sequence': prior.get('sequence', 0) + 1,
+   'ros_time': stamp(msg), 'received_at': time.time(), 'received_monotonic': received,
+   'sequence': sequence, 'receive_hz': hz,
+   '_rate_window_start': window_start, '_rate_window_sequence': window_sequence,
   }
+  if flight_recorder is not None and isinstance(payload, dict) and key in ('motion', 'odom', 'imu', 'mission', 'mission_state', 'map_handover', 'exploration', 'perception_result'):
+   mission_id = payload.get('mission_id')
+   active_mission = state.get('mission_state') or {}
+   if not mission_id and key not in ('perception_result', 'mission', 'mission_state') and active_mission.get('active'):
+    mission_id = active_mission.get('mission_id')
+   flight_recorder.record(key, state['sources'][key], payload, mission_id)
 class GatewayNode(BaseNode):
  def __init__(self):
   if not ROS:
@@ -429,7 +461,7 @@ class GatewayNode(BaseNode):
    'unknown_count': width * height - len(free) - len(occupied),
   }, 'sky_sentinel_msgs/msg/NavigationMapSlice')
  def motion(self,m):
-  p={k:getattr(m,k) for k in ('backend_mode','motion_state','abort_phase','armed','offboard_active','landed','failsafe','ekf_ev_active','health_ok','active_goal_id','active_path_revision','active_waypoint_index','total_waypoints','goal_status','distance_to_goal_m','yaw_error_rad','detail')}; q=m.world_pose.position; p['world_pose']={'x':q.x,'y':q.y,'z':q.z}; p['orientation']={k:getattr(m.world_pose.orientation,k) for k in ('x','y','z','w')}; v=m.velocity_world; p['velocity']={'x':v.x,'y':v.y,'z':v.z}; record('motion','/sky_sentinel/motion/status',m,p,'sky_sentinel_msgs/msg/MotionStatus')
+  p={k:getattr(m,k) for k in ('backend_mode','motion_state','abort_phase','armed','offboard_active','landed','failsafe','ekf_ev_active','health_ok','active_goal_id','active_path_revision','active_waypoint_index','total_waypoints','goal_status','distance_to_goal_m','yaw_error_rad','detail')}; q=m.world_pose.position; p['world_pose']={'x':q.x,'y':q.y,'z':q.z}; p['orientation']={k:getattr(m.world_pose.orientation,k) for k in ('x','y','z','w')}; v=m.velocity_world; p['velocity']={'x':v.x,'y':v.y,'z':v.z}; p['attitude']=angles(tuple(p['orientation'][k] for k in ('x','y','z','w'))); p['horizontal_speed']=math.hypot(v.x,v.y); record('motion','/sky_sentinel/motion/status',m,p,'sky_sentinel_msgs/msg/MotionStatus')
   if m.header.frame_id == 'world':
    with lock:
     track = state.setdefault('world_trajectory', [])
@@ -437,7 +469,7 @@ class GatewayNode(BaseNode):
      track.append(p['world_pose'])
      del track[:-500]
  def odom(self,m):
-  q=m.pose.pose.position; v=m.twist.twist.linear; payload={'position':{'x':q.x,'y':q.y,'z':q.z},'speed':(v.x*v.x+v.y*v.y+v.z*v.z)**0.5,'frame_id':m.header.frame_id,'child_frame_id':m.child_frame_id}; record('odom','/Odometry',m,payload,'nav_msgs/msg/Odometry')
+  q=m.pose.pose.position; v=m.twist.twist.linear; payload={'position':{'x':q.x,'y':q.y,'z':q.z},'speed':(v.x*v.x+v.y*v.y+v.z*v.z)**0.5,'frame_id':m.header.frame_id,'child_frame_id':m.child_frame_id,'velocity':{k:getattr(v,k) for k in ('x','y','z')},'orientation':{k:getattr(m.pose.pose.orientation,k) for k in ('x','y','z','w')}}; record('odom','/Odometry',m,payload,'nav_msgs/msg/Odometry')
   with lock:
    state['trajectory'].append({'x':q.x,'y':q.y,'z':q.z,'ros_time':stamp(m) or time.time()}); state['trajectory']=state['trajectory'][-500:]
  def cloud(self,m):
@@ -854,6 +886,8 @@ class GatewayNode(BaseNode):
     previous = result['waypoints'][-1]
    self.policy.validate_path(result)
    result.update(feasible=True, message='route_certified', min_clearance_m=clearance)
+   if flight_recorder is not None:
+    flight_recorder.record('plan', {'received_monotonic':time.monotonic(), 'frame_id':'world'}, dict(result, start=start))
    self.pending_plan = {'plan_id': result['plan_id'], 'expires': time.monotonic() + 30,
                         'motion_revision': motion['active_path_revision'], 'start': start,
                         'map_version': result['map_version'], 'result': result, 'targets': points}
@@ -1013,6 +1047,8 @@ def snapshot():
   data['sources']['tf'] = tf_source
  now = time.monotonic()
  for key, source in data['sources'].items():
+  source.pop('_rate_window_start', None)
+  source.pop('_rate_window_sequence', None)
   source['age_s'] = now - source.pop('received_monotonic')
   source['online'] = source['age_s'] < 2.0
   data['health'][key] = source['online']
@@ -1084,6 +1120,13 @@ class Handler(BaseHTTPRequestHandler):
   return 409
  def do_GET(self):
   if not self.loopback_host(): return self.send_json({'error':'loopback Host required'}, 403)
+  parsed = urlsplit(self.path)
+  if parsed.path.startswith('/api/flight-logs'):
+   return self.flight_log_get(parsed)
+  if parsed.path == '/api/diagnostics/events':
+   if archive is None:
+    return self.send_json({'error':'archive_unavailable'},503)
+   return self.send_json({'events':archive.list_events()})
   if self.path=='/api/runtime/status':
    return self.send_json(runtime_status())
   if self.path=='/api/bridge/status':
@@ -1333,8 +1376,86 @@ class Handler(BaseHTTPRequestHandler):
     return
    self.send_error(404); return
   self.send_error(404)
+ def flight_log_get(self, parsed):
+  if flight_logs is None:
+   return self.send_json({'error':'archive_unavailable'}, 503)
+  parts = parsed.path.strip('/').split('/')
+  def download_name(raw_name, fallback, suffix=None):
+   base = Path(str(raw_name or fallback)).name
+   safe = ''.join(ch if ch.isalnum() or ch in '._-' else '_' for ch in base).strip('._') or Path(fallback).name
+   return f'{Path(safe).stem}{suffix}' if suffix else safe
+  try:
+   if len(parts) == 2:
+    return self.send_json({'logs': flight_logs.list()})
+   log_id = parts[2]
+   if len(parts) == 3:
+    return self.send_json(archive.flight_log(log_id))
+   if len(parts) != 4:
+    raise KeyError(log_id)
+   if parts[3] == 'verify':
+    return self.send_json({'valid':flight_logs.verify(log_id)})
+   if parts[3] == 'raw':
+    row = archive.flight_log(log_id)
+    path = flight_logs.raw(log_id)
+    fname = download_name(row.get('name'), path.name)
+    self.send_response(200)
+    self.send_header('Content-Type','application/octet-stream')
+    self.send_header('Content-Length',str(path.stat().st_size))
+    self.send_header('Content-Disposition',f'attachment; filename="{fname}"')
+    self.end_headers()
+    with path.open('rb') as stream:
+     for block in iter(lambda: stream.read(1024*1024), b''):
+      self.wfile.write(block)
+    return
+   if parts[3] == 'series':
+    row = archive.flight_log(log_id)
+    params = parse_qs(parsed.query)
+    result = flight_logs.series(log_id, params.get('field',[]), float(params.get('start',['0'])[0]),
+                                float(params['end'][0]) if 'end' in params else None,
+                                int(params.get('limit',['2000'])[0]),
+                                float(params['compare_tolerance'][0]) if 'compare_tolerance' in params else None)
+    fmt_param = (params.get('format') or [''])[0].lower()
+    if fmt_param == 'csv':
+     body = csv_bytes(result)
+     fname = download_name(row.get('name'), log_id, '.csv')
+     self.send_response(200)
+     self.send_header('Content-Type','text/csv; charset=utf-8')
+     self.send_header('Content-Length',str(len(body)))
+     self.send_header('Content-Disposition',f'attachment; filename="{fname}"')
+     self.end_headers()
+     self.wfile.write(body)
+     return
+    if fmt_param == 'json':
+     body = json.dumps(result, ensure_ascii=False, indent=2).encode('utf-8')
+     fname = download_name(row.get('name'), log_id, '.json')
+     self.send_response(200)
+     self.send_header('Content-Type','application/json; charset=utf-8')
+     self.send_header('Content-Length',str(len(body)))
+     self.send_header('Content-Disposition',f'attachment; filename="{fname}"')
+     self.end_headers()
+     self.wfile.write(body)
+     return
+    return self.send_json(result)
+   raise KeyError(log_id)
+  except KeyError:
+   return self.send_json({'error':'flight log not found'}, 404)
+  except (ValueError, OSError) as exc:
+   return self.send_json({'error':str(exc)}, 400)
+
  def do_POST(self):
   if not self.loopback_host(): return self.send_json({'error':'loopback Host required'}, 403)
+  if self.path == '/api/flight-logs/import':
+   if flight_logs is None:
+    return self.send_json({'error':'archive_unavailable'},503)
+   if self.headers.get('Origin') not in (None, 'http://' + self.headers.get('Host','')):
+    return self.send_json({'error':'wrong request origin'},403)
+   try:
+    self.connection.settimeout(30)
+    size = int(self.headers.get('Content-Length','0'))
+    name = unquote(self.headers.get('X-Log-Name',''))
+    return self.send_json(flight_logs.import_stream(self.rfile,name,size),201)
+   except (ValueError,OSError) as exc:
+    return self.send_json({'error':str(exc)},400)
   allowed_posts = (
    '/api/runtime/control',
    '/api/control/command','/api/control/path','/api/control/mission','/api/plan/path',
@@ -1417,7 +1538,7 @@ def parse_args(argv=None):
   args.role = 'legacy'
  return args
 def main(argv=None):
- global bridge, ROLE, SESSION_ID
+ global bridge, ROLE, SESSION_ID, flight_recorder
  args = parse_args(argv)
  ROLE = args.role
  SESSION_ID = os.environ.get('GCS_SESSION_ID', '')
@@ -1460,6 +1581,8 @@ def main(argv=None):
   raise SystemExit('GCS gateway supports OBSERVE_ONLY or KINEMATIC')
  port = int(args.bridge_port or os.environ.get('GCS_BRIDGE_PORT') or os.environ.get('GCS_PORT', '8765'))
  init_archive()
+ if flight_logs is not None:
+  flight_recorder = TelemetryRecorder(flight_logs, SESSION_ID or uuid.uuid4().hex, os.getenv('GCS_PROFILE'), MODE)
  rclpy.init(); node=GatewayNode(); bridge=node; server=ThreadingHTTPServer((host,port),Handler); threading.Thread(target=server.serve_forever,daemon=True).start()
  print(f'GCS {ROLE} gateway listening http://{host}:{port} mode={MODE} ros={ROS} session={SESSION_ID}', flush=True)
  try:rclpy.spin(node)
@@ -1469,6 +1592,9 @@ def main(argv=None):
   server.shutdown()
   server.server_close()
   node.destroy_node()
+  if flight_recorder is not None:
+   flight_recorder.close()
+   flight_recorder = None
   if archive is not None:
    try:
     archive.close()
