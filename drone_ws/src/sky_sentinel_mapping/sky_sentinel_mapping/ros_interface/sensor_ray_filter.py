@@ -1,4 +1,6 @@
 """Pass valid native Mid-360 rays to OctoMap without changing their origin."""
+import time
+
 import numpy as np
 import rclpy
 from rclpy.node import Node
@@ -18,14 +20,24 @@ def filter_sensor_rays(cloud):
 class SensorRayFilter(Node):
     def __init__(self):
         super().__init__("sky_sentinel_sensor_ray_filter")
+        self.declare_parameter("max_rate_hz", 2.0)
+        max_rate_hz = float(self.get_parameter("max_rate_hz").value)
+        self._min_interval_s = (1.0 / max_rate_hz) if max_rate_hz > 0.0 else 0.0
+        self._last_publish_monotonic = 0.0
         self.publisher = self.create_publisher(PointCloud2, "rays_out", 5)
         self.create_subscription(PointCloud2, "cloud_in", self.on_cloud, qos_profile_sensor_data)
 
     def on_cloud(self, cloud):
         if cloud.header.frame_id != "mid360_s1_sensor":
             return
+        # Throttle full Mid-360 scans before single-threaded octomap_server to
+        # prevent 8+ Hz raycasting from starving /octomap_binary service calls.
+        now = time.monotonic()
+        if self._min_interval_s > 0.0 and (now - self._last_publish_monotonic) < self._min_interval_s:
+            return
         rays = filter_sensor_rays(cloud)
         if rays.width:
+            self._last_publish_monotonic = now
             self.publisher.publish(rays)
 
 

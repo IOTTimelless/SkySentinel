@@ -34,7 +34,10 @@ def generate_launch_description():
             condition=live_octomap,
             parameters=[{"use_sim_time": use_sim_time, "frame_id": "camera_init",
                          "base_frame_id": "body", "resolution": 0.15,
-                         "sensor_model.max_range": 5.0}],
+                         "sensor_model.max_range": 5.0,
+                         # Disable latched topic re-serialization on every cloud to avoid
+                         # ros-humble-octomap-server 2.3.1 startup/service deadlocks.
+                         "latch": False}],
             remappings=[("cloud_in", rays)],
         ),
         Node(
