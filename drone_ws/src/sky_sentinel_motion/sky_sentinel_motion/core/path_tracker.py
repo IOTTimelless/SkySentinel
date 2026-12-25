@@ -270,8 +270,8 @@ class UnifiedPathTracker:
         is_last = self.waypoint_index >= len(req.waypoints) - 1
 
         # Limit setpoint lead ahead of measured position so PX4 never sees huge step errors,
-        # while scaling with requested cruise speed so higher-speed exploration paths are not throttled.
-        effective_lead = max(self.max_lead_distance_m, min(1.25, req.max_speed_mps * 0.85))
+        # stays inside SafetyGuard tracking_error limits, and keeps EKF2 EV innovation stable.
+        effective_lead = max(self.max_lead_distance_m, min(0.52, req.max_speed_mps * 0.65))
         lead_dist = math.sqrt(
             (self._cmd_pose[0] - current_pose_world[0]) ** 2
             + (self._cmd_pose[1] - current_pose_world[1]) ** 2

@@ -545,6 +545,24 @@ class SITLPX4Adapter(PX4ControlAdapter):
         self._mode_pub = self._setpoint_pub = self._command_pub = None
         self._created_control_topics: list[str] = []
         self._px4_qos = px4_qos
+        # Dedicated QoS for the three /fmu/in/* control publishers only (subscriptions
+        # above keep depth=1, which is correct for read-only feedback). Real SITL runs
+        # show evaluate_uorb_feedback_failures() reporting stale_px4_target several
+        # seconds into a mid-mission ExecutePath, correlated with a transient Gazebo
+        # lockstep slowdown (observed sim-time/wall-time ratio ~0.48 in
+        # logs/runtime/zone_a_exploration_*/phase2_sitl_*_telemetry.jsonl around the
+        # abort). With depth=1 BEST_EFFORT, a burst of control-tick publishes issued
+        # while the uXRCE-DDS agent/PX4 side is briefly backlogged during the stall can
+        # have intermediate samples overwritten before PX4 ingests any of them, instead
+        # of PX4 catching up through the backlog once the stall clears. depth=5 keeps
+        # a short local history so PX4 can drain the backlog instead of only ever
+        # seeing whichever sample happened to be newest at overwrite time.
+        self._control_pub_qos = QoSProfile(
+            reliability=ReliabilityPolicy.BEST_EFFORT,
+            durability=DurabilityPolicy.VOLATILE,
+            history=HistoryPolicy.KEEP_LAST,
+            depth=5,
+        )
 
     def attach_sitl(self, instance, guard):
         from .instance import Instance
@@ -557,7 +575,7 @@ class SITLPX4Adapter(PX4ControlAdapter):
         self._node.destroy_subscription(self._land_sub)
         def publisher(name, topic):
             self._created_control_topics.append(topic)
-            return self._node.create_publisher(self._msg_types[name], topic, self._px4_qos)
+            return self._node.create_publisher(self._msg_types[name], topic, self._control_pub_qos)
         self._mode_pub = publisher('OffboardControlMode', TOPIC_OFFBOARD_CONTROL_MODE)
         self._setpoint_pub = publisher('TrajectorySetpoint', TOPIC_TRAJECTORY_SETPOINT)
         self._command_pub = publisher('VehicleCommand', TOPIC_VEHICLE_COMMAND)

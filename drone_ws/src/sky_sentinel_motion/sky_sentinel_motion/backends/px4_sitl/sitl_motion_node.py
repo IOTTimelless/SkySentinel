@@ -74,7 +74,11 @@ from ...ros_interface.conversions import (
     quat_to_yaw as _quat_to_yaw,
     yaw_to_quat as _yaw_to_quat,
 )
-from .executor import evaluate_uorb_feedback_failures, verify_single_dds_participant
+from .executor import (
+    evaluate_trajectory_setpoint_freshness,
+    evaluate_uorb_feedback_failures,
+    verify_single_dds_participant,
+)
 from .instance import BIN, PX4, Instance, SITLRuntimeHandle, connections, digest, fields, require
 from .preflight import run_live_preflight
 from .px4_adapter import SITLPX4Adapter
@@ -82,6 +86,8 @@ from .px4_adapter import SITLPX4Adapter
 
 class UnifiedSITLMotionNode(Node):
     """Unified PX4 SITL motion server exposing /sky_sentinel/motion/* interfaces."""
+
+    EV_LOST_GRACE_S: float = 1.5
 
     def __init__(self) -> None:
         super().__init__('sky_sentinel_sitl_motion_node')
@@ -197,11 +203,15 @@ class UnifiedSITLMotionNode(Node):
         self._last_ack_ts: int = 0
         self._ev_fused: bool = False
         self._ev_last_fuse_s: float = 0.0
+        self._ev_ever_fused: bool = False
+        self._ev_lost_since: Optional[float] = None
         self._uorb_ev_active: bool = False
         self._uorb_ev_ever_active: bool = False
         self._uorb_ev_inactive_since: Optional[float] = None
         self._uorb_target_ever_fresh: bool = False
         self._uorb_target_stale_since: Optional[float] = None
+        self._uorb_target_last_timestamp_us: Optional[int] = None
+        self._uorb_target_last_change_wall: Optional[float] = None
 
         # High-level motion state machine
         self._motion_state: str = 'IDLE'
@@ -768,11 +778,27 @@ class UnifiedSITLMotionNode(Node):
                     'EXTERNAL_TRAJ',
                 ) or (self._motion_state == 'LANDING' and not self._land_cmd_sent)
                 if in_offboard_flight:
-                    uorb_failures = evaluate_uorb_feedback_failures(self._sitl_handle, sim_s)
+                    target_failures, self._uorb_target_last_timestamp_us, self._uorb_target_last_change_wall = (
+                        evaluate_trajectory_setpoint_freshness(
+                            self._sitl_handle,
+                            now_wall,
+                            previous_timestamp_us=getattr(self, '_uorb_target_last_timestamp_us', None),
+                            last_change_wall=getattr(self, '_uorb_target_last_change_wall', None),
+                            max_age_wall_s=1.5,
+                        )
+                    )
+                    uorb_failures = target_failures + evaluate_uorb_feedback_failures(
+                        self._sitl_handle, sim_s, max_age_s=1.5, max_lead_s=0.5, check_setpoint_age=False
+                    )
                     if 'ev_inactive' not in uorb_failures:
                         self._uorb_ev_ever_active = True
                         self._uorb_ev_inactive_since = None
-                    elif self._uorb_ev_ever_active:
+                    else:
+                        # Grant the same initial grace window regardless of whether EV
+                        # fusion was ever active before, mirroring ev_lost's unconditional
+                        # grace below (sitl_motion_node.py ev_lost block). Without this,
+                        # the very first poll after entering active control -- before EV
+                        # fusion has ever reported active -- aborted immediately.
                         if self._uorb_ev_inactive_since is None:
                             self._uorb_ev_inactive_since = now_wall
                         if (now_wall - self._uorb_ev_inactive_since) < 1.5:
@@ -780,7 +806,12 @@ class UnifiedSITLMotionNode(Node):
                     if 'stale_px4_target' not in uorb_failures:
                         self._uorb_target_ever_fresh = True
                         self._uorb_target_stale_since = None
-                    elif self._uorb_target_ever_fresh:
+                    else:
+                        # Same fix as ev_inactive above: grant the initial grace window
+                        # even if the PX4 trajectory setpoint has never been fresh yet
+                        # (e.g. FUEL/native explorer has not published its first
+                        # /planning/pos_cmd within one 0.2s poll of entering active
+                        # control). This is what caused most real stale_px4_target aborts.
                         if self._uorb_target_stale_since is None:
                             self._uorb_target_stale_since = now_wall
                         if (now_wall - self._uorb_target_stale_since) < 1.5:
@@ -798,14 +829,23 @@ class UnifiedSITLMotionNode(Node):
             'LANDING',
         )
         if in_active_control and not self._land_cmd_sent:
-            if not self._ev_fused or abs(self._ev_last_fuse_s - sim_s) > 0.9:
-                failures.append('ev_lost')
+            ev_healthy = self._ev_fused and abs(self._ev_last_fuse_s - sim_s) <= 0.9
+            if ev_healthy:
+                self._ev_ever_fused = True
+                self._ev_lost_since = None
+            else:
+                if self._ev_lost_since is None:
+                    self._ev_lost_since = now_wall
+                if (now_wall - self._ev_lost_since) >= self.EV_LOST_GRACE_S:
+                    failures.append('ev_lost')
             if now_wall - self._attitude_wall_s > 1.0 or self._tilt_rad > self.max_tilt_rad:
                 failures.append(f'attitude_tilt:{self._tilt_rad:.2f}')
             if self._last_setpoint_world is not None and self._lio_world_pose is not None:
                 err = math.dist(self._lio_world_pose[:3], self._last_setpoint_world[:3])
                 if err > self.max_tracking_err_m:
                     failures.append(f'tracking_err:{err:.2f}m')
+        else:
+            self._ev_lost_since = None
 
         pending = self.adapter.get_pending_command()
         if pending is not None:
@@ -837,7 +877,21 @@ class UnifiedSITLMotionNode(Node):
             vs = self.adapter.state
             speed_mps = math.sqrt(sum(v * v for v in self._lio_world_vel))
 
-            if self._sitl_attached and self._sitl_handle is not None and self._lio_world_pose is not None:
+            # Once the node has already aborted, do not keep re-running the safety
+            # self-check: safety_guard.evaluate() -> sitl_instance.check() contains
+            # fail-closed require() assertions with no try/except, and a transient
+            # false-positive there (e.g. an EV socket momentarily reporting a mismatch
+            # right after abort) raises an uncaught RuntimeError that crashes this
+            # rclpy timer callback and kills the whole sitl_motion process -- which is
+            # what surfaced to the user as "simulation supervisor exited unexpectedly
+            # (code=1)". The vehicle is already safely stopped in ABORTED; nothing more
+            # needs to be gated by this evaluation.
+            if (
+                self._sitl_attached
+                and self._sitl_handle is not None
+                and self._lio_world_pose is not None
+                and self._motion_state != 'ABORTED'
+            ):
                 health_snap = self.health.evaluate(now_wall)
                 verdict = self.safety_guard.evaluate(
                     preflight=self._sitl_handle.preflight_verdict,

@@ -50,12 +50,57 @@ def verify_single_dds_participant(node, own: bool) -> str:
     return ids.pop().hex()
 
 
-def evaluate_uorb_feedback_failures(inst: Instance, sim_time_s: float) -> list[str]:
-    """Check uORB setpoint freshness and external vision fusion active flag."""
-    failures: list[str] = []
-    age = sim_time_s - int(inst.read('trajectory_setpoint').get('timestamp', 0)) * 1e-6
-    if not -0.5 <= age <= 1.5:
+def evaluate_trajectory_setpoint_freshness(
+    inst: Instance,
+    now_wall: float,
+    *,
+    previous_timestamp_us: int | None,
+    last_change_wall: float | None,
+    max_age_wall_s: float = 0.3,
+) -> tuple[list[str], int, float]:
+    """Check setpoint progress using one local wall-clock domain.
+
+    PX4 overwrites the incoming SITL trajectory timestamp with its own HRT
+    receipt time. That timestamp cannot be compared with Gazebo ``/clock``.
+    A continuously published setpoint makes the PX4 timestamp advance between
+    samples, so the safe observable here is the local monotonic time since the
+    last observed timestamp change.
+    """
+    timestamp_us = int(inst.read('trajectory_setpoint').get('timestamp', 0))
+    if timestamp_us <= 0:
+        return ['stale_px4_target'], timestamp_us, last_change_wall or now_wall
+
+    if previous_timestamp_us is None or timestamp_us != previous_timestamp_us:
+        last_change_wall = now_wall
+    elif last_change_wall is None:
+        last_change_wall = now_wall
+
+    failures = []
+    if now_wall - last_change_wall > max_age_wall_s:
         failures.append('stale_px4_target')
+    return failures, timestamp_us, last_change_wall
+
+
+def evaluate_uorb_feedback_failures(
+    inst: Instance,
+    sim_time_s: float,
+    *,
+    max_age_s: float = 0.3,
+    max_lead_s: float = 0.3,
+    check_setpoint_age: bool = True,
+) -> list[str]:
+    """Check external vision fusion active flag and optional setpoint age.
+
+    Callers that evaluate setpoint freshness via
+    :func:`evaluate_trajectory_setpoint_freshness` on a local monotonic clock
+    pass ``check_setpoint_age=False``. Default ``True`` preserves compatibility
+    with legacy ``m063_run.feedback_failures`` checks.
+    """
+    failures: list[str] = []
+    if check_setpoint_age:
+        age = sim_time_s - int(inst.read('trajectory_setpoint').get('timestamp', 0)) * 1e-6
+        if not -max_lead_s <= age <= max_age_s:
+            failures.append('stale_px4_target')
     if inst.read('estimator_status_flags').get('cs_ev_pos') != 'True':
         failures.append('ev_inactive')
     return failures
@@ -178,6 +223,8 @@ class SITLMissionExecutor:
         ev_inactive_since: Optional[float] = None
         target_ever_fresh = False
         target_stale_since: Optional[float] = None
+        target_timestamp_us: int | None = None
+        target_change_wall: float | None = None
 
         while time.monotonic() - start < self.wall_timeout_s:
             rclpy.spin_once(n, timeout_sec=0.01)
@@ -211,7 +258,18 @@ class SITLMissionExecutor:
                     MotionState.TRANSLATE,
                     MotionState.RETURN,
                 ):
-                    uorb_failures = evaluate_uorb_feedback_failures(inst, t)
+                    target_failures, target_timestamp_us, target_change_wall = (
+                        evaluate_trajectory_setpoint_freshness(
+                            inst,
+                            now,
+                            previous_timestamp_us=target_timestamp_us,
+                            last_change_wall=target_change_wall,
+                            max_age_wall_s=1.5,
+                        )
+                    )
+                    uorb_failures = target_failures + evaluate_uorb_feedback_failures(
+                        inst, t, max_age_s=1.5, max_lead_s=0.5, check_setpoint_age=False
+                    )
                     if 'ev_inactive' not in uorb_failures:
                         ev_ever_active = True
                         ev_inactive_since = None
