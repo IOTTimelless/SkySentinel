@@ -390,6 +390,61 @@ TEST(RoutePlanningManagerTest, TtlExpiryAndMapRevisionCertification) {
   EXPECT_TRUE(exec_res["accepted"].get<bool>());
 }
 
+TEST(RoutePlanningManagerTest, MotionRevisionAheadOfPlannerDoesNotBlockNextPlan) {
+  core::Toolbox toolbox;
+  auto cfg = std::make_shared<core::ConfigManager>();
+  cfg->setMode(core::GatewayMode::SITL_CONTROL);
+  toolbox.init(cfg);
+  auto transport = std::make_shared<MockRosTransport>();
+  toolbox.wire(transport);
+
+  // Simulate post-exploration Motion active_path_revision=15 while newly bound navigator starts at rev 1.
+  seedHealthySitlState(toolbox.stateStore(), "READY_HOVER");
+  const auto now = core::StateStore::Clock::now();
+  vehicle::MotionSnapshot m;
+  m.backend_mode = "SITL_CONTROL";
+  m.motion_state = "READY_HOVER";
+  m.health_ok = true;
+  m.failsafe = false;
+  m.active_path_revision = 15;
+  m.world_pose = {0.0, 0.0, 1.5};
+  toolbox.stateStore().updateMotion(m, "world");
+  toolbox.stateStore().recordSource("motion", "/sky_sentinel/motion/status",
+                                    "sky_sentinel_msgs/msg/MotionStatus", "world", 11.0, now);
+
+  communication::PlanRouteResponse leg1;
+  leg1.ok = true;
+  leg1.feasible = true;
+  leg1.path_revision = 1;
+  leg1.map_version = "explored_v1";
+  leg1.min_clearance_m = 0.6;
+  leg1.length_m = 1.5;
+  leg1.waypoints = {{0.0, 0.0, 1.5, 0.0}, {1.5, 0.0, 1.5, 0.0}};
+
+  communication::PlanRouteResponse leg2 = leg1;
+  leg2.path_revision = 2;
+
+  transport->plan_responses = {leg1, leg1, leg2, leg1};
+  transport->next_exec_resp = {true, "", true, 16, "accepted"};
+
+  auto plan1 = toolbox.routePlanningManager().planPath(
+      {{"waypoints", {{{"x", 1.5}, {"y", 0.0}, {"z", 1.5}, {"yaw", 0.0}}}}}, now);
+  EXPECT_TRUE(plan1["feasible"].get<bool>());
+  auto exec1 = toolbox.routePlanningManager().executePath({{"plan_id", plan1["plan_id"]}}, now);
+  EXPECT_TRUE(exec1["accepted"].get<bool>());
+
+  // Next plan with planner revision 2 (< Motion exec_rev 16) must succeed.
+  auto plan2 = toolbox.routePlanningManager().planPath(
+      {{"waypoints", {{{"x", 1.5}, {"y", 0.0}, {"z", 1.5}, {"yaw", 0.0}}}}}, now);
+  EXPECT_TRUE(plan2["feasible"].get<bool>());
+
+  // Stale/duplicate planner revision 1 on same map_version must still be rejected.
+  EXPECT_THROW(
+      toolbox.routePlanningManager().planPath(
+          {{"waypoints", {{{"x", 1.5}, {"y", 0.0}, {"z", 1.5}, {"yaw", 0.0}}}}}, now),
+      core::ControlRejection);
+}
+
 TEST(LocalApiServerTest, HttpRouterContracts) {
   core::Toolbox toolbox;
   auto cfg = std::make_shared<core::ConfigManager>();

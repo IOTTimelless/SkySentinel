@@ -1,6 +1,7 @@
 """Unit tests for gateway refactor: FlightLogArchive RLock, wiring, schema, and GCS_CORE_URL delegation."""
 from __future__ import annotations
 
+import base64
 import json
 import os
 import tempfile
@@ -8,6 +9,7 @@ import threading
 import unittest
 import urllib.error
 import urllib.request
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
@@ -73,6 +75,9 @@ class GatewayRefactorTest(unittest.TestCase):
         core_requests: list[tuple[str, str]] = []
         bridge_requests: list[tuple[str, str]] = []
 
+        raw_layer_bytes = bytes([255, 0, 100, 0])  # int8: [-1, 0, 100, 0]
+        compressed_layer_b64 = base64.b64encode(zlib.compress(raw_layer_bytes)).decode("ascii")
+
         class CoreHandler(BaseHTTPRequestHandler):
             def log_message(self, *a):
                 pass
@@ -90,7 +95,20 @@ class GatewayRefactorTest(unittest.TestCase):
                 if self.path == "/api/state":
                     return self._send({"schema_version": "gcs.state.v1", "gateway": {"mode": "SITL_CONTROL", "source": "sky_sentinel_gcs_core", "session_id": "s-core"}, "sources": {}})
                 if self.path == "/api/map/layers":
-                    return self._send({"available": True, "source": "core", "layers": [{"name": "occupancy"}]})
+                    return self._send({
+                        "available": True,
+                        "source": "core",
+                        "map_version": "v-core",
+                        "width": 2,
+                        "height": 2,
+                        "layers": [{
+                            "z_world": 1.5,
+                            "data_b64": compressed_layer_b64,
+                            "free_cells": 2,
+                            "occupied_cells": 1,
+                            "unknown_cells": 1,
+                        }],
+                    })
                 if self.path == "/api/health":
                     return self._send({"ok": True, "system_state": "READY", "ros": True, "modules": {}})
                 self._send({"error": "not found"}, 404)
@@ -162,6 +180,11 @@ class GatewayRefactorTest(unittest.TestCase):
                     code, layers_resp = req("GET", "/api/map/layers")
                     self.assertEqual(code, 200)
                     self.assertEqual(layers_resp["source"], "core")
+                    self.assertTrue(layers_resp["available"])
+                    self.assertEqual(len(layers_resp["layers"]), 1)
+                    raw_b64 = layers_resp["layers"][0].get("raw_b64")
+                    self.assertTrue(isinstance(raw_b64, str) and len(raw_b64) > 0)
+                    self.assertEqual(base64.b64decode(raw_b64), raw_layer_bytes)
 
                     code, health_resp = req("GET", "/api/health")
                     self.assertEqual(code, 200)

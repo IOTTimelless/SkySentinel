@@ -165,7 +165,8 @@ nlohmann::json RoutePlanningManager::planPath(
     previous = out.waypoints.back();
   }
 
-  if (static_cast<std::int64_t>(path_revision) <= last_accepted_revision_) {
+  if (map_version == last_accepted_map_version_ &&
+      static_cast<std::int64_t>(path_revision) <= last_accepted_revision_) {
     throw core::ControlRejection("path revision is stale or duplicated");
   }
   if (result_waypoints.empty() || result_waypoints.size() > kMaxWaypoints) {
@@ -291,7 +292,12 @@ nlohmann::json RoutePlanningManager::executePath(
   clearPendingPlan();
   const auto exec_resp = transport_->callExecutePath(exec_req, 8.0);
   if (exec_resp.ok && exec_resp.accepted) {
-    last_accepted_revision_ = std::max(last_accepted_revision_, static_cast<std::int64_t>(exec_rev));
+    if (plan.map_version != last_accepted_map_version_) {
+      last_accepted_map_version_ = plan.map_version;
+      last_accepted_revision_ = static_cast<std::int64_t>(route_rev);
+    } else {
+      last_accepted_revision_ = std::max(last_accepted_revision_, static_cast<std::int64_t>(route_rev));
+    }
   }
   return nlohmann::json{
       {"plan_id", exec_req.goal_id},

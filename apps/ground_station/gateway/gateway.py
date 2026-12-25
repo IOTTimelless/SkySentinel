@@ -238,6 +238,31 @@ def _active_bridge_url():
   return None
  return _validate_loopback_http_url(getattr(rm, 'bridge_url', None))
 
+def _inflate_map_layers_payload(payload):
+ """Ensure every layer with zlib+base64 data_b64 also carries raw_b64 for the browser."""
+ if not isinstance(payload, dict):
+  return payload
+ import base64, zlib
+ inflated = dict(payload)
+ layers = inflated.get('layers')
+ if isinstance(layers, list):
+  out_layers = []
+  for item in layers:
+   if not isinstance(item, dict):
+    out_layers.append(item)
+    continue
+   entry = dict(item)
+   if entry.get('data_b64') and not entry.get('raw_b64'):
+    try:
+     raw = zlib.decompress(base64.b64decode(entry['data_b64']))
+     entry['raw_b64'] = base64.b64encode(raw).decode('ascii')
+    except Exception:
+     pass
+   out_layers.append(entry)
+  inflated['layers'] = out_layers
+ inflated['available'] = bool(inflated.get('available', True))
+ return inflated
+
 def _proxy_to(base, method, path, payload=None, timeout=10.0):
  if not base:
   return None, None, None
@@ -752,11 +777,26 @@ class GatewayNode(BaseNode):
      if not all(map(math.isfinite, (tx, ty, tz, tyaw))):
       raise ValueError('custom target coordinates must be finite')
      dev_id = str(pt.get('device_id') or f'PT{idx}').strip()[:32] or f'PT{idx}'
+     # Keep observation_pose and target world_position distinct so Mission's
+     # observation geometry check (>= 1.0 m standoff) never confuses a hover
+     # waypoint with a collocated physical asset.
+     raw_wp = pt.get('world_position')
+     if isinstance(raw_wp, (list, tuple)) and len(raw_wp) == 3:
+      wx, wy, wz = float(raw_wp[0]), float(raw_wp[1]), float(raw_wp[2])
+      if not all(map(math.isfinite, (wx, wy, wz))):
+       raise ValueError('custom target world_position must be finite')
+      if math.hypot(wx - tx, wy - ty) < 1.0:
+       raise ValueError(f'custom target {dev_id} world_position must be >= 1.0m from observation_pose')
+     else:
+      standoff_m = 1.5
+      wx = tx + standoff_m * math.cos(tyaw)
+      wy = ty + standoff_m * math.sin(tyaw)
+      wz = tz
      wanted_ids.append(dev_id)
      targets.append({
       'device_id': dev_id,
       'device_type': str(pt.get('device_type') or 'waypoint')[:32],
-      'world_position': [tx, ty, tz],
+      'world_position': [wx, wy, wz],
       'observation_pose': [tx, ty, tz, tyaw],
       'priority': 1,
       'waypoints_to_target': [],
@@ -1173,30 +1213,30 @@ class Handler(BaseHTTPRequestHandler):
     if core_url:
      status, body, _ = _proxy_to(core_url, 'GET', '/api/map/layers', timeout=2.0)
      if status == 200 and body:
+      try:
+       proxied = json.loads(body)
+       if isinstance(proxied, dict):
+        return self.send_json(_inflate_map_layers_payload(proxied))
+      except (json.JSONDecodeError, TypeError):
+       pass
       self.send_response(200); self.send_header('Content-Type','application/json'); self.send_header('Cache-Control','no-store'); self.send_header('Content-Length',str(len(body))); self.end_headers(); self.wfile.write(body); return
    if ROLE == 'resident':
     status, body, _ = _proxy_request('GET', '/api/map/layers', timeout=2.0)
     if status == 200 and body:
+     try:
+      proxied = json.loads(body)
+      if isinstance(proxied, dict):
+       return self.send_json(_inflate_map_layers_payload(proxied))
+     except (json.JSONDecodeError, TypeError):
+      pass
      self.send_response(200); self.send_header('Content-Type','application/json'); self.send_header('Cache-Control','no-store'); self.send_header('Content-Length',str(len(body))); self.end_headers(); self.wfile.write(body); return
     return self.send_json({'available': False, 'layers': []}, 503)
    with lock:
     cached = deepcopy(map_layers_cache)
    if not cached:
     return self.send_json({'available': False, 'layers': []}, 503)
-   import base64, zlib
-   out_layers = []
-   for item in cached.get('layers', []):
-    entry = dict(item)
-    if 'data_b64' in entry and 'raw_b64' not in entry:
-     try:
-      raw = zlib.decompress(base64.b64decode(entry['data_b64']))
-      entry['raw_b64'] = base64.b64encode(raw).decode('ascii')
-     except Exception:
-      pass
-    out_layers.append(entry)
-   cached['layers'] = out_layers
    cached['available'] = True
-   return self.send_json(cached)
+   return self.send_json(_inflate_map_layers_payload(cached))
   if self.path=='/api/scenes':
    scenes = []
    cfg_dir = REPO_ROOT / 'config' / 'runtime'
@@ -1509,7 +1549,15 @@ class Handler(BaseHTTPRequestHandler):
     report_path = archive.write_report(payload['mission_id'])
     result = {'report_path': str(report_path), 'html_url': f"/api/archive/report/{payload['mission_id']}.html", 'json_url': f"/api/archive/report/{payload['mission_id']}.json"}
     return self.send_json(result, self.result_status(result))
-   if ROLE in ('resident', 'bridge') and (self.path == '/api/plan/path' or self.path.startswith('/api/control/')):
+   # Mission START requests carrying custom_targets or target_ids require manifest
+   # generation (with standoff observation geometry validation) and ArchiveStore
+   # recording; route them to the Python bridge rather than gcs_core, which only
+   # forwards raw mission_config_path strings.
+   has_mission_targets = (
+    self.path == '/api/control/mission'
+    and ('custom_targets' in payload or 'target_ids' in payload)
+   )
+   if ROLE in ('resident', 'bridge') and not has_mission_targets and (self.path == '/api/plan/path' or self.path.startswith('/api/control/')):
     core_url = _gcs_core_url()
     if core_url:
      status, body, _ = _proxy_to(core_url, 'POST', self.path, payload=payload, timeout=20.0)

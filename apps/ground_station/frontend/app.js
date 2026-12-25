@@ -360,13 +360,8 @@ function renderFlightSidebar() {
         </div>
       </section>
       <section class="panel">
-        <div class="panel-head"><h2>机载 RGB 相机</h2><span id="cam-status-pill" class="pill muted">待机</span></div>
+        <div class="panel-head"><h2>姿态与更多遥测</h2></div>
         <div class="panel-body">
-          <div class="camera-box">
-            <canvas id="rgb-frame" hidden></canvas>
-            <div id="camera-empty" class="camera-empty">相机画面暂不可用<br><span class="muted">请确认仿真已就绪</span></div>
-            <span class="camera-badge" id="cam-res" hidden>RGB</span>
-          </div>
           <canvas id="attitude-horizon" width="240" height="56" style="width:100%;" aria-label="人工地平仪"></canvas>
           <details class="telemetry-more">
             <summary>更多遥测详情（速度 / 角速度 / 时效）</summary>
@@ -522,7 +517,7 @@ function renderExploreSidebar() {
             <div class="metric"><div class="metric-label">已知/未知</div><div class="metric-val" style="font-size:11px;">${mapEngine.activeLayer() ? `${mapEngine.activeLayer().free_cells}/${mapEngine.activeLayer().unknown_cells}` : "—"}</div></div>
           </div>
           ${hoDetail ? `<div class="callout danger" style="font-size:11px;">交接失败原因：${escapeHtml(hoDetail)}</div>` : ""}
-          ${ho === "READY" ? `<div class="btn-row"><button class="btn btn-sm btn-primary" onclick="S.page='plan';render();">前往任务规划</button></div>` : ""}
+          ${ho === "READY" ? `<div class="btn-row"><button class="btn btn-sm btn-primary" id="explore-goto-plan">前往任务规划</button></div>` : ""}
           <div class="muted" style="font-size:11px;">说明：2D覆盖率按 0.5m 水平栅格与雷达射线计算，不同于 3D 体积探索率；小空间内雷达扫一圈可能快速达标。</div>
         </div>
       </section>
@@ -537,7 +532,7 @@ function renderInspectSidebar() {
   const hoReason = S.data.map_handover?.reason || "";
   const hoClr = S.data.map_handover?.probe_clearance_m ?? S.data.map_handover?.clearance_m;
   const hoReady = ho === "READY";
-  const customMode = !S.targets.length;
+  const customMode = !S.targets.length || S.waypoints.length > 0;
   const hoLabel = hoReady ? "地图已就绪" : ho === "FAILED" ? "交接失败" : ho ? `交接中 (${ho})` : "待探索建图";
   const hoTone = hoReady ? "ok" : ho === "FAILED" ? "danger" : "warn";
   const hoDetail = hoReady
@@ -939,6 +934,7 @@ function bindEvents() {
   byId("btn-explore-cancel")?.addEventListener("click", () => {
     submitPost("/api/control/exploration", { command: "CANCEL", request_id: crypto.randomUUID() }, "取消探索");
   });
+  byId("explore-goto-plan")?.addEventListener("click", () => switchPage("plan"));
 
   // 巡检页
   app.querySelectorAll("[data-target]").forEach(cb => {
@@ -961,7 +957,8 @@ function bindEvents() {
     };
   });
   byId("ms-start")?.addEventListener("click", () => {
-    if (S.targets.length) {
+    const useCustomTargets = !S.targets.length || S.waypoints.length > 0;
+    if (!useCustomTargets) {
       if (!S.selectedTargets.size) {
         errorCenter.report("unknown or repeated target ID", { context: "启动巡检任务" });
         return;

@@ -64,6 +64,7 @@ class RoutePlanningManager {
   mutable std::mutex plan_mutex_;
   std::optional<PendingPlan> pending_plan_;
   std::int64_t last_accepted_revision_{-1};
+  std::string last_accepted_map_version_;
 };
 
 }  // namespace sky_sentinel_gcs::planning

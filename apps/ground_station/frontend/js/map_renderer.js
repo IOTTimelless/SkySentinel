@@ -195,7 +195,8 @@ export class TacticalMap {
 
   setLayersPayload(payload) {
     if (!payload || !payload.available || !Array.isArray(payload.layers) || !payload.layers.length) return;
-    if (this.layersData?.map_version === payload.map_version) return;
+    const hasDecodedData = Boolean(this.layersData?.layers?.some(l => l.data));
+    if (this.layersData?.map_version === payload.map_version && hasDecodedData) return;
     const layers = payload.layers.map(item => ({
       z_cam: item.z_cam,
       z_world: Number(item.z_world),
@@ -255,7 +256,7 @@ export class TacticalMap {
     if (ix < 0 || ix >= w || iy < 0 || iy >= h) {
       return { ok: false, code: "out_of_bounds", label: "超出地图范围" };
     }
-    if (!layer.data) return { ok: true, code: "ok", label: "可规划" };
+    if (!layer.data) return { ok: false, code: "no_layer_data", label: "栅格未就绪" };
     const val = layer.data[iy * w + ix];
     if (val === 0) return { ok: true, code: "ok", label: "安全可通行" };
     if (val === 100) return { ok: false, code: "in_occupied", label: "障碍物内部" };
