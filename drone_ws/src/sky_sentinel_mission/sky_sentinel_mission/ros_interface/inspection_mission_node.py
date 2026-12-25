@@ -255,6 +255,10 @@ class InspectionMissionNode(Node):
         q = msg.pose.pose.orientation
         yaw = math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
         with self._lock:
+            # Never overwrite fresh authoritative MotionStatus.world_pose with /Odometry
+            # offset by the static default origin (which differs in Zone C).
+            if self._latest_motion_status is not None and (time.monotonic() - self._motion_received_at) < 1.0:
+                return
             self._current_pose = (
                 float(p.x) + self._origin[0],
                 float(p.y) + self._origin[1],

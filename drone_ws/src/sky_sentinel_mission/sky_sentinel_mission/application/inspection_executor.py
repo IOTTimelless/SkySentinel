@@ -180,6 +180,33 @@ class DeviceInspectionExecutor:
                 continue
 
             if snap.detection_status == 'NOT_DETECTED' or snap.device_state == 'UNKNOWN':
+                if target.device_type == 'waypoint':
+                    # User-marked map waypoints have no modeled industrial asset.
+                    # After real alignment, image capture, and quality checks pass,
+                    # complete the waypoint honestly without fabricating a detection.
+                    transition(DeviceLifecycleState.COMPLETED)
+                    reading = None if math.isnan(snap.estimated_reading) else round(float(snap.estimated_reading), 2)
+                    return DeviceInspectionOutcome(
+                        device_id=target.device_id,
+                        device_type=target.device_type,
+                        lifecycle_state=DeviceLifecycleState.COMPLETED,
+                        observation_pose=active_pose,
+                        inspection_id=snap.inspection_id or insp_id,
+                        detection_status=snap.detection_status,
+                        detected_device_type=snap.device_type,
+                        device_state=snap.device_state,
+                        anomaly_type=snap.anomaly_type,
+                        diagnostic_status='WAYPOINT_OBSERVED',
+                        confidence=snap.confidence,
+                        estimated_reading=reading,
+                        image_timestamp_sec=snap.image_timestamp_sec,
+                        image_path=snap.image_path,
+                        annotated_image_path=snap.annotated_image_path,
+                        retry_count=retries_used,
+                        failure_reason='',
+                        duration_sec=self.clock_fn() - t0,
+                        state_history=history,
+                    )
                 last_failure_state = DeviceLifecycleState.PERCEPTION_FAILED
                 last_reason = snap.diagnostic_message or 'device_unknown_or_not_detected'
                 continue
