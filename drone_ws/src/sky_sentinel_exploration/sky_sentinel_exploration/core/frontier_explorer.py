@@ -32,9 +32,9 @@ class ExplorerConfig:
     box_min_world: Tuple[float, float, float] = (1.0, 3.0, 0.2)
     box_max_world: Tuple[float, float, float] = (38.0, 25.0, 3.5)
     resolution_m: float = 0.25
-    cruise_z_m: float = 1.50
+    cruise_z_m: float = 1.85
     obstacle_z_min_m: float = 0.35
-    obstacle_z_max_m: float = 2.35
+    obstacle_z_max_m: float = 2.50
     max_ray_range_m: float = 6.0
     robot_clear_radius_m: float = 0.70
     safe_clearance_m: float = 0.65

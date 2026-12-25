@@ -53,6 +53,7 @@ class RoutePlannerNode(Node):
         self.map_slice = None
         self.map_layers_payload = None
         self.handover_status = {"state": "WAITING_FOR_EXPLORATION", "reason": ""}
+        self.handover_run_id = None
         self.handover_deadline = None
         self.next_probe_time = 0.0
         self.capture_retries = 0
@@ -167,15 +168,42 @@ class RoutePlannerNode(Node):
     def on_motion(self, msg):
         self.motion_sample = (time.monotonic(), msg)
 
+    def _reset_handover_for_new_run(self, prev_state, run_id):
+        if self.snapshot_request is not None:
+            self.snapshot_client.remove_pending_request(self.snapshot_request)
+            self.snapshot_request = None
+        if self.release_request is not None:
+            self.exploration_client.remove_pending_request(self.release_request)
+            self.release_request = None
+        self.handover_deadline = None
+        self.capture_retries = 0
+        self.next_probe_time = 0.0
+        self.handover_run_id = run_id
+        self.handover_status = {"state": "WAITING_FOR_EXPLORATION", "reason": ""}
+        self.get_logger().info(
+            f"Map handover reset from {prev_state} to WAITING_FOR_EXPLORATION (run_id={run_id})"
+        )
+
     def on_exploration(self, msg):
         try:
             report = json.loads(msg.data)
         except json.JSONDecodeError:
             return
-        if not isinstance(report, dict) or not report.get("terminated"):
+        if not isinstance(report, dict):
+            return
+        state = self.handover_status["state"]
+        run_id = report.get("run_id")
+        if run_id is not None:
+            if self.handover_run_id is None:
+                self.handover_run_id = run_id
+            elif run_id != self.handover_run_id:
+                self._reset_handover_for_new_run(state, run_id)
+                state = self.handover_status["state"]
+        if not report.get("terminated"):
+            if report.get("triggered") and state in ("FAILED", "READY"):
+                self._reset_handover_for_new_run(state, run_id)
             return
         reason = report.get("termination_reason")
-        state = self.handover_status["state"]
         if reason == "CANCELLED_BY_GCS" and state not in ("READY", "FAILED"):
             self.set_handover_status("FAILED", "exploration cancelled")
             return
@@ -193,7 +221,12 @@ class RoutePlannerNode(Node):
         # Keep the handover pending and accept a subsequent terminal snapshot
         # once the required evidence is present. Failing on the first transient
         # report made a valid run depend on callback scheduling.
-        if not all(counts.get(key, 0) > 0 for key in ("sdf_map_local", "bspline", "pos_cmd")):
+        required_counts = (
+            ("cloud_registered", "odom", "executed_paths")
+            if report.get("backend") == "native"
+            else ("sdf_map_local", "bspline", "pos_cmd")
+        )
+        if not all(counts.get(key, 0) > 0 for key in required_counts):
             self.handover_status["handover_pending"] = True
             self.handover_status["last_probe_error"] = "waiting for final exploration counters"
             return
@@ -209,7 +242,8 @@ class RoutePlannerNode(Node):
             return None
         received, msg = self.motion_sample
         if (time.monotonic() - received > 1.0 or msg.header.frame_id != "world"
-                or msg.backend_mode != "KINEMATIC" or msg.motion_state != state
+                or msg.backend_mode not in ("KINEMATIC", "SITL_CONTROL")
+                or msg.motion_state != state
                 or not msg.health_ok or msg.failsafe):
             return None
         p = msg.world_pose.position

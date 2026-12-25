@@ -97,8 +97,8 @@ class NativeExplorerNode(Node):
         self.declare_parameter("box_max_world_x", 38.0)
         self.declare_parameter("box_max_world_y", 25.0)
         self.declare_parameter("box_max_world_z", 3.5)
-        self.declare_parameter("cruise_z_m", 1.50)
-        self.declare_parameter("max_speed_mps", 1.40)
+        self.declare_parameter("cruise_z_m", 1.85)
+        self.declare_parameter("max_speed_mps", 0.80)
         self.declare_parameter("safe_clearance_m", 0.65)
         self.declare_parameter("resolution_m", 0.25)
         self.declare_parameter("coverage_target_ratio", 0.85)
@@ -160,6 +160,7 @@ class NativeExplorerNode(Node):
 
         self._triggered: bool = False
         self._terminated: bool = False
+        self._run_id: int = 0
         self._termination_reason: str = TerminationReason.NONE.value
         self._termination_detail: str = ""
         self._isolation_ok: bool = True
@@ -168,6 +169,9 @@ class NativeExplorerNode(Node):
         self._active_plan: Optional[ExplorationPlan] = None
         self._plan_sent_wall_s: float = 0.0
         self._pending_exec_future = None
+        self._pending_termination: Optional[Tuple[str, str]] = None
+        self._handover_ascent_sent_s: float = 0.0
+        self._handover_target_z: float = 2.15
         self._no_frontier_since_s: Optional[float] = None
         self._last_replan_wall_s: float = 0.0
         self._last_map_pub_wall_s: float = 0.0
@@ -189,7 +193,7 @@ class NativeExplorerNode(Node):
             reliability=ReliabilityPolicy.RELIABLE,
             durability=DurabilityPolicy.VOLATILE,
         )
-        self.map_slice_pub = self.create_publisher(OccupancyGrid, "/sky_sentinel/navigation/map_slice", map_qos)
+        self.map_slice_pub = self.create_publisher(OccupancyGrid, "/sky_sentinel/exploration/occupancy_grid", map_qos)
 
         self.command_srv = self.create_service(
             ExplorationCommand,
@@ -274,7 +278,7 @@ class NativeExplorerNode(Node):
         req.path_revision = self._path_revision
         req.frame_id = "world"
         req.max_speed_mps = self.max_speed_mps
-        req.yaw_rate_radps = 1.4
+        req.yaw_rate_radps = 0.85
         req.position_tolerance_m = 0.55
         req.yaw_tolerance_rad = 0.65
         req.settle_time_s = 0.10
@@ -359,14 +363,16 @@ class NativeExplorerNode(Node):
                 self.get_logger().info(f"Applied custom exploration polygon ({len(polygon)} vertices)")
             else:
                 self.explorer.set_polygon_bounds(None)
+            self._run_id += 1
             self._triggered = True
             self._triggered_wall_s = time.monotonic()
             self._no_frontier_since_s = None
             self.history.record_event(
                 self._elapsed_wall_s(),
                 "NATIVE_EXPLORATION_STARTED",
-                f"Started native frontier exploration at world={self._latest_world_pose}",
+                f"Started native frontier exploration run={self._run_id} at world={self._latest_world_pose}",
             )
+            self.status_pub.publish(String(data=json.dumps(self.build_report())))
             response.accepted = True
             response.state = "RUNNING"
             response.message = "native frontier exploration started"
@@ -396,13 +402,67 @@ class NativeExplorerNode(Node):
         self._termination_detail = ""
         self._active_plan = None
         self._pending_exec_future = None
+        self._pending_termination = None
+        self._handover_ascent_sent_s = 0.0
         self._no_frontier_since_s = None
         self.explorer.blacklist.clear()
         self.explorer._pose_history.clear()
 
+    def _begin_handover_ascent(self, reason: str, detail: str) -> None:
+        """Climb ~0.38 m into already-scanned upper free space before map handover.
+
+        Mid-360 mounted atop the UAV has a -7 deg downward blind cone directly
+        underneath the latest cruise pose, leaving UNKNOWN voxels ~0.6 m below
+        the vehicle. A short vertical ascent places the hover pose well inside
+        certified 3D free space (clearance > MIN_HANDOVER_CLEARANCE_M).
+        """
+        if self._pending_termination is not None or self._terminated:
+            return
+        if self._latest_world_pose is None or not self.exec_path_client.service_is_ready():
+            self._send_motion_cancel()
+            self._terminate(reason, detail)
+            return
+        rx, ry, rz = self._latest_world_pose
+        # Climb high enough (up to 2.50 m inside the 3.5 m tunnel ceiling) so the
+        # Mid-360's downward blind cone below the cruise plane clears MIN_HANDOVER_CLEARANCE_M.
+        max_safe_z = min(2.55, float(self.explorer_cfg.box_max_world[2]) - 0.90)
+        target_z = min(max(rz + 0.45, 2.45), max_safe_z)
+        if rz >= target_z - 0.05:
+            self._send_motion_cancel()
+            self._terminate(reason, detail)
+            return
+
+        self._pending_termination = (reason, detail)
+        self._handover_ascent_sent_s = time.monotonic()
+        self._handover_target_z = target_z
+        self._active_plan = None
+
+        self._path_revision = max(self._path_revision, self._motion_active_revision) + 1
+        req = ExecutePath.Request()
+        req.goal_id = f"native_handover_ascent_{self._run_id}_{self._path_revision}"
+        req.path_revision = self._path_revision
+        req.frame_id = "world"
+        req.max_speed_mps = 0.50
+        req.yaw_rate_radps = 0.60
+        req.position_tolerance_m = 0.18
+        req.yaw_tolerance_rad = 1.57
+        req.settle_time_s = 0.30
+        req.timeout_s = 12.0
+        pose = Pose()
+        pose.position.x = float(rx)
+        pose.position.y = float(ry)
+        pose.position.z = float(target_z)
+        pose.orientation.w = 1.0
+        req.waypoints.append(pose)
+        self._pending_exec_future = self.exec_path_client.call_async(req)
+        self.get_logger().info(
+            f"[NATIVE_EXPLORE] Pre-handover ascent z={rz:.2f}m -> {target_z:.2f}m before {reason}"
+        )
+
     def _terminate(self, reason: str, detail: str) -> None:
         if self._terminated:
             return
+        self._pending_termination = None
         self._terminated = True
         self._termination_reason = reason
         self._termination_detail = detail
@@ -467,6 +527,7 @@ class NativeExplorerNode(Node):
         active_cells = sum(c.size for c in self.explorer.last_frontiers)
         return {
             "backend": "native",
+            "run_id": self._run_id,
             "enable_real_control": self.enable_real_control,
             "triggered": self._triggered,
             "terminated": self._terminated,
@@ -545,6 +606,16 @@ class NativeExplorerNode(Node):
                     TerminationReason.SAFETY_VIOLATION.value,
                     f"Motion stopped unexpectedly (state={self._motion_state}, detail={self._motion_detail})",
                 )
+            elif self._pending_termination is not None:
+                elapsed_ascent = now - self._handover_ascent_sent_s
+                rz = self._latest_world_pose[2]
+                settled = (
+                    self._motion_state == "READY_HOVER"
+                    and abs(rz - self._handover_target_z) <= 0.20
+                )
+                if settled or elapsed_ascent >= 20.0:
+                    reason, detail = self._pending_termination
+                    self._terminate(reason, detail)
             else:
                 # 2. Optional max duration check (disabled when <= 0)
                 if self.max_duration_s > 0.0 and self._explore_elapsed_s() >= self.max_duration_s:
@@ -555,8 +626,7 @@ class NativeExplorerNode(Node):
                     )
                 # 3. Coverage target reached check
                 elif self.explorer.coverage_ratio() >= self.explorer_cfg.coverage_target_ratio:
-                    self._send_motion_cancel()
-                    self._terminate(
+                    self._begin_handover_ascent(
                         TerminationReason.COVERAGE_TARGET_REACHED.value,
                         f"Coverage reached {self.explorer.coverage_ratio() * 100.0:.1f}%",
                     )
@@ -633,8 +703,7 @@ class NativeExplorerNode(Node):
             self._no_frontier_since_s = now
             self.get_logger().info("[NATIVE_EXPLORE] No reachable frontier found; waiting to confirm completion.")
         elif (now - self._no_frontier_since_s) >= self.no_frontier_idle_s:
-            self._send_motion_cancel()
-            self._terminate(
+            self._begin_handover_ascent(
                 TerminationReason.NO_FRONTIER_IDLE.value,
                 f"All reachable frontiers explored (coverage={self.explorer.coverage_ratio() * 100.0:.1f}%, "
                 f"blacklisted={len(self.explorer.blacklist)})",
