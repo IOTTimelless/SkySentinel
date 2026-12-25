@@ -692,7 +692,7 @@ log_step "✓" "Gateway 已就绪 (pid=$GATEWAY_PID)"
 
 if [[ "$AUTOSTART" -eq 1 ]]; then
   log_step "…" "正在启动默认场景 ${DEFAULT_PROFILE} (${DEFAULT_MODE})，地面站地址: $BASE_URL"
-  python3 - "$BASE_URL" "$DEFAULT_PROFILE" "$DEFAULT_MODE" "$START_EPOCH_S" <<'PY' || true
+  python3 - "$BASE_URL" "$DEFAULT_PROFILE" "$DEFAULT_MODE" "$START_EPOCH_S" <<'PY'
 import json, os, sys, time, urllib.request
 base_url, profile, mode, start_epoch = sys.argv[1], sys.argv[2], sys.argv[3], float(sys.argv[4])
 try:
@@ -743,12 +743,16 @@ try:
         if state == "ERROR":
             print(f"[✗ +{elapsed:2d}s] 启动失败：{cur.get('error') or '未知错误'}", file=sys.stderr, flush=True)
             print("建议：可打开地面站“系统管理”查看各阶段详情或重试启动。", file=sys.stderr, flush=True)
-            break
+            sys.exit(1)
         time.sleep(0.6)
+    else:
+        print(f"[✗] 等待场景 {profile} 就绪超时。", file=sys.stderr, flush=True)
+        sys.exit(1)
 except KeyboardInterrupt:
     print("\n已停止终端等待，后台地面站仍在运行。", flush=True)
 except Exception as exc:
-    print(f"Auto-start skipped: {exc}", file=sys.stderr)
+    print(f"Auto-start failed: {exc}", file=sys.stderr)
+    sys.exit(1)
 PY
 fi
 

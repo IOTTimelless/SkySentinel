@@ -59,6 +59,19 @@ def ensure_imu_noise_entries(tree):
                 ET.SubElement(item, 'noise', {'type': 'none'})
 
 
+def configure_gazebo_visual_odometry(tree):
+    """Apply an explicit experiment override to Gazebo's MAVLink ODOMETRY output."""
+    raw = os.environ.get('M05_SEND_ODOMETRY', '').strip()
+    if not raw:
+        return
+    if raw not in {'0', '1'}:
+        raise ValueError('M05_SEND_ODOMETRY must be 0 or 1')
+    element = tree.getroot().find("./model/plugin[@name='mavlink_interface']/send_odometry")
+    if element is None:
+        raise ValueError('expected mavlink_interface/send_odometry missing')
+    element.text = raw
+
+
 def lidar_imu_offset(model):
     poses = []
     for name in ('ros_imu_link', 'mid360_link'):
@@ -413,6 +426,7 @@ def run(fast_lio_config=None, spawn_config=None, log_dir=None, world_file=None, 
         model = OLD/'PX4-Autopilot/Tools/simulation/gazebo-classic/sitl_gazebo-classic/models/iris_mid360/iris_mid360.sdf'
         model_tree = ET.parse(model)
         ensure_imu_noise_entries(model_tree)
+        configure_gazebo_visual_odometry(model_tree)
         adapted_model = logdir/'iris_mid360_runtime.sdf'
         model_tree.write(adapted_model, encoding='utf-8', xml_declaration=False)
         manager.launch('agent', ['MicroXRCEAgent', 'udp4', '-p', '8888'], env=env)
@@ -471,7 +485,10 @@ def run(fast_lio_config=None, spawn_config=None, log_dir=None, world_file=None, 
         if env.get('M063_SCENARIO') == 'FI3':
             bridge = PROJECT/'scripts/m063_ev_jump.py'
             env['M063_FI3_DIR'] = str(logdir)
-        manager.launch('lio_px4_bridge', ['python3', str(bridge), '--ros-args', '-p', 'use_sim_time:=true'], env=env)
+        if env.get('M05_ENABLE_LIO_BRIDGE', '1').strip() not in {'0', '1'}:
+            raise ValueError('M05_ENABLE_LIO_BRIDGE must be 0 or 1')
+        if env.get('M05_ENABLE_LIO_BRIDGE', '1').strip() == '1':
+            manager.launch('lio_px4_bridge', ['python3', str(bridge), '--ros-args', '-p', 'use_sim_time:=true'], env=env)
         visual_odom_topic = resolve_px4_topic('/fmu/in/vehicle_visual_odometry')
         manager.wait_ros(['ros2', 'topic', 'echo', '--once', visual_odom_topic, 'px4_msgs/msg/VehicleOdometry'], visual_odom_topic, timeout=90)
         (logdir / 'sitl_ready.json').write_text(json.dumps({

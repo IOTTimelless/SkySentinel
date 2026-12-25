@@ -164,6 +164,27 @@ class TestRuntimeConfig(unittest.TestCase):
         self.assertNotEqual(res.returncode, 0)
         self.assertIn("--map must be an existing file", res.stderr + res.stdout)
 
+    def test_apply_env_profile_overrides(self) -> None:
+        base = _base_profile("zone_a_exploration")
+        with mock.patch.dict(
+            "os.environ",
+            {
+                "SKY_SENTINEL_ROS_DOMAIN_ID": "219",
+                "SKY_SENTINEL_GAZEBO_MASTER_URI": "http://127.0.0.1:11649",
+                "SKY_SENTINEL_ARCHIVE_DIR": "/tmp/archive",
+                "SKY_SENTINEL_EVIDENCE_DIR": "/tmp/evidence",
+            },
+            clear=False,
+        ):
+            overridden = rt.apply_env_profile_overrides(base)
+        self.assertEqual(overridden["ros_domain_id"], 219)
+        self.assertEqual(overridden["gazebo_master_uri"], "http://127.0.0.1:11649")
+        self.assertEqual(overridden["archive_dir"], "/tmp/archive")
+        self.assertEqual(overridden["evidence_dir"], "/tmp/evidence")
+        # Original dict must remain unchanged.
+        self.assertEqual(base["ros_domain_id"], 205)
+        self.assertEqual(base["gazebo_master_uri"], "http://127.0.0.1:11605")
+
 
 if __name__ == "__main__":
     unittest.main()

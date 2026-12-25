@@ -865,9 +865,19 @@ class RuntimeManager:
                         if self._session_id != session_id or self._runtime_state != "READY":
                             return
                     if sim_rc is not None:
-                        msg = f"simulation supervisor exited unexpectedly (code={sim_rc})"
+                        detail = _read_last_log_line(log_dir / "supervisor.log")
+                        msg = (
+                            f"simulation supervisor exited unexpectedly (code={sim_rc}): {detail}"
+                            if detail
+                            else f"simulation supervisor exited unexpectedly (code={sim_rc})"
+                        )
                     else:
-                        msg = f"ROS bridge exited unexpectedly (code={bridge_rc})"
+                        detail = _read_last_log_line(log_dir / "bridge.log")
+                        msg = (
+                            f"ROS bridge exited unexpectedly (code={bridge_rc}): {detail}"
+                            if detail
+                            else f"ROS bridge exited unexpectedly (code={bridge_rc})"
+                        )
                     self._cleanup_owned_processes()
                     self._set_state("ERROR", step="process_exited", progress=0, error=msg)
                     self._emit_session_change(session_id, "ERROR")
@@ -919,7 +929,7 @@ class RuntimeManager:
         t0 = time.monotonic()
         self._mark_step("preflight", "running", detail="检查依赖、地图资源与端口")
         try:
-            profile = read_profile(self.repo_root, profile_name)
+            profile = apply_env_profile_overrides(read_profile(self.repo_root, profile_name))
         except SystemExit as exc:
             msg = str(exc)
             self._mark_step("preflight", "failed", detail=msg, elapsed_s=time.monotonic() - t0)
@@ -1489,6 +1499,45 @@ def apply_profile_overrides(
     if evidence_dir is not None and str(evidence_dir).strip():
         data["evidence_dir"] = str(evidence_dir).strip()
     return data
+
+
+def _read_last_log_line(log_path: Path, max_len: int = 240) -> str:
+    """Return the last non-empty line from a process log file for failure diagnostics."""
+    try:
+        lines = [line.strip() for line in log_path.read_text(encoding="utf-8", errors="ignore").splitlines() if line.strip()]
+    except OSError:
+        return ""
+    if not lines:
+        return ""
+    for line in reversed(lines):
+        if any(tok in line.lower() for tok in ("failed", "error", "traceback", "exception", "exited")):
+            return line[:max_len]
+    return lines[-1][:max_len]
+
+
+def apply_env_profile_overrides(profile: dict) -> dict:
+    """Apply optional isolated runtime overrides from SKY_SENTINEL_* env vars."""
+    raw_domain = os.environ.get("SKY_SENTINEL_ROS_DOMAIN_ID", "").strip()
+    raw_gcs_port = os.environ.get("SKY_SENTINEL_GCS_PORT", "").strip()
+    raw_gz_uri = os.environ.get("SKY_SENTINEL_GAZEBO_MASTER_URI", "").strip()
+    raw_archive = os.environ.get("SKY_SENTINEL_ARCHIVE_DIR", "").strip()
+    raw_evidence = os.environ.get("SKY_SENTINEL_EVIDENCE_DIR", "").strip()
+    try:
+        ros_domain_id = int(raw_domain) if raw_domain else None
+    except ValueError as exc:
+        raise SystemExit(f"invalid SKY_SENTINEL_ROS_DOMAIN_ID: {raw_domain!r}") from exc
+    try:
+        gcs_port = int(raw_gcs_port) if raw_gcs_port else None
+    except ValueError as exc:
+        raise SystemExit(f"invalid SKY_SENTINEL_GCS_PORT: {raw_gcs_port!r}") from exc
+    return apply_profile_overrides(
+        profile,
+        ros_domain_id=ros_domain_id,
+        gcs_port=gcs_port,
+        gazebo_master_uri=raw_gz_uri or None,
+        archive_dir=raw_archive or None,
+        evidence_dir=raw_evidence or None,
+    )
 
 
 def main() -> int:

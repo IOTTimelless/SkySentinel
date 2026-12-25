@@ -150,6 +150,21 @@ def main() -> int:
                 ax, ay, az = float(anchor[0]), float(anchor[1]), float(anchor[2])
             else:
                 ax, ay, az = float(profile["spawn_world"][0]), float(profile["spawn_world"][1]), 0.055
+            owned.start(
+                "mapping",
+                [
+                    "ros2",
+                    "launch",
+                    "sky_sentinel_mapping",
+                    "mapping.launch.py",
+                    "enable_world_anchor:=false",
+                    "enable_live_octomap:=true",
+                    f"world_from_map_xyz:={ax},{ay},{az}",
+                    f"snapshot_dir:={log_dir / 'snapshots'}",
+                ],
+                env,
+                cwd=str(ROOT),
+            )
             owned.start("route_planner", ["ros2", "run", "sky_sentinel_navigation", "route_planner_node",
                                           "--ros-args", "-p", "use_sim_time:=true",
                                           "-p", "use_exploration_snapshot:=true",

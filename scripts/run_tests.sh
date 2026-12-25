@@ -67,6 +67,9 @@ L1_TESTS=(
   tests/m062/test_motion_state_machine.py
   tests/m062/test_px4_adapter.py
   tests/m062/test_safety_and_trajectory.py
+  tests/m062/test_sitl_ev_grace.py
+  tests/m062/test_sitl_uorb_target_grace.py
+  tests/m062/test_sitl_control_tick_abort_skip.py
   tests/m1/test_mode_a_integration.py
   tests/m4/test_perception_pipeline.py
   tests/m5/test_inspection_mission.py
