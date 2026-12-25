@@ -1,0 +1,11 @@
+<RCC>
+    <qresource prefix="/Custom/qml">
+        <file alias="SkySentinelTheme.qml">res/SkySentinelTheme.qml</file>
+        <file alias="TopSafetyBar.qml">res/TopSafetyBar.qml</file>
+        <file alias="PipVideoOverlay.qml">res/PipVideoOverlay.qml</file>
+        <file alias="RightMissionDrawer.qml">res/RightMissionDrawer.qml</file>
+        <file alias="BottomAbortEventBar.qml">res/BottomAbortEventBar.qml</file>
+        <file alias="FlyViewCustomLayer.qml">res/FlyViewCustomLayer.qml</file>
+        <file alias="FlyViewToolStripActionList.qml">res/FlyViewToolStripActionList.qml</file>
+    </qresource>
+</RCC>

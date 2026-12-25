@@ -1,0 +1,94 @@
+# SkySentinel QGC v5 Upstream & Toolchain Manifest
+upstream:
+  repository: https://github.com/mavlink/qgroundcontrol.git
+  tag: v5.0.8
+  tag_object_sha: b05e82c3e41157396c9d90e91500161f066987cd
+  commit_sha: e0816c957602789200ae5ba0af45217f0f2f1db4
+  local_path: apps/qgc_gcs/upstream
+  read_only: true
+  submodules:
+    - path: src/FirmwarePlugin/APM/ArduPilot-Parameter-Repository
+      url: https://github.com/ArduPilot/ArduPilot-Parameter-Repository
+      required_for_skysentinel: false
+      note: "APM-only parameter metadata; SkySentinel disables APM via QGC_DISABLE_APM_PLUGIN=ON and QGC_DISABLE_APM_MAVLINK=ON."
+  cpm_cache: /data/cache/qgc-cpm
+
+qt6:
+  version: "6.8.3"
+  supported_range: "6.8.3...6.8.3"
+  host: linux
+  target: desktop
+  aqt_arch: linux_gcc_64
+  install_root: /data/tools/qt6
+  sdk_dir: /data/tools/qt6/6.8.3/gcc_64
+  aqt_venv: /data/tools/qt6/.venv
+  modules:
+    - qtcharts
+    - qtlocation
+    - qtpositioning
+    - qtspeech
+    - qt5compat
+    - qtmultimedia
+    - qtserialport
+    - qtimageformats
+    - qtshadertools
+    - qtconnectivity
+    - qtquick3d
+    - qtsensors
+  cmake_required_components:
+    - Charts
+    - Concurrent
+    - Core
+    - Core5Compat
+    - Gui
+    - LinguistTools
+    - Location
+    - Multimedia
+    - Network
+    - OpenGL
+    - Positioning
+    - Qml
+    - QmlIntegration
+    - Quick
+    - QuickControls2
+    - QuickWidgets
+    - Sensors
+    - Sql
+    - Svg
+    - TextToSpeech
+    - Widgets
+    - Xml
+  cmake_optional_components:
+    - Bluetooth
+    - MultimediaQuickPrivate
+    - Quick3D
+    - SerialPort
+    - Test
+    - WaylandClient
+
+toolchain:
+  ninja: /data/tools/bin/ninja
+  cmake_min_version: "3.25"
+  cxx_standard: 20
+
+host_audit:
+  os: "Ubuntu 24.04 (g++ 13.3.0, cmake 3.28.3)"
+  missing_system_dev_packages:
+    - libgstreamer1.0-dev
+    - libgstreamer-plugins-base1.0-dev
+    - libgstreamer-plugins-bad1.0-dev
+    - gstreamer1.0-plugins-bad
+    - libxcb-cursor0
+    - libxcb-cursor-dev
+    - libxkbcommon-x11-dev
+    - libsdl2-dev
+    - libshp-dev
+    - libgeographiclib-dev
+    - libunwind-dev
+    - libspeechd-dev
+    - libpulse-dev
+    - libvulkan-dev
+  mitigation_notes:
+    - "build_qgc.sh auto-disables QGC_ENABLE_GST_VIDEOSTREAMING when gstreamer-1.0 pkg-config is absent; QtMultimedia/MJPEG or installing GStreamer dev packages enables video backend."
+    - "Running Qt6 GUI on X11 (xcb) requires libxcb-cursor0; headless/CI QtTest can run with QT_QPA_PLATFORM=offscreen."
+    - "QGC v5 fetches MAVLink/SDL2/shapelib/GeographicLib via CPM when system packages are absent (cached in /data/cache/qgc-cpm)."

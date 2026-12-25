@@ -1,3 +1,9 @@
+## QGC Desktop Ground Control Station (`apps/qgc_gcs/`, 2026-12-25)
+
+- **Standalone QGC v5.0.8 Desktop GCS**: Added `apps/qgc_gcs/` completely decoupled from `apps/ground_station/` (Web GCS), adapting to existing SkySentinel ROS 2 interfaces (`sky_sentinel_msgs`) via a cross-container loopback IPC (`skysentinel.qgc.ipc.v1`, TCP `127.0.0.1:19450` NDJSON) and RTP H.264 video bridge (`udp://127.0.0.1:5600`).
+- **IPC & Bridge (`apps/qgc_gcs/proto/`, `apps/qgc_gcs/bridge/`)**: Implemented `protocol.hpp`, `qgc_ros2_bridge` (subscribing `/sky_sentinel/motion/status`, `/sky_sentinel/perception/result`, `/sky_sentinel/exploration/status`, `/sky_sentinel/mission/status`, `/sky_sentinel/navigation/status`, and calling `MotionCommand.srv` / `ExecutePath.srv` / `InspectDevice.srv` with `HOVER` enum and `HOLD -> INVALID_COMMAND` rejection), and `ros2_gst_video_bridge` (FFmpeg `libx264` + RTP H.264). Verified `11/11` bridge unit tests (`ctest`).
+- **QGC Custom Plugin & 5-Zone HUD (`apps/qgc_gcs/custom/`, `apps/qgc_gcs/tests/`)**: Implemented `SkySentinelCorePlugin`, `SkySentinelBridgeClient`, `SkySentinelVehicle`, `SafetyGatedCommandController`, `LocalEnuMapItem`, `InspectionMissionModel`, `ExplorationHandoverModel`, `PerceptionArchiveStore`, and 7 QML HUD/FlyView layers. Verified `SkySentinelGCS` Release build (318/318 targets), `5/5` QtTest suites (`offscreen`), and zero QML load errors.
+
 ## Runtime visualization (2026-12-23)
 
 - The resident GCS startup now enables the Gazebo client and RViz2 for each KINEMATIC scene by default. Both viewers use the scene's isolated runtime environment and are owned by its supervisor. Added a shared live visualization configuration and a `--headless` option for non-interactive runs.

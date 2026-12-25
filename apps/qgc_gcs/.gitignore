@@ -1,0 +1,49 @@
+# QGC upstream source (managed separately, read-only)
+upstream/
+
+# CMake & native build artifacts
+build/
+install/
+log/
+logs/
+bridge/build/
+bridge/install/
+bridge/log/
+custom/build/
+tests/build/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+compile_commands.json
+Testing/
+.cache/
+*.o
+*.a
+*.so
+*.so.*
+*.dylib
+*.exe
+
+# IDE & editor artifacts
+*.user
+*.user.*
+*.autosave
+.vscode/
+.idea/
+
+# Python caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Runtime SQLite databases, media archives & exported reports
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+media/
+recordings/
+reports/
+runtime_data/
