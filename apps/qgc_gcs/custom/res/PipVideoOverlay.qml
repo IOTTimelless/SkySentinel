@@ -9,7 +9,7 @@ Rectangle {
     property bool expanded: false
     signal toggleExpandRequested()
 
-    implicitWidth: expanded ? 640 : 300
+    implicitWidth: expanded ? 640 : 320
     implicitHeight: expanded ? 400 : 196
     radius: 6
     color: theme.bgCard
@@ -21,51 +21,58 @@ Rectangle {
         anchors.fill: parent
         spacing: 0
 
-        // PiP Header Bar
+        // 画中画标题栏
         Rectangle {
             Layout.fillWidth: true
-            implicitHeight: 28
+            implicitHeight: 34
             color: "#0F172A"
 
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 8
                 anchors.rightMargin: 6
-                spacing: 6
+                spacing: 4
 
                 Label {
-                    text: "CAM: " + (bridgeClient ? bridgeClient.activeVideoSource : "N/A")
+                    text: "机载视频"
                     color: theme.accentCyan
                     font.pixelSize: 11
                     font.bold: true
                     Layout.fillWidth: true
+                    elide: Text.ElideRight
                 }
 
-                Button {
-                    text: "RAW"
-                    implicitHeight: 22
+                SkyButton {
+                    text: "原始"
+                    implicitHeight: 24
+                    leftPadding: 8
+                    rightPadding: 8
                     enabled: bridgeClient ? bridgeClient.connected : false
                     highlighted: bridgeClient && bridgeClient.activeVideoSource === "RAW"
                     onClicked: if (bridgeClient) bridgeClient.setVideoSource("RAW")
                 }
 
-                Button {
-                    text: "ANNO"
-                    implicitHeight: 22
+                SkyButton {
+                    text: "标注"
+                    implicitHeight: 24
+                    leftPadding: 8
+                    rightPadding: 8
                     enabled: bridgeClient ? bridgeClient.connected : false
                     highlighted: bridgeClient && bridgeClient.activeVideoSource === "ANNOTATED"
                     onClicked: if (bridgeClient) bridgeClient.setVideoSource("ANNOTATED")
                 }
 
-                Button {
-                    text: root.expanded ? "PiP" : "Max"
-                    implicitHeight: 22
+                SkyButton {
+                    text: root.expanded ? "缩小" : "放大"
+                    implicitHeight: 24
+                    leftPadding: 8
+                    rightPadding: 8
                     onClicked: root.toggleExpandRequested()
                 }
             }
         }
 
-        // Video Viewport Placeholder / Status Surface (QGC VideoManager renders native RTP H.264 stream)
+        // 视频流状态与地址显示区
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -73,23 +80,32 @@ Rectangle {
 
             ColumnLayout {
                 anchors.centerIn: parent
-                spacing: 4
+                spacing: 6
 
                 Label {
                     Layout.alignment: Qt.AlignHCenter
                     text: (bridgeClient && bridgeClient.connected)
-                          ? ("STREAM READY: " + bridgeClient.videoCodec)
-                          : "VIDEO STREAM: N/A / OFFLINE"
+                          ? ("视频推流就绪（" + bridgeClient.videoCodec + "）")
+                          : "视频流未连接 / 等待推流"
                     color: (bridgeClient && bridgeClient.connected) ? theme.statusOk : theme.textSecondary
-                    font.pixelSize: 11
+                    font.pixelSize: 12
                     font.bold: true
                 }
 
                 Label {
                     Layout.alignment: Qt.AlignHCenter
                     text: (bridgeClient && bridgeClient.connected)
+                          ? ("当前通道：" + theme.videoSourceLabel(bridgeClient.activeVideoSource))
+                          : "等待容器内视频桥接服务启动"
+                    color: theme.textPrimary
+                    font.pixelSize: 11
+                }
+
+                Label {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: (bridgeClient && bridgeClient.connected)
                           ? bridgeClient.videoStreamUri
-                          : "Waiting for ros2_gst_video_bridge"
+                          : "udp://127.0.0.1:5600"
                     color: theme.textSecondary
                     font.family: "Monospace"
                     font.pixelSize: 10

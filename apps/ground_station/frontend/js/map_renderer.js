@@ -405,8 +405,9 @@ export class TacticalMap {
       ctx.setLineDash([]);
       ctx.fillStyle = "rgba(34, 184, 207, 0.85)";
       ctx.font = "11px monospace";
-      const labelY = sy0 < 66 ? Math.min(sy1 - 8, sy0 + 16) : sy0 - 6;
-      ctx.fillText(`地图有效范围 X[${b.x_min.toFixed(1)}, ${b.x_max.toFixed(1)}] Y[${b.y_min.toFixed(1)}, ${b.y_max.toFixed(1)}]`, sx0 + 6, labelY);
+      const labelX = Math.max(10, sx0 + 6);
+      const labelY = Math.max(54, sy0 < 66 ? Math.min(sy1 - 8, sy0 + 16) : sy0 - 6);
+      ctx.fillText(`地图有效范围 X[${b.x_min.toFixed(1)}, ${b.x_max.toFixed(1)}] Y[${b.y_min.toFixed(1)}, ${b.y_max.toFixed(1)}]`, labelX, labelY);
       ctx.restore();
     } else if (this.layersData && layer && this.view === "3D") {
       // 3D 模式下绘制地图边界底框 + 占据体素
@@ -541,15 +542,22 @@ export class TacticalMap {
 
     // 5. 实际飞行轨迹
     const drawPath = (pts, color, width = 2.2, dashed = false) => {
-      if (!pts || pts.length < 2) return;
+      const valid = (pts || []).filter((p) =>
+        p && Number.isFinite(p.x) && Number.isFinite(p.y) &&
+        !(Math.abs(p.x) < 1e-4 && Math.abs(p.y) < 1e-4)
+      );
+      if (valid.length < 2) return;
       ctx.save();
       ctx.strokeStyle = color;
       ctx.lineWidth = width;
       if (dashed) ctx.setLineDash([7, 5]);
       ctx.beginPath();
-      pts.forEach((p, idx) => {
+      let prev = null;
+      valid.forEach((p) => {
         const [px, py] = tf.project(p.x, p.y, p.z ?? 1.5);
-        ctx[idx ? "lineTo" : "moveTo"](px, py);
+        const jump = prev && Math.hypot(p.x - prev.x, p.y - prev.y) > 5.0;
+        ctx[!prev || jump ? "moveTo" : "lineTo"](px, py);
+        prev = p;
       });
       ctx.stroke();
       ctx.restore();
@@ -607,12 +615,9 @@ export class TacticalMap {
       const yaw = q ? Math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z)) : 0;
       const [dx, dy] = tf.project(p.x, p.y, p.z);
       const size = Math.max(26, Math.min(54, this.scale * 0.95));
-      if (state.historical && !q) {
-        ctx.fillStyle = '#38bdf8';
-        ctx.beginPath();ctx.arc(dx, dy, 5, 0, 2 * Math.PI);ctx.fill();
-      } else drawIrisModel(
-        ctx, dx, dy, size, yaw, motion.attitude?.pitch || 0, motion.attitude?.roll || 0, this.irisMesh,
-        state.historical ? 0 : performance.now() / 85,
+      drawIrisModel(
+        ctx, dx, dy, size, yaw, 0, 0, this.irisMesh,
+        performance.now() / 85,
         this.view === "2D" ? 0 : this.pitch3d,
       );
     }

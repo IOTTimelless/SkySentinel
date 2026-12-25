@@ -159,26 +159,22 @@ function getExploreBounds() {
     return { x_min: -2.0, x_max: 22.0, y_min: -31.5, y_max: -11.5, label: "LTU 复杂洞穴探索边界" };
   }
   if (pid === "zone_a_exploration" || !pid) {
-    return { x_min: 1.0, x_max: 16.0, y_min: 10.0, y_max: 18.0, label: "A区可探索物理边界" };
+    return { x_min: 1.0, x_max: 38.0, y_min: 3.0, y_max: 25.0, label: "A区可探索物理边界" };
   }
   const b = mapEngine.layersData?.bounds_world;
   if (b) {
     return { x_min: b.x_min, x_max: b.x_max, y_min: b.y_min, y_max: b.y_max, label: "当前地图有效范围" };
   }
-  return { x_min: 1.0, x_max: 16.0, y_min: 10.0, y_max: 18.0, label: "A区参考边界" };
+  return { x_min: 1.0, x_max: 38.0, y_min: 3.0, y_max: 25.0, label: "A区参考边界" };
 }
 
 function defaultExplorePoints() {
-  const pid = S.runtime?.active_profile;
-  if (pid === "aws_warehouse") {
-    return [{ x: -5.0, y: -8.0 }, { x: 5.0, y: -8.0 }, { x: 5.0, y: 8.0 }, { x: -5.0, y: 8.0 }];
-  }
-  if (pid === "ltu_cave") {
-    return [{ x: 0.0, y: -30.0 }, { x: 20.0, y: -30.0 }, { x: 20.0, y: -13.0 }, { x: 0.0, y: -13.0 }];
-  }
+  const eb = getExploreBounds();
   return [
-    { x: 2.0, y: 11.5 }, { x: 11.0, y: 11.5 },
-    { x: 11.0, y: 16.5 }, { x: 2.0, y: 16.5 },
+    { x: eb.x_min, y: eb.y_min },
+    { x: eb.x_max, y: eb.y_min },
+    { x: eb.x_max, y: eb.y_max },
+    { x: eb.x_min, y: eb.y_max },
   ];
 }
 
@@ -198,7 +194,10 @@ function validateExploreZone(zone) {
       return { valid: false, reason: `有 ${out.length} 个顶点超出 ${eb.label} (X:${eb.x_min}–${eb.x_max}, Y:${eb.y_min}–${eb.y_max})` };
     }
   }
-  return { valid: true, reason: `区域有效 · 面积 ${area.toFixed(1)} m²（注：底层 FUEL 节点当前按启动配置边界运行）` };
+  if (zone.type === "default") {
+    return { valid: true, reason: `已选定默认探索区域 · 面积 ${area.toFixed(1)} m²（覆盖当前场景完整物理边界）` };
+  }
+  return { valid: true, reason: `自定义探索区域有效 · 面积 ${area.toFixed(1)} m²（启动探索时将自动限定在此范围内）` };
 }
 
 function switchPage(page) {
@@ -344,7 +343,7 @@ function renderFlightSidebar() {
             <canvas id="drone-preview" width="100" height="70"></canvas>
             <div class="drone-meta">
               <strong>Iris Mid-360</strong>
-              <span>运动模式: 运动学仿真</span>
+              <span>运动模式: PX4 SITL 仿真</span>
               <span id="drone-yaw" class="mono">航向: —</span>
               <span id="drone-goal-status" class="mono">航点: —</span>
             </div>
@@ -491,9 +490,9 @@ function renderExploreSidebar() {
             </div>` : `
             <div class="callout ok">当前处于 <b>${escapeHtml(S.scenes.find(s => s.id === S.runtime?.active_profile)?.label_zh || S.runtime?.active_profile || "当前场景")}</b> 场景，可直接使用默认区域一键探索或绘制边界预览。</div>`}
           <div class="callout" style="font-size:11.5px;line-height:1.55;">
-            <strong>可绘制区域说明</strong>（地图黄色虚线框已标出）<br>
-            · ${escapeHtml(eb.label)}：<span class="mono">X: ${eb.x_min.toFixed(1)}–${eb.x_max.toFixed(1)} m</span> · <span class="mono">Y: ${eb.y_min.toFixed(1)}–${eb.y_max.toFixed(1)} m</span>（最大 <span class="mono">${maxArea} m²</span>）<br>
-            · 推荐默认：<span class="mono">X: 2.0–11.0 m</span> · <span class="mono">Y: 11.5–16.5 m</span>（<span class="mono">45.0 m²</span>），最小有效面积 <span class="mono">≥ 2.0 m²</span>
+            <strong>探索区域说明</strong>（地图黄色虚线框为后端实际边界）<br>
+            · ${escapeHtml(eb.label)}：<span class="mono">X: ${eb.x_min.toFixed(1)}–${eb.x_max.toFixed(1)} m</span> · <span class="mono">Y: ${eb.y_min.toFixed(1)}–${eb.y_max.toFixed(1)} m</span>（<span class="mono">${maxArea} m²</span>）<br>
+            · 点击「默认探索区域」将选中上述完整边界；自定义绘制最小有效面积 <span class="mono">≥ 2.0 m²</span>
           </div>
           <div class="btn-row">
             <button class="btn btn-sm" id="ez-default">默认探索区域</button>
@@ -915,7 +914,8 @@ function bindEvents() {
   byId("btn-switch-a")?.addEventListener("click", () => requestRuntimeAction("SWITCH", "zone_a_exploration", "SITL_CONTROL"));
   byId("ez-default")?.addEventListener("click", () => {
     S.exploreDrawTool = null;
-    S.exploreZone = { type: "default", points: defaultExplorePoints(), ...validateExploreZone({ points: defaultExplorePoints() }) };
+    const pts = defaultExplorePoints();
+    S.exploreZone = { type: "default", points: pts, ...validateExploreZone({ type: "default", points: pts }) };
     render();
   });
   byId("ez-rect")?.addEventListener("click", () => { S.exploreDrawTool = S.exploreDrawTool === "rect" ? null : "rect"; render(); });
@@ -930,7 +930,11 @@ function bindEvents() {
     render();
   });
   byId("btn-explore-start")?.addEventListener("click", () => {
-    submitPost("/api/control/exploration", { command: "START", request_id: crypto.randomUUID() }, "启动探索");
+    const payload = { command: "START", request_id: crypto.randomUUID() };
+    if (S.exploreZone?.valid && S.exploreZone.type !== "default" && S.exploreZone.points?.length >= 3) {
+      payload.polygon = S.exploreZone.points.map(p => [p.x, p.y]);
+    }
+    submitPost("/api/control/exploration", payload, "启动探索");
   });
   byId("btn-explore-cancel")?.addEventListener("click", () => {
     submitPost("/api/control/exploration", { command: "CANCEL", request_id: crypto.randomUUID() }, "取消探索");
@@ -1426,7 +1430,7 @@ function updateLiveUI() {
   app.querySelectorAll("[data-cmd]").forEach(btn => {
     const cmd = btn.dataset.cmd;
     const allowed = {
-      TAKEOFF: ["LANDED"], LAND: ["READY_HOVER"], PAUSE: ["EXECUTING_PATH"], RESUME: ["PAUSED"], CANCEL_PATH: ["EXECUTING_PATH", "PAUSED"],
+      TAKEOFF: ["IDLE", "LANDED"], LAND: ["READY_HOVER"], PAUSE: ["EXECUTING_PATH"], RESUME: ["PAUSED"], CANCEL_PATH: ["EXECUTING_PATH", "PAUSED"],
     }[cmd];
     btn.disabled = !ready || Boolean(allowed && !allowed.includes(m?.motion_state)) || (["TAKEOFF", "LAND"].includes(cmd) && !S.data.gateway?.vertical_pad);
   });
@@ -1568,6 +1572,8 @@ function applyRuntime(rt) {
   if (prevSession !== null && rt.session_id !== prevSession) {
     S.plan = null; S.activeRoute = null; S.failedWaypointIndex = null;
     S.recording = false; S.targets = []; S.selectedTargets.clear();
+    S.exploreDrawTool = null;
+    S.exploreZone = { type: "default", points: [], valid: true, reason: "使用当前场景默认探索边界" };
     mapEngine.clearMap(); S.lastLayersVersion = null;
     S.needAutoFocus = true;
   }

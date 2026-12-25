@@ -1,3 +1,10 @@
+## QGC Desktop GCS Localization, Domestic AMap & Unified Bringup (2026-12-25)
+
+- **Full Simplified Chinese UI (`apps/qgc_gcs/custom/`)**: Localized all 5 HUD zones, toolstrip actions, mission/exploration/archive drawers, HTML inspection reports, and safety gate feedback into Simplified Chinese; added `SkySentinelChineseTranslator` (`QTranslator`) to cover QGC v5.0.8 native toolbar/menu strings without modifying `upstream/`.
+- **Domestic Online Map (AMap China)**: Configured `CustomURL` default to AMap Chinese vector street map, added one-click switching among Local ENU 2D grid, AMap Street (`style=8`), AMap Satellite (`style=6`), and AMap Road (`style=7`) with automatic tile-cache reset and China viewport locking.
+- **Bridge QoS & Unified `./start.sh` / `./stop.sh`**: Fixed `/sky_sentinel/navigation/map_slice` subscriber durability mismatch (`VOLATILE`) in `qgc_ros2_bridge`; upgraded root `./start.sh` and `./stop.sh` to transparently launch and cleanly stop Web GCS, PX4 SITL simulation, QGC ROS 2 bridge, video bridge, Gazebo 3D (`gzclient`), RViz2, and host `SkySentinelGCS`.
+- **Illustrated User Guide**: Added [`docs/guides/SkySentinel_GCS_User_Guide.md`](docs/guides/SkySentinel_GCS_User_Guide.md) with live screenshots covering desktop QGC, domestic AMap, Web GCS, and RViz2.
+
 ## QGC Desktop Ground Control Station (`apps/qgc_gcs/`, 2026-12-25)
 
 - **Standalone QGC v5.0.8 Desktop GCS**: Added `apps/qgc_gcs/` completely decoupled from `apps/ground_station/` (Web GCS), adapting to existing SkySentinel ROS 2 interfaces (`sky_sentinel_msgs`) via a cross-container loopback IPC (`skysentinel.qgc.ipc.v1`, TCP `127.0.0.1:19450` NDJSON) and RTP H.264 video bridge (`udp://127.0.0.1:5600`).

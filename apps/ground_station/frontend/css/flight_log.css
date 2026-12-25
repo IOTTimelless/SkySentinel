@@ -1,23 +1,11 @@
-/* Native PX4 ULog flight analysis workspace */
-.flight-log-page { display:grid; grid-template-columns:minmax(230px,.8fr) minmax(480px,2fr) minmax(250px,.9fr); gap:12px; padding:14px; min-height:calc(100vh - 120px); }
-.flight-log-library,.flight-log-center,.flight-log-fields { min-width:0; }
-.flight-log-center { display:flex; flex-direction:column; gap:12px; }
-.flight-log-tools { display:grid; gap:8px; padding:10px; }
-.flight-log-tools .input { width:100%; box-sizing:border-box; }
-.flight-log-row { display:flex; flex-direction:column; gap:4px; width:100%; text-align:left; padding:10px; margin-bottom:6px; border:1px solid var(--border); background:transparent; color:inherit; border-radius:6px; cursor:pointer; }
-.flight-log-row:hover,.flight-log-row.active { border-color:var(--accent); background:rgba(88,213,255,.08); }
-.flight-log-row span { color:var(--text-dim); font-size:11px; }
-.flight-log-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; padding:12px 14px; }
-.flight-log-metrics span { padding:9px; border:1px solid var(--border); border-radius:5px; color:var(--text-dim); font-size:11px; overflow:hidden; }
-.flight-log-metrics b { display:block; margin-top:4px; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.flight-log-chart-panel { min-height:300px; }
-.flight-log-chart-host { padding:12px; min-height:250px; }
-.flight-log-chart { width:100%; height:auto; min-height:230px; background:#0b111a; border:1px solid var(--border); }
-.flight-log-chart line { stroke:#4b6075; stroke-width:1; }
-.flight-log-chart polyline { fill:none; stroke:#55d6ff; stroke-width:2; vector-effect:non-scaling-stroke; }
-.flight-log-chart text { fill:#9fb3c8; font:12px monospace; }
-.flight-log-stats { padding-top:8px; color:var(--text-dim); font:12px monospace; }
-.flight-log-field { display:block; padding:4px 0; color:var(--text-muted); font:12px monospace; overflow-wrap:anywhere; }
-.flight-log-fields .panel-body { max-height:72vh; overflow:auto; }
-@media (max-width:1200px) { .flight-log-page { grid-template-columns:220px minmax(420px,1fr); } .flight-log-fields { grid-column:1 / -1; } .flight-log-fields .panel-body { max-height:260px; } }
-@media (max-width:800px) { .flight-log-page { grid-template-columns:1fr; } .flight-log-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+:root { --fl-bg:#0b1120; --fl-panel:#111827; --fl-border:#263449; --fl-text:#e7edf5; --fl-muted:#94a3b8; --fl-accent:#38bdf8; }
+.flight-workbench{display:grid;grid-template-columns:268px minmax(540px,1fr) 310px;min-height:calc(100vh - 100px);background:var(--fl-bg);border:1px solid var(--fl-border);color:var(--fl-text)}
+.log-rail,.channel-rail{min-width:0;background:#0e1727}.analysis-main{min-width:0;background:var(--fl-bg)}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-bottom:1px solid var(--fl-border)}.panel-head h2,.panel-head h3{margin:0;font-size:14px}.eyebrow{color:var(--fl-accent);font:600 10px/1.2 ui-monospace,monospace;letter-spacing:.08em}.muted{color:var(--fl-muted)}
+.flight-log-tools{display:grid;gap:8px;padding:12px;border-bottom:1px solid var(--fl-border)}.flight-log-tools .input,.channel-rail .input{width:100%;box-sizing:border-box;background:#0b1322;color:var(--fl-text);border:1px solid var(--fl-border);margin:0}.panel-body{padding:10px;overflow:auto}.log-list{max-height:calc(100vh - 210px)}
+.flight-log-row{display:flex;flex-direction:column;gap:4px;width:100%;text-align:left;padding:9px 10px;margin-bottom:5px;border:1px solid transparent;background:transparent;color:inherit;border-radius:5px;cursor:pointer}.flight-log-row:hover,.flight-log-row.active{border-color:var(--fl-accent);background:rgba(56,189,248,.08)}.flight-log-row span{color:var(--fl-muted);font-size:11px}.flight-log-row small{color:#64748b;font:10px ui-monospace,monospace}
+.analysis-head{display:flex;justify-content:space-between;gap:16px;padding:18px 22px;border-bottom:1px solid var(--fl-border)}.analysis-head h1{margin:4px 0;font-size:20px}.head-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.overview-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--fl-border)}.flight-log-metrics span{display:block;background:#101b2c;padding:10px;color:var(--fl-muted);font-size:10px}.flight-log-metrics b{display:block;margin-top:4px;color:var(--fl-text);font:600 14px ui-monospace,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.preset-tabs{display:flex;align-items:center;gap:6px;padding:10px 22px;border-bottom:1px solid var(--fl-border);overflow:auto}.preset-tab{white-space:nowrap;background:transparent;color:var(--fl-muted);border:1px solid transparent;padding:7px 12px;border-radius:5px;cursor:pointer}.preset-tab:hover,.preset-tab.is-active{color:var(--fl-accent);border-color:var(--fl-accent);background:#10253a}
+.chart-panel{margin:15px 22px;border:1px solid var(--fl-border);background:#101a2a;min-height:430px}.chart-host{min-height:360px;padding:12px}.chart-toolbar{display:flex;flex-wrap:wrap;gap:12px;padding:6px 4px 10px;color:#b7c6d6;font:11px ui-monospace,monospace}.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}.chart-loading,.chart-empty{padding:100px 20px;text-align:center;color:var(--fl-muted)}.spinner{display:inline-block;width:14px;height:14px;border:2px solid #334155;border-top-color:var(--fl-accent);border-radius:50%;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}.flight-chart{width:100%;height:auto;min-height:320px;background:#0d1625;border:1px solid var(--fl-border)}.chart-grid{stroke:var(--fl-border);stroke-width:1}.chart-line{fill:none;stroke-width:1.7;vector-effect:non-scaling-stroke}.flight-chart text{fill:var(--fl-muted);font:11px ui-monospace,monospace}.chart-status{padding-top:8px;color:var(--fl-muted);font:11px ui-monospace,monospace}
+.timeline{display:flex;align-items:center;gap:10px;padding:10px 22px;color:var(--fl-muted);font-size:11px}.timeline input{flex:1;accent-color:var(--fl-accent)}.flight-log-field{display:flex;align-items:flex-start;gap:5px;padding:6px;color:#b7c6d6;font:10px ui-monospace,monospace;overflow-wrap:anywhere}.flight-log-field:hover{background:#142238}.flight-log-field input{flex:0 0 auto;accent-color:var(--fl-accent)}.channel-rail .panel-body{max-height:calc(100vh - 170px)}.empty{padding:30px;text-align:center;color:var(--fl-muted)}
+@media(max-width:1200px){.flight-workbench{grid-template-columns:220px minmax(420px,1fr)}.channel-rail{grid-column:1/-1}.channel-rail .panel-body{max-height:250px}}@media(max-width:800px){.flight-workbench{grid-template-columns:1fr}.analysis-head{display:block}.head-actions{margin-top:10px}.chart-panel{margin:10px}.overview-metrics{grid-template-columns:repeat(2,1fr)}}

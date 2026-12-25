@@ -269,14 +269,16 @@ class UnifiedPathTracker:
         target_wp = req.waypoints[self.waypoint_index]
         is_last = self.waypoint_index >= len(req.waypoints) - 1
 
-        # Limit setpoint lead ahead of measured position so PX4 never sees huge step errors.
+        # Limit setpoint lead ahead of measured position so PX4 never sees huge step errors,
+        # while scaling with requested cruise speed so higher-speed exploration paths are not throttled.
+        effective_lead = max(self.max_lead_distance_m, min(1.25, req.max_speed_mps * 0.85))
         lead_dist = math.sqrt(
             (self._cmd_pose[0] - current_pose_world[0]) ** 2
             + (self._cmd_pose[1] - current_pose_world[1]) ** 2
             + (self._cmd_pose[2] - current_pose_world[2]) ** 2
         )
         cx, cy, cz, cyaw = self._cmd_pose
-        if lead_dist <= self.max_lead_distance_m and dt > 0.0:
+        if lead_dist <= effective_lead and dt > 0.0:
             dx = target_wp[0] - cx
             dy = target_wp[1] - cy
             dz = target_wp[2] - cz
@@ -315,9 +317,9 @@ class UnifiedPathTracker:
             + (self._cmd_pose[2] - target_wp[2]) ** 2
         )
         if not is_last:
-            # Advance intermediate waypoint when both reference and measured drone are within pass-through radius.
-            pass_tol = max(0.30, req.position_tolerance_m * 1.5)
-            if cmd_to_wp <= 0.05 and dist_wp <= pass_tol:
+            # Advance intermediate waypoint smoothly without braking when within pass-through radius.
+            pass_tol = max(0.35, req.position_tolerance_m * 1.8)
+            if (cmd_to_wp <= 0.15 and dist_wp <= pass_tol) or dist_wp <= max(0.30, req.position_tolerance_m):
                 self.waypoint_index += 1
             return TrackerTickResult(
                 setpoint_world=self._cmd_pose,

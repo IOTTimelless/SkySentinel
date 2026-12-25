@@ -1,6 +1,7 @@
 <RCC>
     <qresource prefix="/Custom/qml">
         <file alias="SkySentinelTheme.qml">res/SkySentinelTheme.qml</file>
+        <file alias="SkyButton.qml">res/SkyButton.qml</file>
         <file alias="TopSafetyBar.qml">res/TopSafetyBar.qml</file>
         <file alias="PipVideoOverlay.qml">res/PipVideoOverlay.qml</file>
         <file alias="RightMissionDrawer.qml">res/RightMissionDrawer.qml</file>

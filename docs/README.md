@@ -12,6 +12,7 @@
 
 ## 2. 使用与接口指南
 
+- [桌面端与 Web 地面站完整使用指南（全中文 + 国内地图 + 图文教程）](guides/SkySentinel_GCS_User_Guide.md)
 - [快速构建与启动指南](guides/quickstart.md)
 - [ROS 2 契约接口说明](interfaces/ros2_interfaces.md)
 - [地面站 REST / SSE 接口](interfaces/ground_station_api.md)

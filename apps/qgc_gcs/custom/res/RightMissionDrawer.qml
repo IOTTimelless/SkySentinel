@@ -10,8 +10,9 @@ Rectangle {
     required property var safetyController
     required property var theme
     property bool collapsed: false
+    property string lastExportNotice: ""
 
-    implicitWidth: collapsed ? 36 : 340
+    implicitWidth: collapsed ? 36 : 350
     color: theme.bgPanel
     border.color: theme.borderSubtle
     border.width: 1
@@ -21,33 +22,78 @@ Rectangle {
         anchors.margins: 8
         spacing: 8
 
-        // Header + Collapse Toggle
+        // 标题与折叠按钮
         RowLayout {
             Layout.fillWidth: true
-            Button {
+            SkyButton {
                 text: root.collapsed ? "◀" : "▶"
                 implicitWidth: 26
                 implicitHeight: 26
+                leftPadding: 4
+                rightPadding: 4
                 onClicked: root.collapsed = !root.collapsed
             }
             Label {
                 visible: !root.collapsed
-                text: "CORRIDOR OPERATIONS"
+                text: "工业管廊作业面板"
                 color: theme.accentCyan
                 font.bold: true
-                font.pixelSize: 12
+                font.pixelSize: 13
                 Layout.fillWidth: true
             }
         }
 
-        // Tab Bar
+        // 页签切换栏
         TabBar {
             id: tabBar
             visible: !root.collapsed
             Layout.fillWidth: true
-            TabButton { text: "巡检" }
-            TabButton { text: "探索" }
-            TabButton { text: "复核 (" + (archiveStore ? archiveStore.anomalyCount : 0) + ")" }
+            background: Rectangle { color: "#0F172A"; radius: 4 }
+            TabButton {
+                text: "自动巡检"
+                contentItem: Label {
+                    text: parent.text
+                    color: parent.checked ? "#FFFFFF" : "#94A3B8"
+                    font.pixelSize: 11
+                    font.bold: parent.checked
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
+                background: Rectangle {
+                    radius: 4
+                    color: parent.checked ? "#0284C7" : "transparent"
+                }
+            }
+            TabButton {
+                text: "自主探索"
+                contentItem: Label {
+                    text: parent.text
+                    color: parent.checked ? "#FFFFFF" : "#94A3B8"
+                    font.pixelSize: 11
+                    font.bold: parent.checked
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
+                background: Rectangle {
+                    radius: 4
+                    color: parent.checked ? "#0284C7" : "transparent"
+                }
+            }
+            TabButton {
+                text: "异常复核(" + (archiveStore ? archiveStore.anomalyCount : 0) + ")"
+                contentItem: Label {
+                    text: parent.text
+                    color: parent.checked ? "#FFFFFF" : "#94A3B8"
+                    font.pixelSize: 11
+                    font.bold: parent.checked
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
+                background: Rectangle {
+                    radius: 4
+                    color: parent.checked ? "#0284C7" : "transparent"
+                }
+            }
         }
 
         StackLayout {
@@ -56,25 +102,27 @@ Rectangle {
             Layout.fillHeight: true
             currentIndex: tabBar.currentIndex
 
-            // Tab 0: Inspection Mission Queue
+            // 页签 0：自动巡检任务队列
             ColumnLayout {
                 spacing: 6
 
                 Label {
                     text: missionModel
-                          ? ("Mission: " + (missionModel.missionId || "N/A") + " [" + missionModel.missionState + "]")
-                          : "Mission: N/A"
+                          ? ("当前任务：" + (missionModel.missionId || "暂无任务") + " [" + theme.missionStateLabel(missionModel.missionState) + "]")
+                          : "当前任务：暂无"
                     color: theme.textPrimary
                     font.bold: true
                     font.pixelSize: 11
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
                 }
 
                 Label {
                     text: missionModel
-                          ? ("Done " + missionModel.completedDevices + "/" + missionModel.totalDevices
-                             + " | Abn: " + missionModel.abnormalDevices
-                             + " | Fail: " + missionModel.failedDevices)
-                          : "N/A"
+                          ? ("已完成 " + missionModel.completedDevices + "/" + missionModel.totalDevices
+                             + " | 异常：" + missionModel.abnormalDevices
+                             + " | 失败：" + missionModel.failedDevices)
+                          : "暂无统计数据"
                     color: theme.textSecondary
                     font.pixelSize: 10
                 }
@@ -82,26 +130,27 @@ Rectangle {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 4
-                    Button {
-                        text: "Start"
+                    SkyButton {
+                        text: "开始"
+                        highlighted: true
                         Layout.fillWidth: true
                         enabled: safetyController ? safetyController.canSendWriteControl : false
                         onClicked: if (missionModel) missionModel.startMission("corridor_mission")
                     }
-                    Button {
-                        text: "Pause"
+                    SkyButton {
+                        text: "暂停"
                         Layout.fillWidth: true
                         enabled: safetyController ? safetyController.canSendWriteControl : false
                         onClicked: if (missionModel) missionModel.pauseMission()
                     }
-                    Button {
-                        text: "Resume"
+                    SkyButton {
+                        text: "继续"
                         Layout.fillWidth: true
                         enabled: safetyController ? safetyController.canSendWriteControl : false
                         onClicked: if (missionModel) missionModel.resumeMission()
                     }
-                    Button {
-                        text: "Cancel"
+                    SkyButton {
+                        text: "取消"
                         Layout.fillWidth: true
                         enabled: safetyController ? safetyController.canSendWriteControl : false
                         onClicked: if (missionModel) missionModel.cancelMission()
@@ -116,7 +165,7 @@ Rectangle {
                     model: missionModel
                     delegate: Rectangle {
                         width: ListView.view.width
-                        height: 46
+                        height: 48
                         radius: 4
                         color: theme.bgCard
                         border.color: diagnosticStatus === "ANOMALY_SUSPECTED" ? theme.statusDanger : theme.borderSubtle
@@ -128,20 +177,22 @@ Rectangle {
                             RowLayout {
                                 Layout.fillWidth: true
                                 Label {
-                                    text: deviceId + " (" + deviceType + ")"
+                                    text: deviceId + "（" + theme.deviceTypeLabel(deviceType) + "）"
                                     color: theme.textPrimary
                                     font.bold: true
                                     font.pixelSize: 11
+                                    elide: Text.ElideRight
                                     Layout.fillWidth: true
                                 }
                                 Label {
-                                    text: lifecycleState
+                                    text: theme.lifecycleStateLabel(lifecycleState)
                                     color: theme.accentCyan
                                     font.pixelSize: 10
                                 }
                             }
                             Label {
-                                text: diagnosticStatus + (anomalyType !== "NONE" ? (" | " + anomalyType) : "")
+                                text: theme.diagnosticStatusLabel(diagnosticStatus)
+                                      + (anomalyType !== "NONE" ? (" | " + theme.anomalyTypeLabel(anomalyType)) : "")
                                 color: diagnosticStatus === "ANOMALY_SUSPECTED" ? theme.statusDanger : theme.textSecondary
                                 font.pixelSize: 10
                             }
@@ -150,41 +201,44 @@ Rectangle {
                 }
             }
 
-            // Tab 1: Mode A Exploration & Handover
+            // 页签 1：Mode A 自主探索与地图交接
             ColumnLayout {
                 spacing: 8
 
                 Label {
                     text: explorationModel
-                          ? ("Mode A State: " + explorationModel.explorationState)
-                          : "Mode A: N/A"
+                          ? ("探索状态：" + theme.explorationStateLabel(explorationModel.explorationState))
+                          : "探索状态：未连接"
                     color: theme.textPrimary
                     font.bold: true
+                    font.pixelSize: 12
                 }
                 Label {
                     text: explorationModel
-                          ? ("Coverage: " + explorationModel.coveragePercent.toFixed(1) + "% | Frontiers: " + explorationModel.frontierCount)
-                          : "N/A"
+                          ? ("覆盖率：" + explorationModel.coveragePercent.toFixed(1) + "% | 前沿点：" + explorationModel.frontierCount + " 个")
+                          : "暂无探索统计"
                     color: theme.textSecondary
                     font.pixelSize: 11
                 }
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Button {
-                        text: "Start Exp"
+                    spacing: 4
+                    SkyButton {
+                        text: "开始探索"
+                        highlighted: true
                         Layout.fillWidth: true
                         enabled: safetyController ? safetyController.canSendWriteControl : false
                         onClicked: if (explorationModel) explorationModel.startExploration()
                     }
-                    Button {
-                        text: "Cancel"
+                    SkyButton {
+                        text: "取消"
                         Layout.fillWidth: true
                         enabled: safetyController ? safetyController.canSendWriteControl : false
                         onClicked: if (explorationModel) explorationModel.cancelExploration()
                     }
-                    Button {
-                        text: "Release"
+                    SkyButton {
+                        text: "释放控权"
                         Layout.fillWidth: true
                         enabled: safetyController ? safetyController.canSendWriteControl : false
                         onClicked: if (explorationModel) explorationModel.releaseExploration()
@@ -195,24 +249,24 @@ Rectangle {
 
                 Label {
                     text: explorationModel
-                          ? ("Handover: " + explorationModel.handoverState
-                             + "\nZone: " + (explorationModel.handoverZone || "N/A")
-                             + " | Map: " + (explorationModel.handoverMapVersion || "N/A")
-                             + "\nClearance: " + explorationModel.handoverMinClearanceM.toFixed(2) + " m")
-                          : "Handover: N/A"
+                          ? ("交接状态：" + theme.handoverStateLabel(explorationModel.handoverState)
+                             + "\n作业区域：" + (explorationModel.handoverZone || "未指定")
+                             + " | 地图版本：" + (explorationModel.handoverMapVersion || "无")
+                             + "\n最小安全净空：" + explorationModel.handoverMinClearanceM.toFixed(2) + " 米")
+                          : "交接状态：暂无数据"
                     color: theme.textPrimary
                     font.pixelSize: 11
                 }
 
-                Button {
-                    text: "Save Map Snapshot"
+                SkyButton {
+                    text: "保存版本化地图快照"
                     Layout.fillWidth: true
                     onClicked: if (explorationModel) explorationModel.saveSnapshot()
                 }
 
                 Label {
                     visible: explorationModel && explorationModel.lastSnapshotSha256.length > 0
-                    text: explorationModel ? ("SHA256: " + explorationModel.lastSnapshotSha256.slice(0, 16) + "...") : ""
+                    text: explorationModel ? ("快照校验码：" + explorationModel.lastSnapshotSha256.slice(0, 16) + "...") : ""
                     color: theme.statusOk
                     font.family: "Monospace"
                     font.pixelSize: 10
@@ -221,17 +275,41 @@ Rectangle {
                 Item { Layout.fillHeight: true }
             }
 
-            // Tab 2: Perception Archive & Anomaly Review
+            // 页签 2：本地感知档案与异常复核
             ColumnLayout {
                 spacing: 6
 
+                RowLayout {
+                    Layout.fillWidth: true
+                    Label {
+                        text: archiveStore
+                              ? ("已归档：" + archiveStore.totalRecordCount + " 条 | 疑似异常：" + archiveStore.anomalyCount + " 条")
+                              : "感知档案：未就绪"
+                        color: theme.textPrimary
+                        font.bold: true
+                        font.pixelSize: 11
+                        Layout.fillWidth: true
+                    }
+                    SkyButton {
+                        text: "导出报告"
+                        implicitHeight: 24
+                        enabled: archiveStore && archiveStore.totalRecordCount > 0
+                        onClicked: {
+                            if (!archiveStore) return
+                            var outPath = "/tmp/skysentinel_qgc_inspection_report.html"
+                            var ok = archiveStore.exportHtmlReport(outPath)
+                            root.lastExportNotice = ok ? ("已导出：" + outPath) : "报告导出失败"
+                        }
+                    }
+                }
+
                 Label {
-                    text: archiveStore
-                          ? ("Archived: " + archiveStore.totalRecordCount + " | Anomalies: " + archiveStore.anomalyCount)
-                          : "Archive: N/A"
-                    color: theme.textPrimary
-                    font.bold: true
-                    font.pixelSize: 11
+                    visible: root.lastExportNotice.length > 0
+                    text: root.lastExportNotice
+                    color: theme.statusOk
+                    font.pixelSize: 10
+                    elide: Text.ElideMiddle
+                    Layout.fillWidth: true
                 }
 
                 ListView {
@@ -242,7 +320,7 @@ Rectangle {
                     model: archiveStore ? archiveStore.recentRecords : []
                     delegate: Rectangle {
                         width: ListView.view.width
-                        height: 68
+                        height: 70
                         radius: 4
                         color: theme.bgCard
                         border.color: modelData.diagnostic_status === "ANOMALY_SUSPECTED" ? theme.statusDanger : theme.borderSubtle
@@ -250,9 +328,10 @@ Rectangle {
                         ColumnLayout {
                             anchors.fill: parent
                             anchors.margins: 6
-                            spacing: 2
+                            spacing: 3
                             Label {
-                                text: modelData.device_id + " | " + modelData.anomaly_type + " (" + modelData.review_status + ")"
+                                text: modelData.device_id + " | " + theme.anomalyTypeLabel(modelData.anomaly_type)
+                                      + "（" + theme.reviewStatusLabel(modelData.review_status) + "）"
                                 color: theme.textPrimary
                                 font.pixelSize: 10
                                 font.bold: true
@@ -261,20 +340,20 @@ Rectangle {
                             }
                             RowLayout {
                                 spacing: 4
-                                Button {
-                                    text: "Confirm"
-                                    implicitHeight: 22
-                                    onClicked: archiveStore.updateReviewStatus(modelData.inspection_id, "CONFIRMED_ANOMALY", "HUD confirmed")
+                                SkyButton {
+                                    text: "确认异常"
+                                    implicitHeight: 24
+                                    onClicked: archiveStore.updateReviewStatus(modelData.inspection_id, "CONFIRMED_ANOMALY", "地面站人工确认异常")
                                 }
-                                Button {
-                                    text: "False+"
-                                    implicitHeight: 22
-                                    onClicked: archiveStore.updateReviewStatus(modelData.inspection_id, "FALSE_POSITIVE", "HUD dismissed")
+                                SkyButton {
+                                    text: "误报忽略"
+                                    implicitHeight: 24
+                                    onClicked: archiveStore.updateReviewStatus(modelData.inspection_id, "FALSE_POSITIVE", "地面站标记误报")
                                 }
-                                Button {
-                                    text: "Re-inspect"
-                                    implicitHeight: 22
-                                    onClicked: archiveStore.updateReviewStatus(modelData.inspection_id, "NEEDS_REINSPECTION", "HUD flagged")
+                                SkyButton {
+                                    text: "申请复检"
+                                    implicitHeight: 24
+                                    onClicked: archiveStore.updateReviewStatus(modelData.inspection_id, "NEEDS_REINSPECTION", "地面站申请复检")
                                 }
                             }
                         }

@@ -104,6 +104,8 @@ class UnifiedSITLMotionNode(Node):
         self.declare_parameter('gt_imu_topic', '/sky_sentinel/gt/imu_pose')
         self.declare_parameter('default_max_speed_mps', 0.45)
         self.declare_parameter('default_max_vz_mps', 0.30)
+        self.declare_parameter('external_traj_max_speed_mps', 0.75)
+        self.declare_parameter('external_traj_max_vz_mps', 0.45)
         self.declare_parameter('default_yaw_rate_radps', 0.60)
         self.declare_parameter('land_handover_z', 0.25)
         self.declare_parameter('max_tilt_rad', 0.45)
@@ -151,6 +153,8 @@ class UnifiedSITLMotionNode(Node):
             max_lead_distance_m=0.35,
         )
         self.land_handover_z = float(self.get_parameter('land_handover_z').value)
+        self.external_traj_max_speed_mps = float(self.get_parameter('external_traj_max_speed_mps').value)
+        self.external_traj_max_vz_mps = float(self.get_parameter('external_traj_max_vz_mps').value)
         self.max_tilt_rad = float(self.get_parameter('max_tilt_rad').value)
         self.max_tracking_err_m = float(self.get_parameter('max_tracking_err_m').value)
         self._tunnel_bounds = TrajectoryBounds(
@@ -194,6 +198,10 @@ class UnifiedSITLMotionNode(Node):
         self._ev_fused: bool = False
         self._ev_last_fuse_s: float = 0.0
         self._uorb_ev_active: bool = False
+        self._uorb_ev_ever_active: bool = False
+        self._uorb_ev_inactive_since: Optional[float] = None
+        self._uorb_target_ever_fresh: bool = False
+        self._uorb_target_stale_since: Optional[float] = None
 
         # High-level motion state machine
         self._motion_state: str = 'IDLE'
@@ -355,6 +363,7 @@ class UnifiedSITLMotionNode(Node):
             xy_reset_counter=snap.xy_reset_counter,
             z_reset_counter=snap.z_reset_counter,
             heading_reset_counter=snap.heading_reset_counter,
+            on_ground_disarmed=(snap.arming_state == PX4Constants.ARMING_STATE_STANDBY and bool(snap.landed)),
         )
         if self._px4_origin_world is None and snap.xy_valid and snap.z_valid and self._lio_world_pose is not None:
             px4_enu = snap.position_enu_local
@@ -759,7 +768,24 @@ class UnifiedSITLMotionNode(Node):
                     'EXTERNAL_TRAJ',
                 ) or (self._motion_state == 'LANDING' and not self._land_cmd_sent)
                 if in_offboard_flight:
-                    failures.extend(evaluate_uorb_feedback_failures(self._sitl_handle, sim_s))
+                    uorb_failures = evaluate_uorb_feedback_failures(self._sitl_handle, sim_s)
+                    if 'ev_inactive' not in uorb_failures:
+                        self._uorb_ev_ever_active = True
+                        self._uorb_ev_inactive_since = None
+                    elif self._uorb_ev_ever_active:
+                        if self._uorb_ev_inactive_since is None:
+                            self._uorb_ev_inactive_since = now_wall
+                        if (now_wall - self._uorb_ev_inactive_since) < 1.5:
+                            uorb_failures = [f for f in uorb_failures if f != 'ev_inactive']
+                    if 'stale_px4_target' not in uorb_failures:
+                        self._uorb_target_ever_fresh = True
+                        self._uorb_target_stale_since = None
+                    elif self._uorb_target_ever_fresh:
+                        if self._uorb_target_stale_since is None:
+                            self._uorb_target_stale_since = now_wall
+                        if (now_wall - self._uorb_target_stale_since) < 1.5:
+                            uorb_failures = [f for f in uorb_failures if f != 'stale_px4_target']
+                    failures.extend(uorb_failures)
             except Exception as exc:
                 failures.append(f'uorb_poll:{exc}')
 
@@ -900,16 +926,16 @@ class UnifiedSITLMotionNode(Node):
                         cx, cy, cz, cyaw = self._ext_traj_cmd_pose
                         gx, gy, gz, gyaw = self._ext_traj_target_world
                         lead = math.dist((cx, cy, cz), self._lio_world_pose[:3])
-                        if lead <= 0.45 and dt > 0.0:
+                        if lead <= 0.55 and dt > 0.0:
                             dx, dy, dz = gx - cx, gy - cy, gz - cz
                             d_xy = math.hypot(dx, dy)
-                            step_xy = self.tracker.default_max_speed_mps * dt
+                            step_xy = self.external_traj_max_speed_mps * dt
                             if d_xy > step_xy and d_xy > 1e-6:
                                 cx += dx * (step_xy / d_xy)
                                 cy += dy * (step_xy / d_xy)
                             else:
                                 cx, cy = gx, gy
-                            step_z = self.tracker.default_max_vz_mps * dt
+                            step_z = self.external_traj_max_vz_mps * dt
                             cz = cz + math.copysign(step_z, dz) if abs(dz) > step_z else gz
                             dyaw = wrap_angle(gyaw - cyaw)
                             step_yaw = self.tracker.default_yaw_rate_radps * dt

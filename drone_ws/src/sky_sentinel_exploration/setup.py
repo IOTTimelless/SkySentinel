@@ -23,6 +23,7 @@ setup(
     entry_points={
         "console_scripts": [
             "exploration_supervisor = sky_sentinel_exploration.ros_interface.exploration_supervisor:main",
+            "native_explorer_node = sky_sentinel_exploration.ros_interface.native_explorer_node:main",
         ],
     },
 )

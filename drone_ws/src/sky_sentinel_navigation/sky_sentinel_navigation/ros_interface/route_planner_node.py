@@ -86,24 +86,31 @@ class RoutePlannerNode(Node):
                 raise ValueError("map_bt_path must point to a readable OctoMap .bt snapshot")
             self.bind_map(MissionNavigator(Path(path)))
 
-    def bind_map(self, navigator):
+    def update_map_views(self, vol, origin_world):
+        """Publish OccupancyGrid slice and tri-state layer views without binding a planner."""
+        def _cam_to_world(pt):
+            return (
+                float(pt[0]) + float(origin_world[0]),
+                float(pt[1]) + float(origin_world[1]),
+                float(pt[2]) + float(origin_world[2]),
+            )
+
         # Default slice matches the active flight layer (nearest certified HEIGHT).
         height = min(HEIGHTS, key=lambda h: abs(h - self.default_slice_height_m))
-        grid = next(layers_to_occupancy_grids(navigator.volume, heights=(height,)))
+        grid = next(layers_to_occupancy_grids(vol, heights=(height,)))
         position = grid.info.origin.position
-        position.x, position.y, position.z = navigator.cam_to_world((position.x, position.y, height))
+        position.x, position.y, position.z = _cam_to_world((position.x, position.y, height))
         grid.header.frame_id = "world"
-        self.map_slice = NavigationMapSlice(map_version=navigator.volume.version_id, grid=grid)
+        self.map_slice = NavigationMapSlice(map_version=vol.version_id, grid=grid)
 
         # Publish all certified height layers compressed with zlib+base64 so the GCS
         # renders the exact tri-state (UNKNOWN / FREE / OCCUPIED) safety semantics
         # at the user's target altitude without altering NavigationMapSlice.msg.
         layers = []
-        vol = navigator.volume
         for z_cam, values, res, origin_xy, _frame in vol.slice_arrays(
             edge_margin=STEP / 2, heights=HEIGHTS
         ):
-            wx, wy, wz = navigator.cam_to_world((origin_xy[0], origin_xy[1], z_cam))
+            wx, wy, wz = _cam_to_world((origin_xy[0], origin_xy[1], z_cam))
             compressed = base64.b64encode(zlib.compress(values.tobytes(), level=6)).decode("ascii")
             layers.append({
                 "z_cam": float(z_cam),
@@ -114,8 +121,8 @@ class RoutePlannerNode(Node):
                 "unknown_cells": int(np.sum(values == -1)),
             })
         nz, ny, nx = vol.cells.shape
-        x0, y0, z0 = navigator.cam_to_world(tuple(float(v) for v in vol.origin))
-        x1, y1, z1 = navigator.cam_to_world((
+        x0, y0, z0 = _cam_to_world(tuple(float(v) for v in vol.origin))
+        x1, y1, z1 = _cam_to_world((
             float(vol.origin[0]) + nx * float(vol.res),
             float(vol.origin[1]) + ny * float(vol.res),
             float(vol.origin[2]) + nz * float(vol.res),
@@ -127,20 +134,23 @@ class RoutePlannerNode(Node):
             "width": int(nx),
             "height": int(ny),
             "origin_world": [round(x0, 4), round(y0, 4), round(z0, 4)],
-            "world_anchor": [round(float(v), 4) for v in navigator.origin],
+            "world_anchor": [round(float(v), 4) for v in origin_world],
             "bounds_world": {
                 "x_min": round(x0, 4), "x_max": round(x1, 4),
                 "y_min": round(y0, 4), "y_max": round(y1, 4),
-                "z_min_slice": round(navigator.cam_to_world((0, 0, HEIGHTS[0]))[2], 4),
-                "z_max_slice": round(navigator.cam_to_world((0, 0, HEIGHTS[-1]))[2], 4),
+                "z_min_slice": round(_cam_to_world((0, 0, HEIGHTS[0]))[2], 4),
+                "z_max_slice": round(_cam_to_world((0, 0, HEIGHTS[-1]))[2], 4),
             },
             "robot_radius_m": float(RADIUS),
-            "default_z_world": round(navigator.cam_to_world((0, 0, height))[2], 4),
+            "default_z_world": round(_cam_to_world((0, 0, height))[2], 4),
             "encoding": "zlib+base64:int8",
             "layers": layers,
         }, ensure_ascii=False)
-        self.navigator = navigator
         self.map_layers_pub.publish(String(data=self.map_layers_payload))
+
+    def bind_map(self, navigator):
+        self.update_map_views(navigator.volume, navigator.origin)
+        self.navigator = navigator
 
     def publish_map_slice(self):
         if self.map_slice is not None:
@@ -187,7 +197,7 @@ class RoutePlannerNode(Node):
             self.handover_status["handover_pending"] = True
             self.handover_status["last_probe_error"] = "waiting for final exploration counters"
             return
-        self.handover_deadline = time.monotonic() + 18.0
+        self.handover_deadline = time.monotonic() + 35.0
         if report.get("handover_pending"):
             self.set_handover_status("PROBING", "looking for a certified handover pose along Mode A trajectory")
         else:
@@ -227,14 +237,22 @@ class RoutePlannerNode(Node):
             # Back off after a failed snapshot so octomap_server is not saturated at 5 Hz.
             self.next_probe_time = time.monotonic() + 1.0
             return
+        if len(np.unique(volume.cells)) == 3:
+            # Keep the latest tri-state map visible in the GCS even while PROBING or if handover fails.
+            # This does not bind self.navigator, so planning remains gated on handover READY.
+            self.update_map_views(volume, origin)
+            self.publish_map_slice()
         pose = self.motion_pose(trajectory_publishers=1, state="EXTERNAL_TRAJ")
         if pose is None:
-            self.next_probe_time = time.monotonic() + 0.5
+            self.next_probe_time = time.monotonic() + 0.2
             return
         clearance = volume.clearance(tuple(p - o for p, o in zip(pose, origin)))
         self.handover_status.update(probe_clearance_m=clearance, probe_world=pose)
+        best = self.handover_status.get("best_probe_clearance_m")
+        if best is None or clearance > best:
+            self.handover_status.update(best_probe_clearance_m=clearance, best_probe_world=pose)
         if clearance <= MIN_PROBE_CLEARANCE_M or not self.exploration_client.service_is_ready():
-            self.next_probe_time = time.monotonic() + 0.5
+            self.next_probe_time = time.monotonic() + 0.2
             return
         self.release_request = self.exploration_client.call_async(ExplorationCommand.Request(command="RELEASE"))
         self.set_handover_status("RELEASING", "requesting Mode A hold at certified clearance")

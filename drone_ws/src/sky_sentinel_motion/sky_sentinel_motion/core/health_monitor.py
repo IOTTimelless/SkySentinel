@@ -107,9 +107,12 @@ class HealthMonitor:
         self._px4_z_valid: bool = False
         self._px4_dead_reckoning: bool = False
         self._px4_ev_fused: bool = False
+        self._px4_ev_ever_fused: bool = False
+        self._px4_ev_lost_since_wall_s: Optional[float] = None
         self._px4_pos_finite: bool = False
         self._px4_prev_resets: Optional[tuple[int, int, int]] = None
         self._px4_reset_detected: bool = False
+        self._px4_ground_phase_over: bool = False
         self._px4_local_wall_rx: deque[float] = deque(maxlen=self.config.rate_window_size)
 
         # Control source uniqueness monitoring
@@ -257,6 +260,7 @@ class HealthMonitor:
         z_reset_counter: int,
         heading_reset_counter: int,
         ev_fused: Optional[bool] = None,
+        on_ground_disarmed: bool = False,
     ) -> None:
         self._px4_local_last_sim_s = float(sim_time_s)
         self._px4_local_last_wall_s = float(wall_time_s)
@@ -265,10 +269,22 @@ class HealthMonitor:
         self._px4_dead_reckoning = bool(dead_reckoning)
         self._px4_pos_finite = all(math.isfinite(float(v)) for v in position_ned)
         self._px4_ev_fused = bool(ev_fused) if ev_fused is not None else (self._px4_xy_valid and not self._px4_dead_reckoning)
+        if (not self._px4_dead_reckoning) and self._px4_ev_fused:
+            self._px4_ev_ever_fused = True
+            self._px4_ev_lost_since_wall_s = None
+        elif self._px4_ev_ever_fused and self._px4_ev_lost_since_wall_s is None:
+            self._px4_ev_lost_since_wall_s = float(wall_time_s)
 
         resets = (int(xy_reset_counter), int(z_reset_counter), int(heading_reset_counter))
         if self._px4_prev_resets is not None and resets != self._px4_prev_resets:
-            self._px4_reset_detected = True
+            # EKF2 legitimately realigns heading/EV on the ground before the first
+            # arm. Resets seen while disarmed+landed in that initial phase only
+            # re-seed the baseline; any reset once armed/airborne (or after the
+            # ground phase has ended) still latches and fails closed.
+            if not (on_ground_disarmed and not self._px4_ground_phase_over):
+                self._px4_reset_detected = True
+        if not on_ground_disarmed:
+            self._px4_ground_phase_over = True
         self._px4_prev_resets = resets
         self._px4_local_wall_rx.append(float(wall_time_s))
 
@@ -417,8 +433,13 @@ class HealthMonitor:
                 px4_reasons.append('px4_invalid_local_position')
                 failures.append('px4_invalid_local_position')
             if self._px4_dead_reckoning or not self._px4_ev_fused:
-                px4_reasons.append('px4_ev_fusion_inactive')
-                failures.append('px4_ev_fusion_inactive')
+                valid_pose = self._px4_xy_valid and self._px4_z_valid and self._px4_pos_finite
+                if (not valid_pose) or (not self._px4_ev_ever_fused) or (
+                    self._px4_ev_lost_since_wall_s is not None
+                    and (now_w - self._px4_ev_lost_since_wall_s) >= 1.5
+                ):
+                    px4_reasons.append('px4_ev_fusion_inactive')
+                    failures.append('px4_ev_fusion_inactive')
             if self._px4_failsafe:
                 px4_reasons.append('px4_failsafe')
                 failures.append('px4_failsafe')

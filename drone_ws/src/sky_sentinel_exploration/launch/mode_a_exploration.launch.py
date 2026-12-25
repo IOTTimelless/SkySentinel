@@ -5,11 +5,11 @@ import yaml
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, EmitEvent, RegisterEventHandler
+from launch.actions import DeclareLaunchArgument, EmitEvent, OpaqueFunction, RegisterEventHandler
 from launch.conditions import IfCondition
 from launch.event_handlers import OnProcessExit
 from launch.events import Shutdown
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node
 
 
@@ -47,6 +47,7 @@ def generate_launch_description():
 
     declared_arguments = [
         DeclareLaunchArgument("use_sim_time", default_value="true"),
+        DeclareLaunchArgument("explorer_backend", default_value="native"),
         # Default 0.14 m matches FAST-LIO2 (body == ros_imu_link); kinematic backend passes 0.16 m.
         DeclareLaunchArgument(
             "sensor_z_offset",
@@ -58,12 +59,20 @@ def generate_launch_description():
         DeclareLaunchArgument("resolution", default_value=str(sdf_cfg.get("resolution", 0.15))),
         DeclareLaunchArgument("box_min_x", default_value=str(sdf_cfg.get("box_min_x", -3.0))),
         DeclareLaunchArgument("box_min_y", default_value=str(sdf_cfg.get("box_min_y", -11.0))),
-        DeclareLaunchArgument("box_min_z", default_value=str(sdf_cfg.get("box_min_z", 0.4))),
+        DeclareLaunchArgument("box_min_z", default_value=str(sdf_cfg.get("box_min_z", 0.75))),
         DeclareLaunchArgument("box_max_x", default_value=str(sdf_cfg.get("box_max_x", 34.0))),
         DeclareLaunchArgument("box_max_y", default_value=str(sdf_cfg.get("box_max_y", 11.0))),
         DeclareLaunchArgument("box_max_z", default_value=str(sdf_cfg.get("box_max_z", 3.2))),
-        DeclareLaunchArgument("max_vel", default_value=str(planner_cfg.get("max_vel", 1.0))),
-        DeclareLaunchArgument("max_acc", default_value=str(planner_cfg.get("max_acc", 1.0))),
+        DeclareLaunchArgument(
+            "obstacles_inflation_xy",
+            default_value=str(sdf_cfg.get("obstacles_inflation_xy", 0.55)),
+        ),
+        DeclareLaunchArgument(
+            "obstacles_inflation_z",
+            default_value=str(sdf_cfg.get("obstacles_inflation_z", 0.25)),
+        ),
+        DeclareLaunchArgument("max_vel", default_value=str(planner_cfg.get("max_vel", 0.55))),
+        DeclareLaunchArgument("max_acc", default_value=str(planner_cfg.get("max_acc", 0.6))),
         DeclareLaunchArgument("auto_trigger", default_value="true"),
         DeclareLaunchArgument("max_duration_s", default_value=str(term_cfg.get("max_duration_s", 120.0))),
         DeclareLaunchArgument(
@@ -81,6 +90,8 @@ def generate_launch_description():
         DeclareLaunchArgument("origin_x", default_value=str(cfg.get("origin_x", 4.0))),
         DeclareLaunchArgument("origin_y", default_value=str(cfg.get("origin_y", 14.0))),
         DeclareLaunchArgument("origin_z", default_value=str(cfg.get("origin_z", 0.055))),
+        DeclareLaunchArgument("world_anchor", default_value=""),
+        DeclareLaunchArgument("explore_bounds_local", default_value=""),
         DeclareLaunchArgument("box_min_world_x", default_value="1.0"),
         DeclareLaunchArgument("box_min_world_y", default_value="3.0"),
         DeclareLaunchArgument("box_min_world_z", default_value="0.2"),
@@ -95,12 +106,20 @@ def generate_launch_description():
 
     use_sim_time = LaunchConfiguration("use_sim_time")
 
+    is_native = IfCondition(
+        PythonExpression(["'", LaunchConfiguration("explorer_backend"), "' == 'native'"])
+    )
+    is_fuel = IfCondition(
+        PythonExpression(["'", LaunchConfiguration("explorer_backend"), "' != 'native'"])
+    )
+
     # 1. Reused Underlay fuel_input_bridge (/Odometry -> /fuel/map_pose with offset from the selected odometry reference)
     fuel_input_bridge = Node(
         package="my_mission",
         executable="fuel_input_bridge",
         name="fuel_input_bridge",
         output="screen",
+        condition=is_fuel,
         parameters=[{"use_sim_time": use_sim_time, "sensor_z_offset": LaunchConfiguration("sensor_z_offset")}],
     )
 
@@ -110,6 +129,7 @@ def generate_launch_description():
         executable="waypoint_generator",
         name="waypoint_generator",
         output="screen",
+        condition=is_fuel,
         remappings=[
             ("~/odom", "/Odometry"),
             ("~/goal", "/move_base_simple/goal"),
@@ -126,8 +146,8 @@ def generate_launch_description():
         "sdf_map.map_size_x": LaunchConfiguration("map_size_x"),
         "sdf_map.map_size_y": LaunchConfiguration("map_size_y"),
         "sdf_map.map_size_z": LaunchConfiguration("map_size_z"),
-        "sdf_map.obstacles_inflation_xy": 0.45,
-        "sdf_map.obstacles_inflation_z": 0.15,
+        "sdf_map.obstacles_inflation_xy": LaunchConfiguration("obstacles_inflation_xy"),
+        "sdf_map.obstacles_inflation_z": LaunchConfiguration("obstacles_inflation_z"),
         "sdf_map.local_bound_inflate": 0.5,
         "sdf_map.local_map_margin": 50,
         "sdf_map.ground_height": -0.5,
@@ -245,7 +265,7 @@ def generate_launch_description():
         "optimization.ld_waypt": 0.3,
         "optimization.ld_view": 0.0,
         "optimization.ld_time": 1.0,
-        "optimization.dist0": 0.7,
+        "optimization.dist0": 0.85,
         "optimization.max_vel": LaunchConfiguration("max_vel"),
         "optimization.max_acc": LaunchConfiguration("max_acc"),
         "optimization.algorithm1": 15,
@@ -269,6 +289,7 @@ def generate_launch_description():
         executable="exploration_node",
         name="exploration_node",
         output="screen",
+        condition=is_fuel,
         remappings=[
             ("/odom_world", "/Odometry"),
             ("/map_ros/pose", "/fuel/map_pose"),
@@ -284,6 +305,7 @@ def generate_launch_description():
         executable="traj_server",
         name="traj_server",
         output="screen",
+        condition=is_fuel,
         remappings=[
             ("/odom_world", "/Odometry"),
             ("/position_cmd", "/planning/pos_cmd"),
@@ -306,6 +328,7 @@ def generate_launch_description():
         executable="exploration_supervisor",
         name="mode_a_exploration_supervisor",
         output="screen",
+        condition=is_fuel,
         parameters=[
             {
                 "enable_real_control": False,
@@ -331,9 +354,63 @@ def generate_launch_description():
         ],
     )
 
+    # 6. SkySentinel Native Frontier Explorer (default loop-free autonomous exploration via Motion ExecutePath)
+    native_explorer = Node(
+        package="sky_sentinel_exploration",
+        executable="native_explorer_node",
+        name="native_explorer_node",
+        output="screen",
+        condition=is_native,
+        parameters=[
+            {
+                "enable_real_control": False,
+                "auto_trigger": LaunchConfiguration("auto_trigger"),
+                "max_duration_s": LaunchConfiguration("max_duration_s"),
+                "coverage_target_ratio": LaunchConfiguration("coverage_target_ratio"),
+                "no_frontier_idle_s": 12.0,
+                "origin_x": LaunchConfiguration("origin_x"),
+                "origin_y": LaunchConfiguration("origin_y"),
+                "origin_z": LaunchConfiguration("origin_z"),
+                "box_min_world_x": LaunchConfiguration("box_min_world_x"),
+                "box_min_world_y": LaunchConfiguration("box_min_world_y"),
+                "box_min_world_z": LaunchConfiguration("box_min_world_z"),
+                "box_max_world_x": LaunchConfiguration("box_max_world_x"),
+                "box_max_world_y": LaunchConfiguration("box_max_world_y"),
+                "box_max_world_z": LaunchConfiguration("box_max_world_z"),
+                "cruise_z_m": 1.50,
+                "max_speed_mps": 0.65,
+                "safe_clearance_m": 0.65,
+                "resolution_m": 0.25,
+                "report_path": LaunchConfiguration("report_path"),
+                "use_sim_time": use_sim_time,
+            }
+        ],
+    )
+
+    def _apply_profile_overrides(context):
+        anchor_raw = context.launch_configurations.get("world_anchor", "").strip()
+        if anchor_raw:
+            parts = [float(x) for x in anchor_raw.strip("[]").replace(",", " ").split() if x]
+            if len(parts) == 3:
+                for axis, val in zip("xyz", parts):
+                    context.launch_configurations[f"origin_{axis}"] = str(val)
+        bounds_raw = context.launch_configurations.get("explore_bounds_local", "").strip()
+        if bounds_raw:
+            parts = [float(x) for x in bounds_raw.strip("[]").replace(",", " ").split() if x]
+            if len(parts) == 6:
+                ax = float(context.launch_configurations.get("origin_x", "0.0"))
+                ay = float(context.launch_configurations.get("origin_y", "0.0"))
+                az = float(context.launch_configurations.get("origin_z", "0.0"))
+                for side, b in (("min", parts[:3]), ("max", parts[3:6])):
+                    for axis, val, offset in zip("xyz", b, (ax, ay, az)):
+                        context.launch_configurations[f"box_{side}_{axis}"] = str(val)
+                        context.launch_configurations[f"box_{side}_world_{axis}"] = str(val + offset)
+        return []
+
     return LaunchDescription(
         declared_arguments
         + [
+            OpaqueFunction(function=_apply_profile_overrides),
             fuel_input_bridge,
             waypoint_generator,
             exploration_node,
@@ -346,5 +423,6 @@ def generate_launch_description():
                 condition=IfCondition(LaunchConfiguration("stop_stack_on_supervisor_exit")),
             ),
             supervisor,
+            native_explorer,
         ]
     )

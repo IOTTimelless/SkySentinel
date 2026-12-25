@@ -462,7 +462,7 @@ def bridge_ready(port: int, required_services) -> tuple[bool, dict]:
 def ros_services_ready(root: Path, env: dict[str, str], required_services) -> bool:
     try:
         result = subprocess.run(
-            ["bash", "-lc", "source scripts/env.sh && ros2 service list"],
+            ["bash", "-lc", "source scripts/env.sh && ros2 service list --no-daemon"],
             cwd=root, env=env, capture_output=True, text=True, timeout=5,
         )
     except (OSError, subprocess.TimeoutExpired):
@@ -962,7 +962,7 @@ class RuntimeManager:
             env["ROS_LOCALHOST_ONLY"] = "0"
         env["GCS_REQUIRED_SERVICES"] = ",".join(required_service_names)
         env["GCS_SESSION_ID"] = session_id
-        env["GCS_VERTICAL_PAD"] = "0"
+        env["GCS_VERTICAL_PAD"] = "1" if mode == "SITL_CONTROL" else "0"
         sx, sy, sz = profile["spawn_world"]
         env["GCS_HOME_WORLD"] = f"{sx},{sy},{sz},0"
         if profile.get("mission_config"):
@@ -1019,6 +1019,8 @@ class RuntimeManager:
                     raise RuntimeError(f"PX4 Logger directory is unavailable: {px4_log_root}")
                 env["PX4_LOG_ROOT"] = str(px4_log_root)
                 (log_dir / "px4_log_root").write_text(str(px4_log_root) + "\n", encoding="utf-8")
+                if sitl_meta.get("gcs_core_url"):
+                    env["GCS_CORE_URL"] = str(sitl_meta["gcs_core_url"])
 
             t_br = time.monotonic()
             self._mark_step("spawning_bridge", "running", detail=f"桥接端口 {b_port}")

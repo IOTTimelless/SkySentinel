@@ -2,7 +2,9 @@
 import argparse, json, math, os, signal, sqlite3, sys, threading, time, urllib.error, urllib.request, uuid
 from copy import deepcopy
 if __package__:
+ from .context import default_state, error_envelope
  from .control_policy import ControlPolicy, ControlRejection
+ from .diagnostics_service import evaluate_watchdog
  from .health import (
   HEALTH_REQUIRED_SOURCES,
   HEALTH_SERVICE_KEYS,
@@ -18,7 +20,9 @@ if __package__:
   encode_camera_jpeg,
  )
 else:
+ from context import default_state, error_envelope
  from control_policy import ControlPolicy, ControlRejection
+ from diagnostics_service import evaluate_watchdog
  from health import (
   HEALTH_REQUIRED_SOURCES,
   HEALTH_SERVICE_KEYS,
@@ -76,7 +80,7 @@ ROOT=Path(__file__).resolve().parents[1]; REPO_ROOT=ROOT.parents[1]; FRONTEND=RO
 camera_frame = None
 SESSION_ID = os.environ.get('GCS_SESSION_ID', '')
 ROLE = 'legacy'
-state={'schema_version':'gcs.state.v1','gateway':{'mode':MODE,'source':'sky_sentinel_gcs_gateway','started_at':time.time(),'session_id':SESSION_ID},'motion':None,'odom':None,'trajectory':[],'pointcloud':None,'map_slice':None,'map_layers_meta':None,'camera':{'available':False},'mission':None,'mission_state':None,'exploration':None,'mission_targets':[],'health':{},'sources':{}}
+state = default_state(MODE, SESSION_ID)
 map_layers_cache = None
 bridge = None
 archive = None
@@ -217,20 +221,24 @@ def validate_runtime_control_payload(payload):
   raise ValueError(f'profile is required for {action}')
  return {'action': action, 'request_id': request_id, 'profile': profile, 'mode': mode}
 
+def _validate_loopback_http_url(url):
+ if not isinstance(url, str) or not url.strip():
+  return None
+ parsed = urlsplit(url.strip())
+ if parsed.scheme != 'http' or parsed.hostname not in ('127.0.0.1', 'localhost'):
+  return None
+ return url.strip().rstrip('/')
+
+def _gcs_core_url():
+ return _validate_loopback_http_url(os.environ.get('GCS_CORE_URL', ''))
+
 def _active_bridge_url():
  rm = runtime_manager
  if rm is None:
   return None
- url = getattr(rm, 'bridge_url', None)
- if not isinstance(url, str) or not url:
-  return None
- parsed = urlsplit(url)
- if parsed.scheme != 'http' or parsed.hostname not in ('127.0.0.1', 'localhost'):
-  return None
- return url.rstrip('/')
+ return _validate_loopback_http_url(getattr(rm, 'bridge_url', None))
 
-def _proxy_request(method, path, payload=None, timeout=10.0):
- base = _active_bridge_url()
+def _proxy_to(base, method, path, payload=None, timeout=10.0):
  if not base:
   return None, None, None
  headers = {'Host': urlsplit(base).netloc}
@@ -247,6 +255,13 @@ def _proxy_request(method, path, payload=None, timeout=10.0):
   return exc.code, exc.read(), dict(exc.headers.items()) if exc.headers else {}
  except (OSError, urllib.error.URLError, TimeoutError):
   return None, None, None
+
+def _proxy_request(method, path, payload=None, timeout=10.0):
+ return _proxy_to(_active_bridge_url(), method, path, payload=payload, timeout=timeout)
+
+def _raw_sources_snapshot():
+ with lock:
+  return {key: dict(val) for key, val in state.get('sources', {}).items() if isinstance(val, dict)}
 
 def _bridge_probe():
  status, body, _ = _proxy_request('GET', '/api/bridge/status', timeout=0.5)
@@ -319,6 +334,7 @@ def _offline_health_response(data, rt=None):
   'services': services,
   'required_services': {key: False for key in required_services},
   'modules': module_health(data, services, ros_available=False),
+  'watchdog': evaluate_watchdog(_raw_sources_snapshot()),
   'reasons': reasons,
  }
 def stamp(msg):
@@ -625,7 +641,7 @@ class GatewayNode(BaseNode):
 
  def command(self, payload):
   with self.control_lock:
-   status = self.motion_feedback()
+   status = self.motion_feedback(allow_exploration=True)
    decision = self.policy.validate_command(payload.get('command'), snapshot()['sources'].get('motion'))
    request_id = payload.get('request_id')
    if not isinstance(request_id, str) or not 1 <= len(request_id) <= 128:
@@ -634,7 +650,7 @@ class GatewayNode(BaseNode):
     raise ControlRejection('duplicate command request')
    if decision.command in ('TAKEOFF', 'LAND') and not snapshot()['gateway']['vertical_pad']:
     raise ControlRejection('vertical motion is only available in the A-zone pad profile')
-   expected = {'TAKEOFF': {'LANDED'}, 'LAND': {'READY_HOVER'}, 'PAUSE': {'EXECUTING_PATH'}, 'RESUME': {'PAUSED'},
+   expected = {'TAKEOFF': {'IDLE', 'LANDED'}, 'LAND': {'READY_HOVER'}, 'PAUSE': {'EXECUTING_PATH'}, 'RESUME': {'PAUSED'},
                'CANCEL_PATH': {'EXECUTING_PATH', 'PAUSED'}}
    current = status['motion_state']
    if current == 'EXTERNAL_TRAJ' or current not in expected.get(decision.command, {current}):
@@ -874,25 +890,27 @@ class GatewayNode(BaseNode):
    motion = self.motion_feedback(allow_exploration=True)
    command = str(payload.get('command', '')).strip().upper()
    status = snapshot().get('exploration') or {}
+   is_native = status.get('backend') == 'native'
    req = ExplorationCommand.Request()
    req.command = command
    if command == 'CANCEL':
     result = self._wait(self.explore_client, req, timeout=4.0)
     hold = MotionCommand.Request()
-    hold.command = 'DISABLE_EXTERNAL_TRAJ'
+    hold.command = 'CANCEL_PATH' if is_native else 'DISABLE_EXTERNAL_TRAJ'
     return {**result, 'motion_release': self._wait(self.command_client, hold)}
    if command != 'START':
     raise ValueError('unsupported exploration command')
-   publishers = self.get_publishers_info_by_topic('/planning/pos_cmd')
    reasons = []
    if motion['motion_state'] != 'READY_HOVER':
     reasons.append(f"motion_state={motion['motion_state']}")
-   if len(publishers) != 1 or publishers[0].node_name != 'traj_server':
-    reasons.append('missing_traj_server')
-   if status.get('triggered'):
+   if not is_native:
+    publishers = self.get_publishers_info_by_topic('/planning/pos_cmd')
+    if len(publishers) != 1 or publishers[0].node_name != 'traj_server':
+     reasons.append('missing_traj_server')
+    if status.get('terminated'):
+     reasons.append('exploration_already_terminated')
+   if status.get('triggered') and not status.get('terminated'):
     reasons.append('exploration_already_triggered')
-   if status.get('terminated'):
-    reasons.append('exploration_already_terminated')
    if not (status.get('isolation_audit') or {}).get('ok'):
     reasons.append('isolation_audit_not_ok')
    if not self.explore_client.service_is_ready():
@@ -900,6 +918,11 @@ class GatewayNode(BaseNode):
    if reasons:
     raise ControlRejection(f"Mode A graph, publisher, or exploration state not ready ({', '.join(reasons)})")
    self.pending_plan = None
+   if is_native:
+    polygon = payload.get('polygon')
+    if isinstance(polygon, list) and len(polygon) >= 3:
+     req.command = 'START:' + json.dumps({'polygon': polygon})
+    return self._wait(self.explore_client, req, timeout=4.0)
    enable = MotionCommand.Request()
    enable.command = 'ENABLE_EXTERNAL_TRAJ'
    ack = self._wait(self.command_client, enable)
@@ -984,8 +1007,38 @@ class GatewayNode(BaseNode):
      detected = msg.detection_status == 'DETECTED' and msg.diagnostic_status in ('NORMAL', 'ANOMALY_SUSPECTED')
      response['inspection'] = {'success': bool(result.success and detected), 'message': result.message, 'result': result_data}
   return response
+def _merge_proxied_state(proxied, rt):
+ bridged_session = str((proxied.get('gateway') or {}).get('session_id') or '')
+ expected_session = str(rt.get('session_id') or '')
+ if expected_session and bridged_session and bridged_session != expected_session:
+  return None
+ proxied['runtime'] = rt
+ active_mode = (proxied.get('gateway') or {}).get('mode') or rt.get('active_mode') or MODE
+ proxied['mode'] = active_mode
+ if isinstance(proxied.get('gateway'), dict) and not proxied['gateway'].get('mode'):
+  proxied['gateway']['mode'] = active_mode
+ active_bridge = globals().get('bridge')
+ if active_bridge is not None:
+  proxied['recording'] = bool(active_bridge.recorder.is_active)
+ else:
+  proxied.setdefault('recording', False)
+ return proxied
+
 def snapshot():
  rt = runtime_status()
+ if ROLE in ('resident', 'bridge'):
+  core_url = _gcs_core_url()
+  if core_url:
+   status, body, _ = _proxy_to(core_url, 'GET', '/api/state', timeout=1.0)
+   if status == 200 and body:
+    try:
+     proxied = json.loads(body)
+     if isinstance(proxied, dict):
+      merged = _merge_proxied_state(proxied, rt)
+      if merged is not None:
+       return merged
+    except (json.JSONDecodeError, TypeError):
+     pass
  if ROLE == 'resident':
   base = _active_bridge_url()
   if base:
@@ -994,15 +1047,9 @@ def snapshot():
     try:
      proxied = json.loads(body)
      if isinstance(proxied, dict):
-      bridged_session = str((proxied.get('gateway') or {}).get('session_id') or '')
-      expected_session = str(rt.get('session_id') or '')
-      if not expected_session or not bridged_session or bridged_session == expected_session:
-       proxied['runtime'] = rt
-       active_mode = (proxied.get('gateway') or {}).get('mode') or rt.get('active_mode') or MODE
-       proxied['mode'] = active_mode
-       if isinstance(proxied.get('gateway'), dict) and not proxied['gateway'].get('mode'):
-        proxied['gateway']['mode'] = active_mode
-       return proxied
+      merged = _merge_proxied_state(proxied, rt)
+      if merged is not None:
+       return merged
     except (json.JSONDecodeError, TypeError):
      pass
  with lock:
@@ -1094,7 +1141,7 @@ class Handler(BaseHTTPRequestHandler):
    return 200
   return 409
  def do_GET(self):
-  if not self.loopback_host(): return self.send_json({'error':'loopback Host required'}, 403)
+  if not self.loopback_host(): return self.send_json(error_envelope('LOOPBACK_REQUIRED', 'loopback Host required'), 403)
   if self.path=='/api/runtime/status':
    return self.send_json(runtime_status())
   if self.path=='/api/bridge/status':
@@ -1121,6 +1168,12 @@ class Handler(BaseHTTPRequestHandler):
    })
   if self.path=='/api/state': return self.send_json(snapshot())
   if self.path=='/api/map/layers':
+   if ROLE in ('resident', 'bridge'):
+    core_url = _gcs_core_url()
+    if core_url:
+     status, body, _ = _proxy_to(core_url, 'GET', '/api/map/layers', timeout=2.0)
+     if status == 200 and body:
+      self.send_response(200); self.send_header('Content-Type','application/json'); self.send_header('Cache-Control','no-store'); self.send_header('Content-Length',str(len(body))); self.end_headers(); self.wfile.write(body); return
    if ROLE == 'resident':
     status, body, _ = _proxy_request('GET', '/api/map/layers', timeout=2.0)
     if status == 200 and body:
@@ -1214,8 +1267,26 @@ class Handler(BaseHTTPRequestHandler):
    data = snapshot()
    return self.send_json({'targets':data['mission_targets'],'source':data.get('mission_target_source')})
   if self.path=='/api/health':
+   rt = runtime_status()
+   if ROLE in ('resident', 'bridge'):
+    core_url = _gcs_core_url()
+    if core_url:
+     status, body, _ = _proxy_to(core_url, 'GET', '/api/health', timeout=1.0)
+     if status == 200 and body:
+      try:
+       proxied = json.loads(body)
+       if isinstance(proxied, dict):
+        proxied['runtime'] = rt
+        proxied['runtime_state'] = rt.get('runtime_state', 'IDLE')
+        if isinstance(proxied.get('modules'), dict):
+         res_modules = module_health({'sources': {}}, {}, ros_available=False)
+         proxied['modules']['archive_store'] = res_modules['archive_store']
+         proxied['modules']['sse'] = res_modules['sse']
+        proxied.setdefault('watchdog', evaluate_watchdog(_raw_sources_snapshot()))
+        return self.send_json(proxied)
+      except (json.JSONDecodeError, TypeError):
+       pass
    if ROLE == 'resident':
-    rt = runtime_status()
     status, body, _ = _proxy_request('GET', '/api/health', timeout=1.0)
     if status == 200 and body:
      try:
@@ -1228,6 +1299,7 @@ class Handler(BaseHTTPRequestHandler):
         res_modules = module_health({'sources': {}}, {}, ros_available=False)
         proxied['modules']['archive_store'] = res_modules['archive_store']
         proxied['modules']['sse'] = res_modules['sse']
+       proxied.setdefault('watchdog', evaluate_watchdog(_raw_sources_snapshot()))
        return self.send_json(proxied)
      except (json.JSONDecodeError, TypeError):
       pass
@@ -1242,8 +1314,7 @@ class Handler(BaseHTTPRequestHandler):
    required_services = required_service_keys()
    reasons.extend(f'service:{key}' for key in required_services if not services.get(key, False))
    if not (data.get('motion') or {}).get('health_ok', False): reasons.append('motion:health_ok=false')
-   rt = runtime_status()
-   return self.send_json({'ok':gateway_health(data) and not reasons,'system_state':system_state(data, services),'runtime_state':rt.get('runtime_state','IDLE'),'runtime':rt,'mode':MODE,'ros':ROS,'sources':data['sources'],'required_sources':required_sources,'services':services,'required_services':{key: services.get(key, False) for key in required_services},'modules':module_health(data, services),'reasons':reasons})
+   return self.send_json({'ok':gateway_health(data) and not reasons,'system_state':system_state(data, services),'runtime_state':rt.get('runtime_state','IDLE'),'runtime':rt,'mode':MODE,'ros':ROS,'sources':data['sources'],'required_sources':required_sources,'services':services,'required_services':{key: services.get(key, False) for key in required_services},'modules':module_health(data, services),'watchdog':evaluate_watchdog(_raw_sources_snapshot()),'reasons':reasons})
   if self.path=='/api/archive/missions': return self.send_json({'missions': archive.list_missions() if archive else []})
   if self.path.startswith('/api/archive/mission/'):
    if archive is None: return self.send_json({'error':'archive_unavailable'}, 503)
@@ -1393,7 +1464,7 @@ class Handler(BaseHTTPRequestHandler):
    self.send_error(404); return
   self.send_error(404)
  def do_POST(self):
-  if not self.loopback_host(): return self.send_json({'error':'loopback Host required'}, 403)
+  if not self.loopback_host(): return self.send_json(error_envelope('LOOPBACK_REQUIRED', 'loopback Host required'), 403)
   allowed_posts = (
    '/api/runtime/control',
    '/api/control/command','/api/control/path','/api/control/mission','/api/plan/path',
@@ -1401,14 +1472,14 @@ class Handler(BaseHTTPRequestHandler):
    '/api/payload/record/stop','/api/archive/review','/api/archive/report',
   )
   if self.path not in allowed_posts:
-   return self.send_json({'accepted':False,'error':'unknown control endpoint'},404)
+   return self.send_json(error_envelope('UNKNOWN_ENDPOINT', 'unknown control endpoint', accepted=False), 404)
   try:
    size = int(self.headers.get('Content-Length', '0'))
    origin = self.headers.get('Origin')
    if origin is not None and origin != 'http://' + self.headers.get('Host', ''):
-    return self.send_json({'accepted': False, 'error': 'wrong request origin'}, 403)
+    return self.send_json(error_envelope('INVALID_ORIGIN', 'wrong request origin', accepted=False), 403)
    if not 0 < size <= 65536 or self.headers.get_content_type() != 'application/json':
-    return self.send_json({'accepted': False, 'error': 'expected a bounded JSON request'}, 400)
+    return self.send_json(error_envelope('INVALID_REQUEST', 'expected a bounded JSON request', accepted=False), 400)
    payload = json.loads(self.rfile.read(size))
    if not isinstance(payload, dict):
     raise ValueError('expected a JSON object')
@@ -1419,35 +1490,44 @@ class Handler(BaseHTTPRequestHandler):
     try:
      result = runtime_manager.control(req['action'], req['request_id'], profile=req['profile'], mode=req['mode'])
     except _runtime_validation_types as exc:
-     return self.send_json({'ok': False, 'accepted': False, 'error': str(exc)}, 400)
+     return self.send_json(error_envelope('RUNTIME_VALIDATION_ERROR', str(exc), accepted=False) | {'ok': False}, 400)
     except _runtime_conflict_types as exc:
-     return self.send_json({'ok': False, 'accepted': False, 'error': str(exc)}, 409)
+     return self.send_json(error_envelope('RUNTIME_CONFLICT', str(exc), accepted=False) | {'ok': False}, 409)
     return self.send_json(result, 202 if result.get('pending') else 200)
    if self.path == '/api/archive/review':
     if archive is None:
-     return self.send_json({'accepted': False, 'error': archive_error or 'archive store is unavailable'}, 503)
+     return self.send_json(error_envelope('ARCHIVE_UNAVAILABLE', archive_error or 'archive store is unavailable', accepted=False), 503)
     if not payload.get('inspection_id') or not payload.get('reviewer') or not payload.get('decision'):
      raise ValueError('inspection_id, reviewer and decision are required')
     result = {'review_id': archive.add_review(payload['inspection_id'], payload['reviewer'], payload['decision'], str(payload.get('comment','')))}
     return self.send_json(result, self.result_status(result))
    if self.path == '/api/archive/report':
     if archive is None:
-     return self.send_json({'accepted': False, 'error': archive_error or 'archive store is unavailable'}, 503)
+     return self.send_json(error_envelope('ARCHIVE_UNAVAILABLE', archive_error or 'archive store is unavailable', accepted=False), 503)
     if not payload.get('mission_id'):
      raise ValueError('mission_id is required')
     report_path = archive.write_report(payload['mission_id'])
     result = {'report_path': str(report_path), 'html_url': f"/api/archive/report/{payload['mission_id']}.html", 'json_url': f"/api/archive/report/{payload['mission_id']}.json"}
     return self.send_json(result, self.result_status(result))
+   if ROLE in ('resident', 'bridge') and (self.path == '/api/plan/path' or self.path.startswith('/api/control/')):
+    core_url = _gcs_core_url()
+    if core_url:
+     status, body, _ = _proxy_to(core_url, 'POST', self.path, payload=payload, timeout=20.0)
+     if status is not None and body is not None:
+      try:
+       return self.send_json(json.loads(body), status)
+      except (json.JSONDecodeError, TypeError):
+       return self.send_json(error_envelope('INVALID_CORE_RESPONSE', 'invalid gcs_core response', accepted=False), 502)
    if ROLE == 'resident':
     if not _active_bridge_url():
      raise ControlRejection('simulation bridge is not running')
     status, body, _ = _proxy_request('POST', self.path, payload=payload, timeout=20.0)
     if status is None or body is None:
-     return self.send_json({'accepted': False, 'error': 'simulation bridge unavailable'}, 503)
+     return self.send_json(error_envelope('BRIDGE_UNAVAILABLE', 'simulation bridge unavailable', accepted=False), 503)
     try:
      return self.send_json(json.loads(body), status)
     except (json.JSONDecodeError, TypeError):
-     return self.send_json({'accepted': False, 'error': 'invalid bridge response'}, 502)
+     return self.send_json(error_envelope('INVALID_BRIDGE_RESPONSE', 'invalid bridge response', accepted=False), 502)
    if bridge is None: raise ControlRejection('gateway is not ready')
    if self.path == '/api/payload/capture':
     result = bridge.payload_capture(payload)
@@ -1459,11 +1539,11 @@ class Handler(BaseHTTPRequestHandler):
     result = bridge.command(payload) if self.path == '/api/control/command' else bridge.path(payload) if self.path == '/api/control/path' else bridge.mission_control(payload) if self.path == '/api/control/mission' else bridge.plan_path(payload) if self.path == '/api/plan/path' else bridge.exploration_control(payload)
    return self.send_json(result, self.result_status(result))
   except ControlRejection as exc:
-   return self.send_json({'accepted':False,'error':str(exc)}, 409)
+   return self.send_json(error_envelope('CONTROL_REJECTED', str(exc), accepted=False), 409)
   except (ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
-   return self.send_json({'accepted':False,'error':f'invalid request: {exc}'}, 400)
+   return self.send_json(error_envelope('INVALID_REQUEST', f'invalid request: {exc}', accepted=False), 400)
   except Exception as exc:
-   return self.send_json({'accepted':False,'error':f'control failure: {exc}'}, 503)
+   return self.send_json(error_envelope('CONTROL_FAILURE', f'control failure: {exc}', accepted=False), 503)
 def parse_args(argv=None):
  parser = argparse.ArgumentParser(description='SkySentinel Ground Station Gateway')
  parser.add_argument('--role', choices=('resident', 'bridge', 'legacy'), default=None)

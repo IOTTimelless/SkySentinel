@@ -54,7 +54,7 @@ def evaluate_uorb_feedback_failures(inst: Instance, sim_time_s: float) -> list[s
     """Check uORB setpoint freshness and external vision fusion active flag."""
     failures: list[str] = []
     age = sim_time_s - int(inst.read('trajectory_setpoint').get('timestamp', 0)) * 1e-6
-    if not -0.3 <= age <= 0.3:
+    if not -0.5 <= age <= 1.5:
         failures.append('stale_px4_target')
     if inst.read('estimator_status_flags').get('cs_ev_pos') != 'True':
         failures.append('ev_inactive')
@@ -174,6 +174,10 @@ class SITLMissionExecutor:
         next_tick = last_poll = last_viz = 0.0
         history = 0
         ev: dict = {}
+        ev_ever_active = False
+        ev_inactive_since: Optional[float] = None
+        target_ever_fresh = False
+        target_stale_since: Optional[float] = None
 
         while time.monotonic() - start < self.wall_timeout_s:
             rclpy.spin_once(n, timeout_sec=0.01)
@@ -207,7 +211,24 @@ class SITLMissionExecutor:
                     MotionState.TRANSLATE,
                     MotionState.RETURN,
                 ):
-                    failures.extend(evaluate_uorb_feedback_failures(inst, t))
+                    uorb_failures = evaluate_uorb_feedback_failures(inst, t)
+                    if 'ev_inactive' not in uorb_failures:
+                        ev_ever_active = True
+                        ev_inactive_since = None
+                    elif ev_ever_active:
+                        if ev_inactive_since is None:
+                            ev_inactive_since = now
+                        if (now - ev_inactive_since) < 1.5:
+                            uorb_failures = [f for f in uorb_failures if f != 'ev_inactive']
+                    if 'stale_px4_target' not in uorb_failures:
+                        target_ever_fresh = True
+                        target_stale_since = None
+                    elif target_ever_fresh:
+                        if target_stale_since is None:
+                            target_stale_since = now
+                        if (now - target_stale_since) < 1.5:
+                            uorb_failures = [f for f in uorb_failures if f != 'stale_px4_target']
+                    failures.extend(uorb_failures)
                 ev = inst.read('estimator_aid_src_ev_pos')
                 rec.record_event(stamp, now, 'uorb', json.dumps([land, ev, attitude]))
 

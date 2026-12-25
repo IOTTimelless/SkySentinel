@@ -1,1 +1,33 @@
-{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"SkySentinel GCS state","type":"object","required":["schema_version","gateway","sources"],"properties":{"schema_version":{"const":"gcs.state.v1"},"gateway":{"type":"object","required":["mode","source"]},"sources":{"type":"object"},"motion":{"type":["object","null"]},"odom":{"type":["object","null"]},"pointcloud":{"type":["object","null"]},"camera":{"type":["object","null"]},"mission":{"type":["object","null"]},"health":{"type":"object"},"map_slice":{"type":["object","null"]}}}
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SkySentinel GCS state",
+  "type": "object",
+  "required": ["schema_version", "gateway", "sources"],
+  "properties": {
+    "schema_version": {"const": "gcs.state.v1"},
+    "gateway": {"type": "object", "required": ["mode", "source"]},
+    "sources": {"type": "object"},
+    "motion": {"type": ["object", "null"]},
+    "odom": {"type": ["object", "null"]},
+    "trajectory": {"type": "array"},
+    "world_trajectory": {"type": "array"},
+    "pointcloud": {"type": ["object", "null"]},
+    "map_slice": {"type": ["object", "null"]},
+    "map_layers_meta": {"type": ["object", "null"]},
+    "camera": {"type": ["object", "null"]},
+    "mission": {"type": ["object", "null"]},
+    "mission_state": {"type": ["object", "null"]},
+    "mission_request": {"type": ["object", "null"]},
+    "exploration": {"type": ["object", "null"]},
+    "map_handover": {"type": ["object", "null"]},
+    "perception_result": {"type": ["object", "null"]},
+    "clock": {"type": ["object", "null"]},
+    "imu": {"type": ["object", "null"]},
+    "mission_targets": {"type": "array"},
+    "mission_target_source": {"type": ["string", "null"]},
+    "recording": {"type": "boolean"},
+    "runtime": {"type": ["object", "null"]},
+    "mode": {"type": "string"},
+    "health": {"type": "object"}
+  }
+}

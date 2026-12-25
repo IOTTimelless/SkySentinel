@@ -434,14 +434,14 @@ void LocalEnuMapItem::drawGtEvaluationOverlay(QPainter* painter) const {
         painter->drawEllipse(gp, 7.0, 7.0);
     }
 
-    // Prominent evaluation-only watermark
-    const QRectF wmRect(width() * 0.5 - 150.0, 56.0, 300.0, 26.0);
+    // Prominent evaluation-only watermark positioned cleanly below map control bar
+    const QRectF wmRect(width() * 0.5 - 220.0, 118.0, 350.0, 26.0);
     painter->setPen(QPen(QColor(QStringLiteral("#E879F9")), 1.2));
     painter->setBrush(QColor(88, 28, 135, 180));
     painter->drawRoundedRect(wmRect, 4.0, 4.0);
     painter->setFont(QFont(QStringLiteral("Sans"), 9, QFont::Bold));
     painter->setPen(QColor(QStringLiteral("#FAE8FF")));
-    painter->drawText(wmRect, Qt::AlignCenter, QStringLiteral("仅评估 / GT ONLY (NON-CONTROL)"));
+    painter->drawText(wmRect, Qt::AlignCenter, QStringLiteral("仅用于离线评估 / 真值参考轨迹（严禁参与控制）"));
 }
 
 void LocalEnuMapItem::drawScaleBarAndHeader(QPainter* painter) const {
@@ -464,10 +464,10 @@ void LocalEnuMapItem::drawScaleBarAndHeader(QPainter* painter) const {
     painter->drawLine(QPointF(xRight - barPx, yBase - 5.0), QPointF(xRight - barPx, yBase + 2.0));
     painter->drawLine(QPointF(xRight, yBase - 5.0), QPointF(xRight, yBase + 2.0));
 
-    painter->setFont(QFont(QStringLiteral("Monospace"), 8, QFont::Bold));
-    painter->drawText(QRectF(xRight - barPx, yBase - 20.0, barPx, 16.0),
+    painter->setFont(QFont(QStringLiteral("Sans"), 8, QFont::Bold));
+    painter->drawText(QRectF(xRight - barPx - 20.0, yBase - 22.0, barPx + 40.0, 18.0),
                       Qt::AlignCenter,
-                      QStringLiteral("%1 m (ENU)").arg(barMeters, 0, 'f', barMeters < 1.0 ? 1 : 0));
+                      QStringLiteral("%1 米（局部 ENU 坐标）").arg(barMeters, 0, 'f', barMeters < 1.0 ? 1 : 0));
 }
 
 void LocalEnuMapItem::mousePressEvent(QMouseEvent* event) {

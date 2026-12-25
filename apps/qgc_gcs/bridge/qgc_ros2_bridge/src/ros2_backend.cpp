@@ -138,9 +138,10 @@ Ros2BridgeBackend::Ros2BridgeBackend(
         std::bind(&Ros2BridgeBackend::on_motion_status, this, std::placeholders::_1),
         sub_opts);
 
+    // Match route_planner_node VOLATILE publisher durability so map slices are always received
     map_slice_sub_ = this->create_subscription<sky_sentinel_msgs::msg::NavigationMapSlice>(
         "/sky_sentinel/navigation/map_slice",
-        rclcpp::QoS(1).transient_local(),
+        rclcpp::QoS(1),
         std::bind(&Ros2BridgeBackend::on_map_slice, this, std::placeholders::_1),
         sub_opts);
 

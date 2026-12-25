@@ -77,12 +77,12 @@ bool ExplorationHandoverModel::validateZoneIsolation(const QString& targetZone,
     const QString tz = targetZone.trimmed().toUpper();
     const QString mz = mapZone.trimmed().toUpper();
     if (tz.isEmpty() || mz.isEmpty() || mapRevision.trimmed().isEmpty()) {
-        zoneIsolationError_ = QStringLiteral("Zone isolation check failed: targetZone, mapZone, and mapRevision are required");
+        zoneIsolationError_ = QStringLiteral("区域隔离校验失败：目标区域、地图所属区域与地图版本均不能为空");
         emit zoneIsolationChanged();
         return false;
     }
     if (tz != mz) {
-        zoneIsolationError_ = QStringLiteral("Zone isolation violation: cannot use %1 map (%2) for %3 mission")
+        zoneIsolationError_ = QStringLiteral("区域隔离违规：严禁将 %1 地图（%2）用于 %3 巡检任务")
                                   .arg(mz, mapRevision, tz);
         emit zoneIsolationChanged();
         return false;

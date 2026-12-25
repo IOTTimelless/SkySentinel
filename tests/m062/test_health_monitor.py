@@ -13,7 +13,7 @@ if str(PKG_SRC) not in sys.path:
 from sky_sentinel_motion.core.health_monitor import HealthLevel, HealthMonitor, HealthMonitorConfig
 
 
-def _feed_healthy(hm: HealthMonitor, sim_t: float, wall_t: float) -> None:
+def _feed_healthy(hm: HealthMonitor, sim_t: float, wall_t: float, on_ground_disarmed: bool = False) -> None:
     hm.update_clock(sim_t, wall_t)
     hm.update_lidar(sim_t, wall_t, 1500)
     hm.update_imu(sim_t, wall_t, (0.0, 0.0, 0.0), (0.0, 0.0, 9.81))
@@ -26,6 +26,7 @@ def _feed_healthy(hm: HealthMonitor, sim_t: float, wall_t: float) -> None:
         position_ned=(0.0, 0.0, 0.0),
         dead_reckoning=False,
         xy_reset_counter=0, z_reset_counter=0, heading_reset_counter=0,
+        on_ground_disarmed=on_ground_disarmed,
     )
     hm.update_control_publishers({}, wall_t)
 
@@ -84,6 +85,38 @@ class TestHealthMonitor(unittest.TestCase):
         self.assertIn('px4_invalid_local_position', snap.active_failures)
         self.assertIn('px4_ev_fusion_inactive', snap.active_failures)
         self.assertIn('px4_local_position_reset', snap.active_failures)
+
+    def _px4_pos(self, hm, sim_t, wall_t, resets, **kw):
+        hm.update_px4_local_position(
+            sim_t, wall_t,
+            xy_valid=True, z_valid=True,
+            position_ned=(0.0, 0.0, 0.0),
+            dead_reckoning=False,
+            xy_reset_counter=resets[0], z_reset_counter=resets[1], heading_reset_counter=resets[2],
+            **kw,
+        )
+
+    def test_px4_reset_on_ground_before_arm_does_not_latch(self):
+        hm = HealthMonitor()
+        _feed_healthy(hm, 10.0, 100.0, on_ground_disarmed=True)
+        self._px4_pos(hm, 10.0, 100.0, (1, 1, 0), on_ground_disarmed=True)
+        self._px4_pos(hm, 10.1, 100.1, (2, 2, 1), on_ground_disarmed=True)
+        snap = hm.evaluate(100.1)
+        self.assertNotIn("px4_local_position_reset", snap.active_failures)
+
+    def test_px4_reset_when_armed_or_after_ground_phase_latches(self):
+        hm = HealthMonitor()
+        _feed_healthy(hm, 10.0, 100.0, on_ground_disarmed=True)
+        self._px4_pos(hm, 10.0, 100.0, (1, 1, 0), on_ground_disarmed=True)
+        self._px4_pos(hm, 10.1, 100.1, (2, 1, 0), on_ground_disarmed=False)
+        self.assertIn("px4_local_position_reset", hm.evaluate(100.1).active_failures)
+        hm2 = HealthMonitor()
+        _feed_healthy(hm2, 10.0, 100.0, on_ground_disarmed=True)
+        self._px4_pos(hm2, 10.0, 100.0, (1, 1, 0), on_ground_disarmed=True)
+        self._px4_pos(hm2, 10.1, 100.1, (1, 1, 0), on_ground_disarmed=False)
+        self._px4_pos(hm2, 10.2, 100.2, (1, 1, 0), on_ground_disarmed=True)
+        self._px4_pos(hm2, 10.3, 100.3, (2, 1, 0), on_ground_disarmed=True)
+        self.assertIn("px4_local_position_reset", hm2.evaluate(100.3).active_failures)
 
     def test_lio_jump_and_timestamp_reversal(self):
         hm = HealthMonitor(HealthMonitorConfig(lio_max_jump_m=0.5))

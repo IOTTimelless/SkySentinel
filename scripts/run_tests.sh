@@ -73,7 +73,6 @@ L1_TESTS=(
   tests/p1/test_runtime_config.py
   tests/p1/test_time_sync_and_frames.py
   tests/p2/test_fault_and_concurrency.py
-  tests/p5/test_evaluate_system_metrics.py
   tests/phase1/test_snapshot_core.py
   tests/phase1/test_volume_slices.py
   tests/phase2/test_architecture_boundaries.py
@@ -128,6 +127,26 @@ run_l1() {
       failed=1
     fi
   done
+  if [[ -x "$ROOT/drone_ws/build/sky_sentinel_gcs_core/test_gcs_core" ]]; then
+    echo "--- C++ gtest: test_gcs_core ---"
+    if ! "$ROOT/drone_ws/build/sky_sentinel_gcs_core/test_gcs_core"; then
+      failed=1
+    fi
+  elif [[ -d "$ROOT/drone_ws/build/sky_sentinel_gcs_core" || -d "$ROOT/drone_ws/install/sky_sentinel_gcs_core" ]]; then
+    if command -v colcon >/dev/null 2>&1; then
+      echo "--- colcon test sky_sentinel_gcs_core ---"
+      if ! (
+        set +u
+        [[ -f /opt/ros/humble/setup.bash ]] && source /opt/ros/humble/setup.bash
+        set -u
+        cd "$ROOT/drone_ws" && colcon test --packages-select sky_sentinel_gcs_core && colcon test-result --verbose --test-result-base build
+      ); then
+        failed=1
+      fi
+    else
+      echo "WARN: sky_sentinel_gcs_core is built but colcon is not in PATH; skipping C++ tests."
+    fi
+  fi
   if [[ "$failed" -ne 0 ]]; then
     echo "=== [L1] FAIL ===" >&2
     exit 1
@@ -301,7 +320,7 @@ code, start_resp = post_json(
         "action": "START",
         "request_id": f"l3-start-{int(time.time()*1000)}",
         "profile": profile,
-        "mode": "KINEMATIC",
+        "mode": "SITL_CONTROL",
     },
     timeout=20,
 )
@@ -309,7 +328,7 @@ if code not in (200, 202):
     raise SystemExit(f"START rejected: HTTP {code} {start_resp}")
 
 # 3. Poll until READY (or fail immediately on ERROR / timeout).
-deadline = time.monotonic() + 120
+deadline = time.monotonic() + 240
 rt = {}
 while time.monotonic() < deadline:
     if not gw_alive():

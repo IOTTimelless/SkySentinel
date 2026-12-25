@@ -3,6 +3,8 @@
 #include "QGCCorePlugin.h"
 #include "SkySentinelOptions.h"
 
+#include <QtPositioning/QGeoCoordinate>
+
 #include "bridge/SkySentinelBridgeClient.h"
 #include "mission/ExplorationHandoverModel.h"
 #include "mission/InspectionMissionModel.h"
@@ -16,6 +18,7 @@
 
 class QQmlAbstractUrlInterceptor;
 class QQmlApplicationEngine;
+class QTranslator;
 
 // Global namespace class matching QGC v5 CUSTOMCLASS=SkySentinelCorePlugin
 class SkySentinelCorePlugin : public QGCCorePlugin {
@@ -29,6 +32,8 @@ class SkySentinelCorePlugin : public QGCCorePlugin {
     Q_PROPERTY(QObject* archiveStore READ archiveStore CONSTANT)
     Q_PROPERTY(bool directMavlinkControlDisabled READ directMavlinkControlDisabled CONSTANT)
     Q_PROPERTY(bool enableRealControl READ enableRealControl CONSTANT)
+    Q_PROPERTY(QString domesticMapStyle READ domesticMapStyle NOTIFY domesticMapStyleChanged)
+    Q_PROPERTY(QString domesticMapLabel READ domesticMapLabel NOTIFY domesticMapStyleChanged)
 
 public:
     explicit SkySentinelCorePlugin(QObject* parent = nullptr);
@@ -57,12 +62,27 @@ public:
     bool directMavlinkControlDisabled() const { return true; }
     bool enableRealControl() const { return skysentinel::ipc::v1::kEnableRealControl; }
 
+    QString domesticMapStyle() const { return domesticMapStyle_; }
+    QString domesticMapLabel() const;
+
+    /// \brief Switch domestic online tile map style (amap_street / amap_satellite / amap_road).
+    Q_INVOKABLE void setDomesticMapStyle(const QString& styleId);
+
+    /// \brief Default China demonstration coordinate (Beijing, GCJ-02 / WGS-84 reference).
+    Q_INVOKABLE QGeoCoordinate defaultChinaCoordinate() const;
+
+signals:
+    void domesticMapStyleChanged();
+
 private:
     void wireSubsystems();
+    void applyChineseLocaleAndDomesticDefaults();
 
     SkySentinelOptions* options_ = nullptr;
     QQmlApplicationEngine* qmlEngine_ = nullptr;
     QQmlAbstractUrlInterceptor* urlInterceptor_ = nullptr;
+    QTranslator* chineseTranslator_ = nullptr;
+    QString domesticMapStyle_ = QStringLiteral("amap_street");
 
     skysentinel::qgc::SkySentinelBridgeClient* bridgeClient_ = nullptr;
     skysentinel::qgc::SkySentinelVehicle* vehicle_ = nullptr;

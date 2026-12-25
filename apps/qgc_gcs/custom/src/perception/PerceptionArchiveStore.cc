@@ -326,15 +326,15 @@ bool PerceptionArchiveStore::exportHtmlReport(const QString& outputPath, const Q
 
     QTextStream ts(&out);
     ts << "<!DOCTYPE html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\">"
-       << "<title>SkySentinel QGC Inspection Report</title>"
-       << "<style>body{font-family:sans-serif;background:#0e131a;color:#e2e8f0;padding:24px;}"
+       << "<title>天哨工业管廊无人机巡检报告</title>"
+       << "<style>body{font-family:\"Noto Sans CJK SC\",\"Microsoft YaHei\",sans-serif;background:#0e131a;color:#e2e8f0;padding:24px;}"
        << "table{border-collapse:collapse;width:100%;margin-top:16px;}"
        << "th,td{border:1px solid #334155;padding:8px;text-align:left;font-size:13px;}"
        << "th{background:#1e293b;color:#38bdf8;}.anom{color:#f87171;font-weight:bold;}</style></head><body>"
-       << "<h1>SkySentinel Industrial Corridor Inspection Report</h1>"
-       << "<p>Generated UTC: " << QDateTime::currentDateTimeUtc().toString(Qt::ISODate) << "</p>"
-       << "<table><thead><tr><th>Inspection ID</th><th>Mission</th><th>Device</th><th>Type</th>"
-       << "<th>Diagnostic</th><th>Anomaly</th><th>Confidence</th><th>SHA-256</th><th>Review</th><th>Note</th></tr></thead><tbody>";
+       << "<h1>天哨（SkySentinel）工业管廊无人机巡检报告</h1>"
+       << "<p>生成时间（UTC）：" << QDateTime::currentDateTimeUtc().toString(Qt::ISODate) << "</p>"
+       << "<table><thead><tr><th>巡检编号</th><th>任务编号</th><th>设备编号</th><th>设备类型</th>"
+       << "<th>诊断结论</th><th>异常类型</th><th>置信度</th><th>证据哈希</th><th>复核状态</th><th>备注</th></tr></thead><tbody>";
 
     while (q.next()) {
         const QString diag = q.value(4).toString().toHtmlEscaped();

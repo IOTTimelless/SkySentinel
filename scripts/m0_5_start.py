@@ -17,17 +17,23 @@ PROJECT = Path(os.environ.get('SKY_SENTINEL_PROJECT_ROOT', '').strip() or '/work
 OLD = Path(os.environ.get('SKY_SENTINEL_UNDERLAY_ROOT', '').strip() or '/workspace/mid360-uav-sim')
 RUN = Path(tempfile.gettempdir()) / f'skysentinel-m05-{os.getuid()}'
 MARKER = RUN / 'supervisor.json'
-BLOCKED = {'gzserver', 'gzclient', 'gazebo', 'px4', 'MicroXRCEAgent', 'fastlio_mapping', 'lio_px4_bridge'}
+BLOCKED = {'gzserver', 'gazebo', 'px4', 'MicroXRCEAgent', 'fastlio_mapping', 'lio_px4_bridge'}
 
 
-def validate_spawn(p):
+def validate_spawn(p, world_file=None):
     if set(p) != {'x', 'y', 'z', 'roll', 'pitch', 'yaw'} or any(type(v) not in (int, float) or not math.isfinite(v) for v in p.values()):
         raise ValueError('spawn must contain six finite numeric values')
-    # Keep the PX4 startup pose upright and above the ground. Scene-specific
-    # bounds belong to the profile, while this check protects the SITL launcher
-    # from accidentally starting an inverted or underground vehicle.
-    if not (-100 <= p['x'] <= 100 and -100 <= p['y'] <= 100 and .05 <= p['z'] <= 20 and abs(p['roll']) < 1e-9 and abs(p['pitch']) < 1e-9):
+    if abs(p['roll']) >= 1e-9 or abs(p['pitch']) >= 1e-9:
         raise ValueError('spawn must be upright inside the supported SITL envelope')
+    if world_file:
+        # Custom external worlds (e.g. AWS warehouse, LTU cave) define their own origin.
+        if not (-100 <= p['x'] <= 100 and -100 <= p['y'] <= 100 and .05 <= p['z'] <= 20):
+            raise ValueError('spawn must be upright inside the supported SITL envelope')
+        return
+    # Default utility tunnel world bounds (covers Zone A and Zone C starts while
+    # keeping out-of-envelope spawns rejected).
+    if not (2 <= p['x'] <= 25 and 10 <= p['y'] <= 25 and .20 <= p['z'] <= .5):
+        raise ValueError('spawn must be upright within the utility tunnel starting envelope')
 
 
 def ensure_imu_noise_entries(tree):
@@ -77,8 +83,8 @@ def active_processes():
                 # Container PID 1 may leave a killed Gazebo child as a zombie.
                 # It no longer owns sockets or simulation resources and must not
                 # block a fresh, isolated SITL session.
-                stat = (directory / 'stat').read_text().split(') ', 1)[-1].split()
-                if stat and stat[0] == 'Z':
+                stat = (directory / 'stat').read_text().rsplit(')', 1)[-1].split()
+                if stat and stat[0] in {'Z', 'X'}:
                     continue
                 result.append(f'{directory.name} {name}')
         except (OSError, PermissionError):
@@ -140,15 +146,26 @@ def stop(marker=MARKER):
     print(f'Stopping supervisor {pid}; its own processes will be cleaned up.')
 
 
-def render_world(project, dest):
+def render_world(project, dest, world_file=None):
     package = project / 'drone_ws/src/sky_sentinel_world'
-    sys.path.insert(0, str(package / 'scripts'))
-    from device_state import build_model, read_configuration
-    targets, truth = read_configuration(package/'config/inspection_targets.yaml', package/'config/anomaly_ground_truth.yaml')
-    tree = ET.parse(package/'worlds/sky_sentinel_utility_tunnel_world.world')
-    world = tree.getroot().find('world')
-    for target in targets:
-        world.append(build_model(target, truth[target['device_id']]['current_state']).find('model'))
+    if world_file:
+        world_path = Path(world_file)
+        if not world_path.is_absolute():
+            world_path = (project / world_path).resolve()
+        if not world_path.is_file():
+            raise RuntimeError(f'Missing world file: {world_path}')
+        tree = ET.parse(world_path)
+        world = tree.getroot().find('world')
+        if world is None:
+            raise RuntimeError(f'Invalid SDF world (missing <world>): {world_path}')
+    else:
+        sys.path.insert(0, str(package / 'scripts'))
+        from device_state import build_model, read_configuration
+        targets, truth = read_configuration(package/'config/inspection_targets.yaml', package/'config/anomaly_ground_truth.yaml')
+        tree = ET.parse(package/'worlds/sky_sentinel_utility_tunnel_world.world')
+        world = tree.getroot().find('world')
+        for target in targets:
+            world.append(build_model(target, truth[target['device_id']]['current_state']).find('model'))
     if world.find("./plugin[@name='sky_sentinel_ground_truth']") is None:
         plugin = ET.SubElement(world, 'plugin', {'name': 'sky_sentinel_ground_truth', 'filename': 'libsky_sentinel_ground_truth.so'})
         ET.SubElement(plugin, 'model_name').text = 'iris_mid360'
@@ -185,16 +202,22 @@ def resolve_px4_topic(topic):
 
 
 def check_ros_graph():
-    nodes = command(['ros2', 'node', 'list', '--no-daemon'])
     blocked = ('/gazebo', '/laser_mapping', '/lio_px4_bridge', '/mode_a', '/mode_b', 'offboard')
-    matches = [line for line in nodes.splitlines() if any(k in line.lower() for k in blocked)]
+    deadline = time.monotonic() + 20.0
+    matches = []
+    while True:
+        nodes = command(['ros2', 'node', 'list', '--no-daemon'])
+        matches = [line for line in nodes.splitlines() if any(k in line.lower() for k in blocked)]
+        if not matches or time.monotonic() >= deadline:
+            break
+        time.sleep(0.5)
     if matches:
         raise RuntimeError('Existing ROS nodes: ' + ', '.join(matches))
     topics = command(['ros2', 'topic', 'list', '--no-daemon']).splitlines()
     for topic in ('/clock', '/livox/lidar', '/drone/imu/data', '/Odometry', '/cloud_registered', '/sky_sentinel/gt/model_pose', '/sky_sentinel/gt/imu_pose', '/sky_sentinel/gt/lidar_pose', '/fmu/in/vehicle_visual_odometry', '/fmu/in/offboard_control_mode', '/fmu/in/trajectory_setpoint', '/fmu/in/vehicle_command'):
         if topic not in topics:
             continue
-        text = command(['ros2', 'topic', 'info', topic])
+        text = command(['ros2', 'topic', 'info', '--no-daemon', topic])
         import re
         match = re.search(r'Publisher count:\s*(\d+)', text)
         if not match or int(match.group(1)):
@@ -270,7 +293,10 @@ class Supervisor:
         while time.monotonic() < deadline:
             self.check_children()
             try:
-                result = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=4, text=True)
+                cmd = list(args)
+                if len(cmd) >= 3 and cmd[0] == 'ros2' and cmd[1] == 'topic' and cmd[2] == 'echo' and '--no-daemon' not in cmd:
+                    cmd = cmd[:3] + ['--no-daemon'] + cmd[3:]
+                result = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=10, text=True)
                 if result.returncode == 0:
                     return result.stdout
             except subprocess.TimeoutExpired:
@@ -286,8 +312,11 @@ class Supervisor:
             try:
                 pid = int(entry.name)
                 if entry.stat().st_uid == os.getuid() and os.getsid(pid) == pgid and os.getpgid(pid) == pgid:
+                    stat = (entry / 'stat').read_text().rsplit(')', 1)[1].split()
+                    if stat and stat[0] in {'Z', 'X'}:
+                        continue
                     return True
-            except (OSError, ProcessLookupError):
+            except (OSError, ProcessLookupError, IndexError):
                 continue
         return False
 
@@ -320,18 +349,27 @@ class Supervisor:
                 proc.wait(timeout=1)
             except subprocess.TimeoutExpired:
                 pass
+        # Wait briefly for SIGKILLed descendants to finish exiting before returning,
+        # preventing false "Existing simulation processes" errors on rapid scene switches.
+        kill_deadline = time.monotonic() + 2
+        while time.monotonic() < kill_deadline:
+            if not any(self._group_has_owned_session(proc.pid) for _name, proc in self.children):
+                break
+            time.sleep(.05)
 
 
-def run(fast_lio_config=None, spawn_config=None, log_dir=None):
+def run(fast_lio_config=None, spawn_config=None, log_dir=None, world_file=None, models_dir=None):
     spawn_path = Path(spawn_config or os.environ.get('M05_SPAWN_CONFIG', '') or PROJECT/'config/m0_5_spawn.json')
     spawn = json.loads(spawn_path.read_text())
-    validate_spawn(spawn)
+    effective_world = world_file or os.environ.get('M05_WORLD_FILE', '').strip() or None
+    effective_models = models_dir or os.environ.get('M05_MODELS_DIR', '').strip() or None
+    validate_spawn(spawn, world_file=effective_world)
     preflight()
     lio_config = Path(fast_lio_config) if fast_lio_config else (PROJECT / 'config/m061r2/fast_lio_mid360.yaml')
     if not lio_config.is_file():
         raise RuntimeError(f'Missing FAST-LIO config: {lio_config}')
     RUN.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if MARKER.exists():
+    if MARKER.exists() or MARKER.is_symlink():
         if supervisor_marker_is_active():
             raise RuntimeError(f'Existing supervisor marker {MARKER}; inspect it before proceeding')
         MARKER.unlink(missing_ok=True)
@@ -347,9 +385,25 @@ def run(fast_lio_config=None, spawn_config=None, log_dir=None):
     signal.signal(signal.SIGTERM, interrupted)
     try:
         world = logdir/'world.sdf'
-        render_world(PROJECT, world)
+        render_world(PROJECT, world, world_file=effective_world)
         env = os.environ.copy()
         env['GAZEBO_MODEL_DATABASE_URI'] = ''
+        gz_cwd = None
+        if effective_models:
+            models_path = Path(effective_models)
+            if not models_path.is_absolute():
+                models_path = (PROJECT / models_path).resolve()
+            if models_path.is_dir():
+                existing_gmp = env.get('GAZEBO_MODEL_PATH', '')
+                gmp_parts = [p for p in existing_gmp.split(':') if p]
+                if str(models_path) not in gmp_parts:
+                    env['GAZEBO_MODEL_PATH'] = f'{models_path}:{existing_gmp}' if existing_gmp else str(models_path)
+                existing_grp = env.get('GAZEBO_RESOURCE_PATH', '')
+                grp_parts = [p for p in existing_grp.split(':') if p]
+                if str(models_path.parent) not in grp_parts:
+                    env['GAZEBO_RESOURCE_PATH'] = f'{models_path.parent}:{existing_grp}' if existing_grp else str(models_path.parent)
+                if models_path.parent.is_dir():
+                    gz_cwd = str(models_path.parent)
         # Honour explicit driver selection; this existing NVIDIA-enabled
         # container otherwise selects an unavailable host Intel DRI device.
         if env.get('NVIDIA_VISIBLE_DEVICES') not in (None, '', 'void', 'none'):
@@ -362,7 +416,7 @@ def run(fast_lio_config=None, spawn_config=None, log_dir=None):
         adapted_model = logdir/'iris_mid360_runtime.sdf'
         model_tree.write(adapted_model, encoding='utf-8', xml_declaration=False)
         manager.launch('agent', ['MicroXRCEAgent', 'udp4', '-p', '8888'], env=env)
-        manager.launch('gazebo', ['gzserver', '--verbose', '-s', 'libgazebo_ros_init.so', '-s', 'libgazebo_ros_factory.so', str(world)], env=env)
+        manager.launch('gazebo', ['gzserver', '--verbose', '-s', 'libgazebo_ros_init.so', '-s', 'libgazebo_ros_factory.so', str(world)], env=env, cwd=gz_cwd)
         manager.wait_ros(['python3', str(PROJECT/'scripts/m05_service_ready.py')], '/spawn_entity')
         px4dir = logdir/'px4'
         px4dir.mkdir()
@@ -442,6 +496,8 @@ def main():
     parser.add_argument('--fast-lio-config', default=None, help='Override FAST-LIO YAML config path')
     parser.add_argument('--spawn-config', default=None, help='Scene-specific upright spawn JSON')
     parser.add_argument('--log-dir', default=None, help='Owned output directory for this SITL session')
+    parser.add_argument('--world-file', default=None, help='Optional SDF world file overriding default utility tunnel world')
+    parser.add_argument('--models-dir', default=None, help='Optional external Gazebo models directory')
     args = parser.parse_args()
     try:
         if args.stop:
@@ -451,7 +507,7 @@ def main():
             preflight()
             print('Preflight passed; runtime validation has not run.')
         else:
-            run(fast_lio_config=args.fast_lio_config, spawn_config=args.spawn_config, log_dir=args.log_dir)
+            run(fast_lio_config=args.fast_lio_config, spawn_config=args.spawn_config, log_dir=args.log_dir, world_file=args.world_file, models_dir=args.models_dir)
     except (RuntimeError, OSError, ValueError, json.JSONDecodeError) as exc:
         print(f'M0.5 stopped: {exc}', file=sys.stderr)
         return 1

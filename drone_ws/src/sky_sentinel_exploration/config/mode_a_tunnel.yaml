@@ -29,24 +29,24 @@ mode_a_adaptation:
     ground_height: -0.5
     box_min_x: -3.0
     box_min_y: -11.0
-    box_min_z: 0.4
+    box_min_z: 0.75
     box_max_x: 34.0
     box_max_y: 11.0
     box_max_z: 3.2
-    obstacles_inflation_xy: 0.45
-    obstacles_inflation_z: 0.15
+    obstacles_inflation_xy: 0.55
+    obstacles_inflation_z: 0.25
     max_ray_length: 5.0
     optimistic: false
 
   planner:
-    max_vel: 1.0
-    max_acc: 1.0
+    max_vel: 0.55
+    max_acc: 0.6
     use_360_lidar: true
 
   termination:
-    max_duration_s: 120.0
-    no_frontier_idle_s: 18.0
-    planning_stall_s: 30.0
+    max_duration_s: 0.0
+    no_frontier_idle_s: 25.0
+    planning_stall_s: 45.0
     coverage_target_ratio: 0.85
     min_exploration_s_before_idle_stop: 10.0
     idle_speed_threshold_mps: 0.08

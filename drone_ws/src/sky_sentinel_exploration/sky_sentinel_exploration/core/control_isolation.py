@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, List, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 
 FORBIDDEN_PX4_CONTROL_TOPICS: Tuple[str, ...] = (
@@ -21,6 +21,11 @@ MODE_B_CONFLICT_NODES: Tuple[str, ...] = (
 LEGACY_MODE_A_PX4_NODES: Tuple[str, ...] = (
     "fuel_pos_cmd_to_px4",
     "mode_a_offboard_mission",
+)
+
+AUTHORIZED_SITL_MOTION_NODES: Tuple[str, ...] = (
+    "sky_sentinel_sitl_motion_node",
+    "sitl_motion_node",
 )
 
 
@@ -47,8 +52,9 @@ def audit_control_isolation(
     enable_real_control: bool,
     px4_topic_pub_counts: Dict[str, int],
     active_node_names: Sequence[str],
+    px4_topic_pub_nodes: Optional[Dict[str, Sequence[str]]] = None,
 ) -> IsolationCheckResult:
-    """Fail-closed audit ensuring M1 never activates PX4 motion control or collides with Mode B."""
+    """Fail-closed audit ensuring M1 only allows the sole authorized SITL motion node on /fmu/in/*."""
     reasons: List[str] = []
     if enable_real_control:
         reasons.append("enable_real_control must remain false during M1 (M0.6.3 safety lock)")
@@ -57,6 +63,10 @@ def audit_control_isolation(
     for topic in FORBIDDEN_PX4_CONTROL_TOPICS:
         cnt = int(px4_topic_pub_counts.get(topic, 0))
         pub_counts[topic] = cnt
+        if cnt == 1 and px4_topic_pub_nodes is not None:
+            pubs = [str(n).lstrip("/") for n in px4_topic_pub_nodes.get(topic, ())]
+            if len(pubs) == 1 and pubs[0] in AUTHORIZED_SITL_MOTION_NODES and not enable_real_control:
+                continue
         if cnt > 0:
             reasons.append(f"forbidden PX4 control publisher detected on {topic} (count={cnt})")
 

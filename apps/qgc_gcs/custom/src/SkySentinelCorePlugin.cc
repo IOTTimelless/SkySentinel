@@ -1,15 +1,116 @@
 #include "SkySentinelCorePlugin.h"
 #include "map/LocalEnuMapItem.h"
 
+#include "AppSettings.h"
+#include "FlightMapSettings.h"
+#include "QGCApplication.h"
+#include "QGCMapEngine.h"
+#include "QGCMapTasks.h"
+#include "SettingsManager.h"
+#include "VideoSettings.h"
+
 #include <QtCore/QApplicationStatic>
+#include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
+#include <QtCore/QHash>
+#include <QtCore/QLocale>
 #include <QtCore/QSet>
+#include <QtCore/QSettings>
 #include <QtCore/QStandardPaths>
+#include <QtCore/QTranslator>
 #include <QtQml/QQmlAbstractUrlInterceptor>
 #include <QtQml/QQmlApplicationEngine>
 #include <QtQml/QtQml>
 
 namespace {
+
+// Supplemental Simplified Chinese translator for QGC v5.0.8 strings not yet covered in upstream zh_CN.qm
+class SkySentinelChineseTranslator : public QTranslator {
+public:
+    explicit SkySentinelChineseTranslator(QObject* parent = nullptr) : QTranslator(parent) {}
+
+    bool isEmpty() const final { return false; }
+
+    QString translate(const char* /*context*/,
+                      const char* sourceText,
+                      const char* /*disambiguation*/,
+                      int /*n*/) const final {
+        if (!sourceText) {
+            return {};
+        }
+        static const QHash<QByteArray, QString> kDict = {
+            {"Ready To Fly", QStringLiteral("准备就绪")},
+            {"Ready to Fly", QStringLiteral("准备就绪")},
+            {"Not Ready", QStringLiteral("未就绪")},
+            {"Armed", QStringLiteral("已解锁")},
+            {"Disarmed", QStringLiteral("已上锁")},
+            {"Flying", QStringLiteral("飞行中")},
+            {"Landing", QStringLiteral("降落中")},
+            {"Communication Lost", QStringLiteral("通信中断")},
+            {"Disconnected", QStringLiteral("未连接")},
+            {"Plan Flight", QStringLiteral("航线规划")},
+            {"Analyze Tools", QStringLiteral("分析工具")},
+            {"Vehicle Configuration", QStringLiteral("飞行器配置")},
+            {"Application Settings", QStringLiteral("系统设置")},
+            {"Vehicle Setup", QStringLiteral("飞行器配置")},
+            {"Fly", QStringLiteral("飞行监控")},
+            {"Plan", QStringLiteral("航线规划")},
+            {"General", QStringLiteral("常规设置")},
+            {"Fly View", QStringLiteral("飞行视图")},
+            {"Plan View", QStringLiteral("规划视图")},
+            {"Video", QStringLiteral("视频设置")},
+            {"Telemetry", QStringLiteral("遥测设置")},
+            {"Comm Links", QStringLiteral("通信链路")},
+            {"Offline Maps", QStringLiteral("离线地图")},
+            {"Maps", QStringLiteral("地图设置")},
+            {"MAVLink", QStringLiteral("MAVLink 协议")},
+            {"Console", QStringLiteral("控制台")},
+            {"Log Download", QStringLiteral("日志下载")},
+            {"GeoTag Images", QStringLiteral("图像地理标记")},
+            {"MAVLink Inspector", QStringLiteral("MAVLink 监视器")},
+            {"MAVLink Console", QStringLiteral("MAVLink 控制台")},
+            {"Summary", QStringLiteral("概览")},
+            {"Sensors", QStringLiteral("传感器")},
+            {"Flight Modes", QStringLiteral("飞行模式")},
+            {"Power", QStringLiteral("电源配置")},
+            {"Safety", QStringLiteral("安全保护")},
+            {"Parameters", QStringLiteral("飞控参数")},
+            {"Motors", QStringLiteral("电机测试")},
+            {"Actuators", QStringLiteral("执行器")},
+            {"Camera", QStringLiteral("相机设置")},
+            {"Specify Position", QStringLiteral("指定地图坐标")},
+            {"Double-click to exit full screen", QStringLiteral("双击退出全屏")},
+            {"Close", QStringLiteral("关闭")},
+            {"Cancel", QStringLiteral("取消")},
+            {"OK", QStringLiteral("确定")},
+            {"Ok", QStringLiteral("确定")},
+            {"Apply", QStringLiteral("应用")},
+            {"Save", QStringLiteral("保存")},
+            {"Delete", QStringLiteral("删除")},
+            {"Reset", QStringLiteral("重置")},
+        };
+        const auto it = kDict.constFind(QByteArray(sourceText));
+        if (it != kDict.constEnd()) {
+            return it.value();
+        }
+        return {};
+    }
+};
+
+constexpr double kDefaultChinaLat = 39.9042;
+constexpr double kDefaultChinaLon = 116.4074;
+constexpr double kDefaultChinaZoom = 15.0;
+
+QString domesticUrlForStyle(const QString& styleId) {
+    if (styleId == QLatin1String("amap_satellite")) {
+        return QStringLiteral("https://webst01.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}");
+    }
+    if (styleId == QLatin1String("amap_road")) {
+        return QStringLiteral("https://webrd02.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=7&x={x}&y={y}&z={z}");
+    }
+    // Default: AMap Chinese standard vector street map
+    return QStringLiteral("https://webrd01.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}");
+}
 
 class SkySentinelQmlUrlInterceptor : public QQmlAbstractUrlInterceptor {
 public:
@@ -55,11 +156,138 @@ QGCCorePlugin* SkySentinelCorePlugin::instance() {
 }
 
 void SkySentinelCorePlugin::init() {
+    applyChineseLocaleAndDomesticDefaults();
+
     // Independent SQLite archive database (completely separate from Web GCS)
     const QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
     archiveStore_->openDatabase(QDir(dataDir).filePath(QStringLiteral("skysentinel_qgc_archive.db")));
 
     bridgeClient_->connectToBridge();
+}
+
+void SkySentinelCorePlugin::applyChineseLocaleAndDomesticDefaults() {
+    auto* settingsMgr = SettingsManager::instance();
+    if (!settingsMgr) {
+        return;
+    }
+
+    // 1. Ensure Simplified Chinese (zh_CN) is saved in QSettings without triggering reboot-required dialog
+    {
+        QSettings settings;
+        if (settings.value(QStringLiteral("qLocaleLanguage"), 0).toInt() != static_cast<int>(QLocale::Chinese)) {
+            settings.setValue(QStringLiteral("qLocaleLanguage"), static_cast<int>(QLocale::Chinese));
+            if (qgcApp()) {
+                qgcApp()->setLanguage();
+            }
+        }
+    }
+    if (!chineseTranslator_) {
+        chineseTranslator_ = new SkySentinelChineseTranslator(this);
+        QCoreApplication::installTranslator(chineseTranslator_);
+    }
+    if (auto* appSettings = settingsMgr->appSettings()) {
+        // Keep dark industrial theme by default
+        if (auto* paletteFact = appSettings->indoorPalette()) {
+            if (paletteFact->rawValue().toInt() != 1) {
+                paletteFact->setRawValue(1);
+            }
+        }
+    }
+
+    // 2. Configure domestic online tile map (AMap China) as default
+    auto* flightMapSettings = settingsMgr->flightMapSettings();
+    auto* appSettings = settingsMgr->appSettings();
+    if (flightMapSettings && appSettings) {
+        const QString curUrl = appSettings->customURL()->rawValue().toString();
+        if (curUrl.contains(QLatin1String("style=6"))) {
+            domesticMapStyle_ = QStringLiteral("amap_satellite");
+        } else if (curUrl.contains(QLatin1String("style=7"))) {
+            domesticMapStyle_ = QStringLiteral("amap_road");
+        } else {
+            domesticMapStyle_ = QStringLiteral("amap_street");
+        }
+
+        if (!curUrl.contains(QLatin1String("autonavi.com")) &&
+            !curUrl.contains(QLatin1String("tianditu.gov.cn"))) {
+            appSettings->customURL()->setRawValue(domesticUrlForStyle(domesticMapStyle_));
+        }
+        if (flightMapSettings->mapProvider()->rawValue().toString() != QLatin1String("CustomURL")) {
+            flightMapSettings->mapProvider()->setRawValue(QStringLiteral("CustomURL"));
+        }
+        if (flightMapSettings->mapType()->rawValue().toString() != QLatin1String("Custom")) {
+            flightMapSettings->mapType()->setRawValue(QStringLiteral("Custom"));
+        }
+    }
+
+    // 3. Reset overseas default coordinates (e.g. Zurich 47.39, 8.54) to China reference location
+    {
+        QSettings settings;
+        settings.beginGroup(QStringLiteral("FlightMapPosition"));
+        const double lat = settings.value(QStringLiteral("Latitude"), 0.0).toDouble();
+        const double lon = settings.value(QStringLiteral("Longitude"), 0.0).toDouble();
+        const bool inChina = (lat >= 3.0 && lat <= 54.0 && lon >= 73.0 && lon <= 136.0);
+        if (!inChina) {
+            settings.setValue(QStringLiteral("Latitude"), kDefaultChinaLat);
+            settings.setValue(QStringLiteral("Longitude"), kDefaultChinaLon);
+            settings.setValue(QStringLiteral("FlightMapZoom"), kDefaultChinaZoom);
+        }
+        settings.endGroup();
+    }
+
+    // 4. Default UDP H.264 stream on port 5600 matching ros2_gst_video_bridge
+    if (auto* videoSettings = settingsMgr->videoSettings()) {
+        const QString curSource = videoSettings->videoSource()->rawValue().toString();
+        if (curSource.isEmpty() || curSource == QLatin1String(VideoSettings::videoSourceNoVideo)) {
+            videoSettings->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
+        }
+        if (videoSettings->udpUrl()->rawValue().toString().trimmed().isEmpty()) {
+            videoSettings->udpUrl()->setRawValue(QStringLiteral("5600"));
+        }
+    }
+}
+
+QString SkySentinelCorePlugin::domesticMapLabel() const {
+    if (domesticMapStyle_ == QLatin1String("amap_satellite")) {
+        return QStringLiteral("高德卫星影像");
+    }
+    if (domesticMapStyle_ == QLatin1String("amap_road")) {
+        return QStringLiteral("高德经典路网");
+    }
+    return QStringLiteral("高德标准地图");
+}
+
+void SkySentinelCorePlugin::setDomesticMapStyle(const QString& styleId) {
+    QString normalized = styleId.trimmed();
+    if (normalized != QLatin1String("amap_satellite") &&
+        normalized != QLatin1String("amap_road")) {
+        normalized = QStringLiteral("amap_street");
+    }
+
+    const bool changed = (domesticMapStyle_ != normalized);
+    domesticMapStyle_ = normalized;
+
+    if (auto* settingsMgr = SettingsManager::instance()) {
+        if (auto* appSettings = settingsMgr->appSettings()) {
+            appSettings->customURL()->setRawValue(domesticUrlForStyle(normalized));
+        }
+        if (auto* flightMapSettings = settingsMgr->flightMapSettings()) {
+            flightMapSettings->mapProvider()->setRawValue(QStringLiteral("CustomURL"));
+            flightMapSettings->mapType()->setRawValue(QStringLiteral("Custom"));
+        }
+    }
+
+    // Reset cached CustomURL tiles so switching between AMap street/satellite takes effect immediately
+    if (changed) {
+        if (auto* mapEngine = getQGCMapEngine()) {
+            mapEngine->addTask(new QGCResetTask());
+        }
+    }
+
+    emit domesticMapStyleChanged();
+}
+
+QGeoCoordinate SkySentinelCorePlugin::defaultChinaCoordinate() const {
+    return QGeoCoordinate(kDefaultChinaLat, kDefaultChinaLon);
 }
 
 void SkySentinelCorePlugin::cleanup() {
@@ -71,6 +299,9 @@ void SkySentinelCorePlugin::cleanup() {
     }
     if (qmlEngine_ && urlInterceptor_) {
         qmlEngine_->removeUrlInterceptor(urlInterceptor_);
+    }
+    if (chineseTranslator_) {
+        QCoreApplication::removeTranslator(chineseTranslator_);
     }
     delete urlInterceptor_;
     urlInterceptor_ = nullptr;
@@ -130,7 +361,6 @@ bool SkySentinelCorePlugin::overrideSettingsGroupVisibility(const QString& name)
         QStringLiteral("RemoteID"),
         QStringLiteral("APMMavlinkStreamRate"),
         QStringLiteral("AutoConnect"),
-        QStringLiteral("FlightMap"),
         QStringLiteral("Joystick"),
     };
     return !kHiddenGroups.contains(name);

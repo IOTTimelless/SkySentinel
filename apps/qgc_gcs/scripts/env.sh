@@ -42,6 +42,9 @@ export Qt6_DIR="${QT_ROOT_DIR}/lib/cmake/Qt6"
 export CMAKE_PREFIX_PATH="${QT_ROOT_DIR}${CMAKE_PREFIX_PATH:+:${CMAKE_PREFIX_PATH}}"
 export PKG_CONFIG_PATH="${QT_ROOT_DIR}/lib/pkgconfig${PKG_CONFIG_PATH:+:${PKG_CONFIG_PATH}}"
 export LD_LIBRARY_PATH="${QT_ROOT_DIR}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+if [[ -d "${QT_BASE_DIR}/ext_libs/usr/lib/x86_64-linux-gnu" ]]; then
+    export LD_LIBRARY_PATH="${QT_BASE_DIR}/ext_libs/usr/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH}"
+fi
 export QT_PLUGIN_PATH="${QT_ROOT_DIR}/plugins"
 export QML2_IMPORT_PATH="${QT_ROOT_DIR}/qml"
 export QML_IMPORT_PATH="${QT_ROOT_DIR}/qml"

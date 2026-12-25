@@ -106,8 +106,8 @@ class GatewayContractTest(unittest.TestCase):
   schema=json.loads((ROOT/'contracts/gcs_state.schema.json').read_text())
   self.assertEqual(schema['properties']['schema_version']['const'],'gcs.state.v1')
   source=(ROOT/'gateway/gateway.py').read_text()
-  self.assertIn("GCS_MODE",source)
-  self.assertIn("OBSERVE_ONLY",source)
+  self.assertIn("MODE = 'SITL_CONTROL'",source)
+  self.assertIn("SITL_CONTROL",source)
   self.assertNotIn('create_publisher',source)
   self.assertNotIn("'/fmu/in/",source)
   self.assertIn("/sky_sentinel/mode_a/status",source)
@@ -134,11 +134,11 @@ class GatewayContractTest(unittest.TestCase):
  def test_runtime_control_allowlist_and_rejection(self):
   from apps.ground_station.gateway import gateway as gw
   ok_start = gw.validate_runtime_control_payload({
-   'action': 'START', 'request_id': 'req-1', 'profile': 'zone_c_inspection', 'mode': 'KINEMATIC',
+   'action': 'START', 'request_id': 'req-1', 'profile': 'zone_c_inspection', 'mode': 'SITL_CONTROL',
   })
   self.assertEqual(ok_start['action'], 'START')
   self.assertEqual(ok_start['profile'], 'zone_c_inspection')
-  self.assertEqual(ok_start['mode'], 'KINEMATIC')
+  self.assertEqual(ok_start['mode'], 'SITL_CONTROL')
   ok_stop = gw.validate_runtime_control_payload({'action': 'STOP', 'request_id': 'req-2'})
   self.assertEqual(ok_stop['action'], 'STOP')
   for bad in (
@@ -146,7 +146,6 @@ class GatewayContractTest(unittest.TestCase):
    {'action': 'SWITCH', 'request_id': 'r2', 'profile': 'zone_a_exploration', 'command': 'rm -rf /'},
    {'action': 'START', 'request_id': 'r3', 'profile': 'zone_c_inspection', 'map': '/etc/passwd'},
    {'action': 'START', 'request_id': 'r4', 'profile': 'unknown_profile'},
-   {'action': 'START', 'request_id': 'r5', 'profile': 'zone_c_inspection', 'mode': 'SITL_CONTROL'},
    {'action': 'EXEC', 'request_id': 'r6'},
    {'action': 'STOP', 'request_id': ''},
   ):

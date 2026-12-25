@@ -28,7 +28,15 @@ def digest(path):
 
 
 def sockets(proc):
-    return {os.readlink(fd) for fd in (proc/'fd').iterdir() if fd.is_symlink()}
+    owned = set()
+    for fd in (proc / 'fd').iterdir():
+        try:
+            if fd.is_symlink():
+                owned.add(os.readlink(fd))
+        except (FileNotFoundError, PermissionError, OSError):
+            # Transient file descriptors may close between iterdir() and readlink().
+            continue
+    return owned
 
 
 def connections(proto, proc):
@@ -139,6 +147,9 @@ class SITLRuntimeHandle(Instance):
             try:
                 name = (p / 'comm').read_text().strip()
                 if name in ('px4', 'MicroXRCEAgent', 'gzserver'):
+                    stat_fields = (p / 'stat').read_text().rsplit(')', 1)[-1].split()
+                    if stat_fields and stat_fields[0] in {'Z', 'X'}:
+                        continue
                     if name == 'px4' and (p / 'cwd').resolve() != self.cwd:
                         continue
                     require(name not in self.procs, f'duplicate process {name}')

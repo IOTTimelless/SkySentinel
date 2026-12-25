@@ -9,7 +9,7 @@ Rectangle {
     required property var safetyController
     required property var theme
 
-    implicitHeight: 52
+    implicitHeight: 54
     color: theme.bgPanel
     border.color: theme.borderSubtle
     border.width: 1
@@ -20,23 +20,23 @@ Rectangle {
         anchors.rightMargin: 12
         spacing: 12
 
-        // Brand + Real-Control Lock Badge
+        // 品牌标识与实机安全锁
         ColumnLayout {
-            spacing: 0
+            spacing: 1
             Label {
-                text: "SKYSENTINEL GCS"
+                text: "天哨工业巡检地面站"
                 color: theme.accentCyan
                 font.pixelSize: 13
                 font.bold: true
             }
             Label {
-                text: "real_ctrl=false | MAVLink-TX:LOCKED"
+                text: "实机控权锁定 | 禁止直发 MAVLink"
                 color: theme.textSecondary
                 font.pixelSize: 9
             }
         }
 
-        // Link State Pill
+        // 桥接链路状态胶囊
         Rectangle {
             radius: 4
             color: bridgeClient && bridgeClient.connected ? "#14532D" : "#7F1D1D"
@@ -46,14 +46,14 @@ Rectangle {
             Label {
                 id: linkLbl
                 anchors.centerIn: parent
-                text: bridgeClient ? ("IPC: " + bridgeClient.linkState) : "IPC: OFFLINE"
+                text: "桥接：" + (bridgeClient ? theme.linkStateLabel(bridgeClient.linkState) : "已断开")
                 color: theme.textPrimary
                 font.pixelSize: 11
                 font.bold: true
             }
         }
 
-        // Authority Mode Badge
+        // 运行权限模式徽章
         Rectangle {
             radius: 4
             color: vehicle ? theme.modeColor(vehicle.backendMode, vehicle.telemetryFresh) : theme.modeOffline
@@ -62,69 +62,81 @@ Rectangle {
             Label {
                 id: modeLbl
                 anchors.centerIn: parent
-                text: vehicle && vehicle.telemetryFresh
-                      ? (vehicle.backendMode + (vehicle.backendMode === "OBSERVE_ONLY" ? " (READ-ONLY)" : ""))
-                      : "N/A / OFFLINE"
+                text: vehicle ? theme.backendModeLabel(vehicle.backendMode, vehicle.telemetryFresh) : "离线 / 无遥测"
                 color: "#FFFFFF"
                 font.pixelSize: 11
                 font.bold: true
             }
         }
 
-        // Health & EKF-EV (No GPS!)
+        // 状态、健康与视觉里程计（无 GPS）
         ColumnLayout {
             spacing: 1
+            Layout.maximumWidth: 270
             Label {
+                readonly property string shortMapRev: (vehicle && vehicle.mapRevision && vehicle.mapRevision.length > 8)
+                                                      ? vehicle.mapRevision.slice(0, 8)
+                                                      : (vehicle && vehicle.mapRevision ? vehicle.mapRevision : "未知")
                 text: vehicle && vehicle.telemetryFresh
-                      ? ("STATE: " + vehicle.motionState + " | MAP: " + vehicle.mapRevision)
-                      : "STATE: N/A | MAP: N/A"
+                      ? ("状态：" + theme.motionStateLabel(vehicle.motionState) + " | 地图：" + shortMapRev)
+                      : "状态：离线 | 地图：未知"
                 color: theme.textPrimary
                 font.pixelSize: 11
+                elide: Text.ElideRight
+                Layout.fillWidth: true
             }
             Label {
                 text: vehicle && vehicle.telemetryFresh
-                      ? ("HEALTH: " + (vehicle.healthOk ? "OK" : "FAIL")
-                         + " | EKF-EV: " + (vehicle.ekfEvActive ? "ACTIVE" : "OFF")
-                         + " | NO-GPS ENU")
-                      : "HEALTH: N/A | EKF-EV: N/A"
+                      ? ("健康：" + (vehicle.healthOk ? "正常" : "异常")
+                         + " | 视觉里程计：" + (vehicle.ekfEvActive ? "激活" : "未激活")
+                         + " | 无GPS定位")
+                      : "健康：离线 | 视觉里程计：未连接"
                 color: (vehicle && vehicle.telemetryFresh && vehicle.healthOk) ? theme.statusOk : theme.statusWarn
                 font.pixelSize: 10
+                elide: Text.ElideRight
+                Layout.fillWidth: true
             }
         }
 
-        // ENU Kinematics
+        // 局部 ENU 坐标与运动学信息
         ColumnLayout {
             spacing: 1
             Layout.fillWidth: true
+            Layout.minimumWidth: 160
             Label {
                 text: vehicle && vehicle.telemetryFresh
-                      ? ("ENU: (" + vehicle.posX.toFixed(2) + ", " + vehicle.posY.toFixed(2) + ", " + vehicle.posZ.toFixed(2) + ") m")
-                      : "ENU: N/A"
+                      ? ("局部坐标(ENU)：(" + vehicle.posX.toFixed(2) + ", " + vehicle.posY.toFixed(2) + ", " + vehicle.posZ.toFixed(2) + ") m")
+                      : "局部坐标(ENU)：等待遥测"
                 color: theme.textPrimary
                 font.family: "Monospace"
                 font.pixelSize: 11
+                elide: Text.ElideRight
+                Layout.fillWidth: true
             }
             Label {
                 text: vehicle && vehicle.telemetryFresh
-                      ? ("SPD: " + vehicle.groundSpeedMps.toFixed(2) + " m/s | GOAL: "
-                         + vehicle.distanceToGoalM.toFixed(2) + " m | YAW_ERR: "
+                      ? ("地速：" + vehicle.groundSpeedMps.toFixed(2) + " m/s | 距目标："
+                         + vehicle.distanceToGoalM.toFixed(2) + " m | 航向差："
                          + (vehicle.yawErrorRad * 57.2958).toFixed(1) + "°")
-                      : "SPD: N/A | GOAL: N/A"
+                      : "地速：-- | 距目标：-- | 航向差：--"
                 color: theme.textSecondary
                 font.family: "Monospace"
                 font.pixelSize: 10
+                elide: Text.ElideRight
+                Layout.fillWidth: true
             }
         }
 
-        // Persistent Emergency ABORT (Two-Step Confirmation)
+        // 常驻紧急中止按钮（两步确认）
         Button {
             id: abortBtn
             text: safetyController && safetyController.abortConfirmationPending
-                  ? "CONFIRM ABORT!"
-                  : "E-STOP ABORT"
+                  ? "确认紧急中止！"
+                  : "紧急中止"
             enabled: safetyController ? safetyController.canSendAbort : false
             implicitHeight: 34
-            implicitWidth: 132
+            implicitWidth: 116
+            Layout.minimumWidth: 110
             background: Rectangle {
                 radius: 4
                 color: !abortBtn.enabled ? "#334155"
@@ -150,9 +162,9 @@ Rectangle {
             }
         }
 
-        Button {
+        SkyButton {
             visible: safetyController ? safetyController.abortConfirmationPending : false
-            text: "Cancel"
+            text: "取消"
             implicitHeight: 34
             onClicked: if (safetyController) safetyController.cancelAbortConfirmation()
         }

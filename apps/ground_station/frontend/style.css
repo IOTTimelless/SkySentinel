@@ -292,6 +292,28 @@ html, body {
   place-items: center;
 }
 .icon-btn:hover { background: var(--bg-elevated); color: var(--text); }
+/* 飞行监控右侧栏紧凑布局：保证首屏同时看到 RGB 相机与核心遥测 */
+.flight-sidebar { padding: 8px 10px; gap: 8px; }
+.flight-sidebar .panel-head { padding: 6px 10px; }
+.flight-sidebar .panel-body { padding: 8px 10px; gap: 7px; }
+.flight-sidebar .camera-box { aspect-ratio: 16 / 9; max-height: 185px; }
+.flight-sidebar .drone-3d-box { padding: 6px 8px; gap: 8px; }
+.flight-sidebar #drone-preview { width: 100px; height: 70px; }
+.flight-sidebar .telemetry-grid { gap: 5px; }
+.flight-sidebar .telemetry-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 6px; }
+.flight-sidebar .metric { padding: 4px 6px; }
+.flight-sidebar .metric-label { font-size: 10px; margin-bottom: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.flight-sidebar .metric-val { font-size: 12px; }
+.flight-sidebar #attitude-horizon { height: 56px; border-radius: var(--radius-sm); border: 1px solid var(--border); display: block; }
+.telemetry-more { border: 1px solid var(--border); border-radius: var(--radius-sm); background: rgba(13, 20, 29, 0.55); padding: 4px 7px; }
+.telemetry-more > summary { cursor: pointer; font-size: 11px; color: var(--text-dim); user-select: none; }
+.telemetry-more > summary:hover { color: var(--accent); }
+.telemetry-more .mono { font-size: 11px; white-space: nowrap; }
+.map-stage.layout-split .stage-viewports { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.map-stage.layout-split .stage-map-pane, .map-stage.layout-split .stage-cam-pane { width: 100%; height: 100%; }
+.map-stage.layout-split .stage-cam-pane canvas { object-fit: cover; }
+.map-stage.layout-split .stage-cam-pane .camera-badge, .map-stage.layout-camera .stage-cam-pane .camera-badge { top: 48px; left: 10px; }
+
 
 select, input[type="text"], input[type="number"] {
   height: 29px;
@@ -836,19 +858,12 @@ select:focus, input:focus { border-color: var(--accent); }
   width: 100%;
   border-collapse: collapse;
   font-size: 12px;
-  table-layout: fixed;
 }
 .health-table th, .health-table td {
   padding: 6px 8px;
   border-bottom: 1px solid var(--border);
   text-align: left;
-  vertical-align: top;
-  overflow-wrap: anywhere;
-  word-break: break-word;
 }
-.health-table th:nth-child(1) { width: 32%; }
-.health-table th:nth-child(2) { width: 20%; }
-.health-table th:nth-child(3) { width: 48%; }
 .health-table th { color: var(--text-muted); font-weight: 500; font-size: 11px; }
 
 /* 底部简洁状态栏 */

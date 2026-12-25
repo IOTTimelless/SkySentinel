@@ -19,6 +19,7 @@ from rosgraph_msgs.msg import Clock
 from sensor_msgs.msg import PointCloud2
 from sensor_msgs_py import point_cloud2
 from std_msgs.msg import String
+from sky_sentinel_msgs.msg import MotionStatus
 from sky_sentinel_msgs.srv import ExplorationCommand, MotionCommand
 from visualization_msgs.msg import Marker
 
@@ -137,6 +138,8 @@ class ModeAExplorationSupervisor(Node):
         self._last_pos_cmd_flag: int = 0
         self._last_isolation: Optional[Dict[str, object]] = None
         self._last_cloud_ingest_wall: float = 0.0
+        self._motion_state: str = ""
+        self._motion_message: str = ""
 
         # Publishers: ONLY trigger goal for FUEL waypoint_generator and status JSON.
         # NEVER publishes to /fmu/in/*.
@@ -155,6 +158,7 @@ class ModeAExplorationSupervisor(Node):
         self.create_subscription(Bspline, "/planning/bspline", self._bspline_cb, 10)
         self.create_subscription(PositionCommand, "/planning/pos_cmd", self._pos_cmd_cb, 20)
         self.create_subscription(Marker, "/planning_vis/frontier", self._frontier_cb, 50)
+        self.create_subscription(MotionStatus, "/sky_sentinel/motion/status", self._motion_status_cb, 10)
 
         self.create_timer(1.0, self._tick)
         self.get_logger().info(
@@ -275,15 +279,23 @@ class ModeAExplorationSupervisor(Node):
         self._last_pos_cmd_flag = int(msg.trajectory_flag)
         self.termination.notify_command_speed(self._elapsed_wall_s(), speed)
 
+    def _motion_status_cb(self, msg: MotionStatus) -> None:
+        self._motion_state = str(msg.motion_state or "").strip().upper()
+        self._motion_message = str(msg.detail or "").strip()
+
     def _run_isolation_audit(self) -> Tuple[bool, str]:
         px4_counts: Dict[str, int] = {}
+        px4_nodes: Dict[str, List[str]] = {}
         for topic in FORBIDDEN_PX4_CONTROL_TOPICS:
-            px4_counts[topic] = self.count_publishers(topic)
+            infos = self.get_publishers_info_by_topic(topic)
+            px4_counts[topic] = len(infos)
+            px4_nodes[topic] = [str(info.node_name).lstrip("/") for info in infos]
         active_nodes = [name for name, _ns in self.get_node_names_and_namespaces()]
         res = audit_control_isolation(
             enable_real_control=self.enable_real_control,
             px4_topic_pub_counts=px4_counts,
             active_node_names=active_nodes,
+            px4_topic_pub_nodes=px4_nodes,
         )
         self._last_isolation = res.to_dict()
         return (res.ok, "; ".join(res.reasons))
@@ -428,17 +440,25 @@ class ModeAExplorationSupervisor(Node):
         ):
             self._send_trigger()
 
+        safety_ok = iso_ok
+        safety_detail = iso_detail
+        if safety_ok and self._triggered and not self._terminated and self._motion_state in ("ABORTED", "LANDED"):
+            safety_ok = False
+            safety_detail = f"motion_state={self._motion_state}" + (
+                f" ({self._motion_message})" if self._motion_message else ""
+            )
+
         cov_summary = self.coverage.summary(self._elapsed_wall_s())
         terminated, reason, detail = self.termination.evaluate(
             now_s=self._elapsed_wall_s(),
             coverage_ratio=float(cov_summary["coverage_ratio"]),
-            safety_ok=iso_ok,
-            safety_detail=iso_detail,
+            safety_ok=safety_ok,
+            safety_detail=safety_detail,
         )
         if terminated and not self._terminated:
             self._terminated = True
             if self.wait_for_map_handover and reason in HANDOVER_REASONS:
-                self._handover_deadline = now_wall + 18.0
+                self._handover_deadline = now_wall + 35.0
             self.history.record_event(self._elapsed_wall_s(), f"TERMINATED:{reason.value}", detail)
             self.get_logger().info(f"Mode A exploration terminated: {reason.value} ({detail})")
 
