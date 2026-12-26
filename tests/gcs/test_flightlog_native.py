@@ -69,3 +69,49 @@ def test_archive_correlation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     assert rows[0]["session_id"] == "sess-1"
     assert rows[0]["mission_id"] == "mission-1"
     assert rows[0]["mode"] == "SITL_CONTROL"
+
+
+def test_fast_list_skips_ulog_parse_and_preserves_lazy_record(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = {"parse": 0}
+
+    class CountingULog(FakeULog):
+        def __init__(self, _path: str) -> None:
+            calls["parse"] += 1
+
+    monkeypatch.setitem(sys.modules, "pyulog", types.SimpleNamespace(ULog=CountingULog))
+    create_log(tmp_path / "logs")
+    service = FlightLogService(tmp_path / "logs", tmp_path / "archive.sqlite3", quiet_s=1)
+
+    rows = service.list(session_id="sess-fast")
+    assert len(rows) == 1
+    assert rows[0]["status"] == "COMPLETE"
+    assert calls["parse"] == 0
+
+    detail = service.record(rows[0]["relative_path"])
+    assert detail["fields"] == ["vehicle_local_position[0].x", "vehicle_local_position[0].timestamp"] or "vehicle_local_position[0].x" in detail["fields"]
+    assert detail["sha256"]
+    assert calls["parse"] == 1
+
+    # Subsequent fast list must preserve lazily parsed metadata and not re-parse.
+    rows_after = service.list(session_id="sess-fast")
+    assert rows_after[0]["sha256"] == detail["sha256"]
+    assert rows_after[0]["duration_s"] == detail["duration_s"]
+    assert "vehicle_local_position[0].x" in rows_after[0]["metadata"]["fields"]
+    assert calls["parse"] == 1
+
+
+def test_runtime_glob_pattern_discovers_session_ulogs(tmp_path: Path) -> None:
+    p = tmp_path / "zone_c_20261226" / "px4_stack" / "px4" / "log" / "2026-12-26" / "10_00_00.ulg"
+    p.parent.mkdir(parents=True)
+    p.write_bytes(b"ULog\x01\x12\x35native")
+    old = time.time() - 10
+    os.utime(p, (old, old))
+    # Unrelated .ulg outside pattern should be ignored when glob_pattern is scoped.
+    other = tmp_path / "other" / "ignored.ulg"
+    other.parent.mkdir(parents=True)
+    other.write_bytes(b"ULog\x01\x12\x35native")
+    os.utime(other, (old, old))
+
+    store = NativeUlogStore(tmp_path, quiet_s=1, glob_pattern="*/px4_stack/px4/log/*/*.ulg")
+    rows = store.fast_list()
+    assert [r.relative_path for r in rows] == ["zone_c_20261226/px4_stack/px4/log/2026-12-26/10_00_00.ulg"]

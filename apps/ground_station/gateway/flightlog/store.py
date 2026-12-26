@@ -94,13 +94,39 @@ def inspect_file(path: Path, *, quiet_s: float = 3.0, now: float | None = None) 
     return FlightLogRecord(relative, path.name, "COMPLETE", "PX4_ULOG", size, _sha256(path), start, end, max(0.0, (end - start) / 1_000_000), fields)
 
 
+def inspect_file_fast(path: Path, *, quiet_s: float = 3.0, now: float | None = None) -> FlightLogRecord:
+    """Lightweight stat + magic header check without parsing full ULog or computing SHA-256."""
+    relative = path.name
+    st = path.stat()
+    size = st.st_size
+    if path.suffix.lower() != ".ulg":
+        return FlightLogRecord(relative, path.name, "REJECTED", "PX4_ULOG", size, None, None, None, None, (), "expected .ulg")
+    if size > MAX_LOG_BYTES:
+        return FlightLogRecord(relative, path.name, "REJECTED", "PX4_ULOG", size, None, None, None, None, (), f"log exceeds {MAX_LOG_BYTES // (1024 * 1024)} MiB")
+    now = time.time() if now is None else now
+    if now - st.st_mtime < quiet_s:
+        return FlightLogRecord(relative, path.name, "INCOMPLETE", "PX4_ULOG", size, None, None, None, None, (), "file is still being written")
+    with path.open("rb") as stream:
+        if stream.read(len(ULOG_MAGIC)) != ULOG_MAGIC:
+            return FlightLogRecord(relative, path.name, "INVALID", "PX4_ULOG", size, None, None, None, None, (), "invalid ULog header")
+    return FlightLogRecord(relative, path.name, "COMPLETE", "PX4_ULOG", size, None, None, None, None, ())
+
+
 class NativeUlogStore:
-    def __init__(self, root: str | Path, *, quiet_s: float = 3.0) -> None:
+    def __init__(self, root: str | Path, *, quiet_s: float = 3.0, glob_pattern: str = "**/*.ulg") -> None:
         self.root = Path(root).expanduser().resolve()
         self.quiet_s = quiet_s
+        self.glob_pattern = glob_pattern
+        self._record_cache: dict[str, tuple[int, int, FlightLogRecord]] = {}
+        self._ulog_cache: dict[str, tuple[int, int, Any]] = {}
 
     def _relative(self, path: Path) -> str:
         return path.relative_to(self.root).as_posix()
+
+    def _iter_files(self) -> list[Path]:
+        if not self.root.is_dir():
+            return []
+        return [p for p in self.root.glob(self.glob_pattern) if p.is_file()]
 
     def resolve(self, relative_path: str) -> Path:
         candidate = (self.root / relative_path).resolve()
@@ -110,24 +136,70 @@ class NativeUlogStore:
             raise FileNotFoundError(relative_path)
         return candidate
 
-    def list(self) -> list[FlightLogRecord]:
-        if not self.root.is_dir():
-            return []
+    def fast_list(self) -> list[FlightLogRecord]:
+        """List ULog files quickly using stat + header magic without full parsing."""
         records = []
-        for path in self.root.rglob("*.ulg"):
-            if path.is_file():
-                record = inspect_file(path, quiet_s=self.quiet_s)
-                records.append(FlightLogRecord(
-                    self._relative(path), record.filename, record.status, record.source,
-                    record.size_bytes, record.sha256, record.start_time_us, record.end_time_us,
-                    record.duration_s, record.fields, record.error,
-                ))
+        for path in self._iter_files():
+            rel = self._relative(path)
+            st = path.stat()
+            cached = self._record_cache.get(rel)
+            if cached is not None and cached[0] == st.st_size and cached[1] == st.st_mtime_ns:
+                records.append(cached[2])
+                continue
+            record = inspect_file_fast(path, quiet_s=self.quiet_s)
+            records.append(FlightLogRecord(
+                rel, record.filename, record.status, record.source,
+                record.size_bytes, record.sha256, record.start_time_us, record.end_time_us,
+                record.duration_s, record.fields, record.error,
+            ))
+        return sorted(records, key=lambda item: item.relative_path, reverse=True)
+
+    def list(self) -> list[FlightLogRecord]:
+        records = []
+        for path in self._iter_files():
+            rel = self._relative(path)
+            st = path.stat()
+            cached = self._record_cache.get(rel)
+            if cached is not None and cached[0] == st.st_size and cached[1] == st.st_mtime_ns:
+                records.append(cached[2])
+                continue
+            item = inspect_file(path, quiet_s=self.quiet_s)
+            rec = FlightLogRecord(
+                rel, item.filename, item.status, item.source,
+                item.size_bytes, item.sha256, item.start_time_us, item.end_time_us,
+                item.duration_s, item.fields, item.error,
+            )
+            if rec.status == "COMPLETE":
+                self._record_cache[rel] = (st.st_size, st.st_mtime_ns, rec)
+            records.append(rec)
         return sorted(records, key=lambda item: item.relative_path, reverse=True)
 
     def record(self, relative_path: str) -> FlightLogRecord:
         path = self.resolve(relative_path)
+        rel = self._relative(path)
+        st = path.stat()
+        cached = self._record_cache.get(rel)
+        if cached is not None and cached[0] == st.st_size and cached[1] == st.st_mtime_ns:
+            return cached[2]
         item = inspect_file(path, quiet_s=self.quiet_s)
-        return FlightLogRecord(self._relative(path), item.filename, item.status, item.source, item.size_bytes, item.sha256, item.start_time_us, item.end_time_us, item.duration_s, item.fields, item.error)
+        rec = FlightLogRecord(rel, item.filename, item.status, item.source, item.size_bytes, item.sha256, item.start_time_us, item.end_time_us, item.duration_s, item.fields, item.error)
+        if rec.status == "COMPLETE":
+            self._record_cache[rel] = (st.st_size, st.st_mtime_ns, rec)
+        return rec
+
+    def _load_ulog(self, relative_path: str, path: Path) -> Any:
+        st = path.stat()
+        cached = self._ulog_cache.get(relative_path)
+        if cached is not None and cached[0] == st.st_size and cached[1] == st.st_mtime_ns:
+            return cached[2]
+        from pyulog import ULog
+
+        log = ULog(str(path))
+        # Keep only the most recent parsed ULog in memory to bound RAM usage.
+        if len(self._ulog_cache) >= 2:
+            self._ulog_cache.clear()
+        self._ulog_cache[relative_path] = (st.st_size, st.st_mtime_ns, log)
+        return log
 
     def series(self, relative_path: str, field: str, *, start_us: int | None = None, end_us: int | None = None, limit: int = 5000) -> dict[str, Any]:
         if not 1 <= limit <= 20_000:
@@ -146,9 +218,7 @@ class NativeUlogStore:
             multi_id = int(multi_id_text[:-1])
         except ValueError as exc:
             raise ValueError("multi_id must be an integer") from exc
-        from pyulog import ULog
-
-        log = ULog(str(path))
+        log = self._load_ulog(self._relative(path), path)
         dataset = next((item for item in log.data_list if item.name == dataset_name and item.multi_id == multi_id), None)
         if dataset is None or field_name not in dataset.data:
             raise KeyError(field)

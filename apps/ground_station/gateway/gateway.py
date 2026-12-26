@@ -132,11 +132,22 @@ def init_archive(archive_root=None):
 def init_flight_log_service():
  global flight_log_service
  underlay = os.environ.get('SKY_SENTINEL_UNDERLAY_ROOT', '/workspace/mid360-uav-sim')
- log_root = os.environ.get('PX4_LOG_ROOT', str(Path(underlay) / 'PX4-Autopilot/build/px4_sitl_default/log'))
+ explicit_root = os.environ.get('PX4_LOG_ROOT', '').strip()
+ if explicit_root:
+  log_root = explicit_root
+  glob_pattern = '**/*.ulg'
+ else:
+  runtime_root = REPO_ROOT / 'logs' / 'runtime'
+  if runtime_root.is_dir():
+   log_root = str(runtime_root)
+   glob_pattern = '*/px4_stack/px4/log/*/*.ulg'
+  else:
+   log_root = str(Path(underlay) / 'PX4-Autopilot/build/px4_sitl_default/log')
+   glob_pattern = '**/*.ulg'
  archive_root = Path(os.environ.get('GCS_ARCHIVE_DIR', str(ROOT.parent / 'logs' / 'gcs3_archive')))
  db_path = os.environ.get('GCS_FLIGHT_LOG_DB', str(archive_root / 'flight_logs.sqlite3'))
  try:
-  flight_log_service = FlightLogService(log_root, db_path)
+  flight_log_service = FlightLogService(log_root, db_path, glob_pattern=glob_pattern)
  except (OSError, ValueError, sqlite3.Error) as exc:
   flight_log_service = None
   print(f'flight log service unavailable: {type(exc).__name__}: {exc}', flush=True)

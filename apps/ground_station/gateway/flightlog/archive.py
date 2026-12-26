@@ -28,11 +28,28 @@ class FlightLogArchive:
 
     def upsert(self, record: dict[str, Any], *, session_id: str = "", mission_id: str | None = None, plan_id: str | None = None, scene: str | None = None, mode: str | None = None) -> None:
         with self._lock:
+            existing = self.db.execute(
+                "SELECT size_bytes, metadata_json FROM flight_logs WHERE relative_path=?",
+                (record["relative_path"],),
+            ).fetchone()
+            meta = {"fields": record.get("fields", []), "error": record.get("error")}
+            # Preserve already-parsed fields when fast listing scans an unchanged file.
+            if (
+                existing is not None
+                and int(existing["size_bytes"]) == int(record["size_bytes"])
+                and not meta["fields"]
+            ):
+                try:
+                    prev_meta = json.loads(existing["metadata_json"] or "{}")
+                    if prev_meta.get("fields"):
+                        meta["fields"] = prev_meta["fields"]
+                except (json.JSONDecodeError, TypeError):
+                    pass
             self.db.execute("""INSERT INTO flight_logs
                 (relative_path,filename,status,source,size_bytes,sha256,start_time_us,end_time_us,duration_s,session_id,mission_id,plan_id,scene,mode,metadata_json)
                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-                ON CONFLICT(relative_path) DO UPDATE SET filename=excluded.filename,status=excluded.status,source=excluded.source,size_bytes=excluded.size_bytes,sha256=excluded.sha256,start_time_us=excluded.start_time_us,end_time_us=excluded.end_time_us,duration_s=excluded.duration_s,session_id=COALESCE(excluded.session_id,flight_logs.session_id),mission_id=COALESCE(excluded.mission_id,flight_logs.mission_id),plan_id=COALESCE(excluded.plan_id,flight_logs.plan_id),scene=COALESCE(excluded.scene,flight_logs.scene),mode=COALESCE(excluded.mode,flight_logs.mode),metadata_json=excluded.metadata_json
-            """, (record["relative_path"], record["filename"], record["status"], record["source"], record["size_bytes"], record.get("sha256"), record.get("start_time_us"), record.get("end_time_us"), record.get("duration_s"), session_id or None, mission_id, plan_id, scene, mode, json.dumps({"fields": record.get("fields", []), "error": record.get("error")}, ensure_ascii=False)))
+                ON CONFLICT(relative_path) DO UPDATE SET filename=excluded.filename,status=excluded.status,source=excluded.source,size_bytes=excluded.size_bytes,sha256=COALESCE(excluded.sha256,flight_logs.sha256),start_time_us=COALESCE(excluded.start_time_us,flight_logs.start_time_us),end_time_us=COALESCE(excluded.end_time_us,flight_logs.end_time_us),duration_s=COALESCE(excluded.duration_s,flight_logs.duration_s),session_id=COALESCE(excluded.session_id,flight_logs.session_id),mission_id=COALESCE(excluded.mission_id,flight_logs.mission_id),plan_id=COALESCE(excluded.plan_id,flight_logs.plan_id),scene=COALESCE(excluded.scene,flight_logs.scene),mode=COALESCE(excluded.mode,flight_logs.mode),metadata_json=excluded.metadata_json
+            """, (record["relative_path"], record["filename"], record["status"], record["source"], record["size_bytes"], record.get("sha256"), record.get("start_time_us"), record.get("end_time_us"), record.get("duration_s"), session_id or None, mission_id, plan_id, scene, mode, json.dumps(meta, ensure_ascii=False)))
             self.db.commit()
 
     def list(self) -> list[dict[str, Any]]:
