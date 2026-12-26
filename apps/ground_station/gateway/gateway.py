@@ -1492,7 +1492,7 @@ class Handler(BaseHTTPRequestHandler):
    self.send_error(404); return
   if self.path in ('/','/index.html'):
    b=(FRONTEND/'index.html').read_bytes(); self.send_response(200); self.send_header('Content-Type','text/html; charset=utf-8'); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b); return
-  if self.path in ('/app.js','/style.css','/flight_log.css'):
+  if self.path in ('/app.js','/style.css'):
    p=FRONTEND/self.path.lstrip('/'); b=p.read_bytes(); self.send_response(200); self.send_header('Content-Type','text/javascript; charset=utf-8' if p.suffix=='.js' else 'text/css; charset=utf-8'); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b); return
   if self.path.startswith('/assets/') or self.path.startswith('/js/') or self.path.startswith('/css/'):
    rel = self.path.lstrip('/')

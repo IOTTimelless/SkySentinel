@@ -54,6 +54,7 @@ L1_TESTS=(
   tests/assets/test_model_assets.py
   tests/gcs/test_archive_store.py
   tests/gcs/test_flightlog_native.py
+  tests/gcs/test_gateway_context_and_diagnostics.py
   tests/gcs/test_gateway_modules.py
   tests/gcs/test_perception_correlation.py
   tests/gcs/test_runtime_profile.py
@@ -72,6 +73,7 @@ L1_TESTS=(
   tests/m062/test_sitl_uorb_target_grace.py
   tests/m062/test_sitl_control_tick_abort_skip.py
   tests/m1/test_mode_a_integration.py
+  tests/m1/test_native_explorer.py
   tests/m4/test_perception_pipeline.py
   tests/m5/test_inspection_mission.py
   tests/p1/test_runtime_config.py
@@ -85,6 +87,7 @@ L1_TESTS=(
   tests/test_m05_world_anchor.py
   apps/ground_station/tests/test_control_policy.py
   apps/ground_station/tests/test_gateway_contract.py
+  apps/ground_station/tests/test_gateway_refactor.py
   drone_ws/src/sky_sentinel_world/test/test_device_states.py
   drone_ws/src/sky_sentinel_world/test/test_inspection_assets.py
   drone_ws/src/sky_sentinel_world/test/test_layout.py
