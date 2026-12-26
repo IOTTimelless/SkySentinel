@@ -1,3 +1,14 @@
+## L4 PX4 SITL 仿真验收、交接自动下降与证据归档（2026-12-26）
+
+- **Zone A 交接自动降回认证高度层（`1281a86`）**：`route_planner_node.py` 在 `READY` 前增加 `SETTLING_ALTITUDE` 阶段（`20s` 超时兜底），`native_explorer_node.py` 自动经 `/sky_sentinel/motion/execute_path` 降回认证切片高度层（实测 `2.43 m → 2.21 m → READY`），前端免手动下降直接规划成功；同步修复 Web GCS `staticMapReady` / `customMode` 对 Zone C `PT1–PT5` 的按钮门控。
+- **PX4 ULog 懒加载与运行目录发现（`d29af16`）**：`gateway/flightlog/{store,archive,service}.py` 与 `gateway.py` 默认扫描 `logs/runtime/*/px4_stack/px4/log/*/*.ulg`，`/api/flight-logs` 改用 `stat` + 魔数头快速列表与 `COALESCE` 元数据保留，前端 `flight_log_analysis.js` 按需懒加载单文件详情（LRU 缓存上限 `2`）。
+- **L4 PX4 SITL 验收闭环（`956c9c5`，仿真验证，非真机验收）**：新增 `scripts/l4_sitl_acceptance.py` 并将 `--tier L4` 保持默认 `BLOCKED (exit 4)`、显式 `SKY_SENTINEL_RUN_L4=1` 放行。实测 Zone C `PT1–PT5`（`gcs2_193ef7fa641349ce83631d66acc1ca96`，总耗时 `220.42s`，巡检 `143.64s`）达成 `COMPLETED`、`5/5` 零重试、`returned_home=true`、`final_arming_state=1`；运行态 `ROS_DOMAIN_ID=204` 确认 `/planning/pos_cmd` 无发布者且 `/fmu/in/*` 仅由 `sky_sentinel_sitl_motion_node` 唯一发布；Zone A（`03_26_06.ulg`）与 Zone C（`05_01_54.ulg`）ULog 自动化审计均 `pass: true`（`neg_dt=0`、`zero_dt=0`、`vision_data_stopped=0`、`dead_reckoning=0.0s`、零空中 reset）。
+- **仓库审计、冗余清理与证据入库**：
+  - 删除已废弃的重复样式文件 `apps/ground_station/frontend/flight_log.css` 并移除 `gateway.py` 中对应旧静态路由（现统一由 `/css/flight_log.css` 提供）。
+  - 将此前遗漏的 3 个通过测试（`tests/gcs/test_gateway_context_and_diagnostics.py`、`tests/m1/test_native_explorer.py`、`apps/ground_station/tests/test_gateway_refactor.py`）纳入 `scripts/run_tests.sh` `L1_TESTS`；`./scripts/run_tests.sh --tier all-ci` 最新实测 **L0 `PASS` + L1 `41` 文件 / `230 passed` + `test_gcs_core` `10/10 passed`**。
+  - 将精选轻量验收证据（`docs/validation/evidence/l4_20261226/`，`44K`）与 7 张浏览器/观测实测截图（`docs/validation/images/l4_20261226/`，`1.3M`）连同 `SHA256SUMS` 归档入库，同步更新 `README.md`、`docs/architecture/overview.md`、`docs/interfaces/ros2_interfaces.md`、`docs/validation/evidence_index.md`、`docs/validation/L4_sitl_acceptance_report.md`、`docs/roadmap/current_status.md` 与 `tests/README.md`。
+- **Agent 协作基线（`2815799`）**：新增 `CLAUDE.md` 与 `.agents/`（`skysentinel-delivery-workflow` skill 及 `verified_delivery.py`）。
+
 ## QGC Desktop GCS Localization, Domestic AMap & Unified Bringup (2026-12-25)
 
 - **Full Simplified Chinese UI (`apps/qgc_gcs/custom/`)**: Localized all 5 HUD zones, toolstrip actions, mission/exploration/archive drawers, HTML inspection reports, and safety gate feedback into Simplified Chinese; added `SkySentinelChineseTranslator` (`QTranslator`) to cover QGC v5.0.8 native toolbar/menu strings without modifying `upstream/`.

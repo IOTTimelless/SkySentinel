@@ -1,0 +1,17 @@
+=== [L4] PX4 SITL simulation validation (real hardware OUT_OF_SCOPE) ===
+=== [L4 SITL] Starting Resident Gateway (zone_c_inspection, port=41961, runtime_dir=/workspace/SkySentinel/logs/verify/l4_20261226/zone_c_run_v3) ===
+=== [L4 SITL] Runtime READY (session_dir=/workspace/SkySentinel/logs/verify/l4_20261226/zone_c_run_v3/zone_c_inspection_20261226_050148_293763, ros_domain_id=204) ===
+=== [L4 SITL] Mission gcs2_193ef7fa641349ce83631d66acc1ca96 submitted with ['PT1', 'PT2', 'PT3', 'PT4', 'PT5'] ===
+[L4 SITL] mission_state=IDLE motion=READY_HOVER completed=None/5 targets={}
+[L4 SITL] mission_state=INSPECTING motion=READY_HOVER completed=None/5 targets={}
+[L4 SITL] mission_state=INSPECTING motion=EXECUTING_PATH completed=None/5 targets={}
+[L4 SITL] mission_state=INSPECTING motion=EXECUTING_PATH completed=None/5 targets={}
+[L4 SITL] mission_state=INSPECTING motion=EXECUTING_PATH completed=None/5 targets={}
+[L4 SITL] mission_state=INSPECTING motion=EXECUTING_PATH completed=None/5 targets={}
+[L4 SITL] mission_state=INSPECTING motion=READY_HOVER completed=None/5 targets={}
+[L4 SITL] mission_state=INSPECTING motion=READY_HOVER completed=None/5 targets={}
+[L4 SITL] mission_state=RETURNING motion=LANDING completed=None/5 targets={}
+[L4 SITL] mission_state=RETURNING motion=LANDING completed=None/5 targets={}
+=== [L4 SITL] Mission finished: state=COMPLETED 5/5 failed=0 returned_home=True ===
+=== [L4 SITL] Stopping owned runtime cleanly ===
+=== [L4 SITL] VERDICT: PASS (report=/workspace/SkySentinel/logs/verify/l4_20261226/zone_c_l4_report_v3.json) ===

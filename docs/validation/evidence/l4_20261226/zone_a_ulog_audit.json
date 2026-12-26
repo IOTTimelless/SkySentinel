@@ -1,0 +1,86 @@
+{
+  "ulog_path": "/workspace/SkySentinel/logs/runtime/zone_a_exploration_20261226_032600_403073/px4_stack/px4/log/2026-12-26/03_26_06.ulg",
+  "size_bytes": 92209364,
+  "datasets": 75,
+  "vehicle_visual_odometry": {
+    "samples": 4393,
+    "neg_dt": 0,
+    "zero_dt": 0,
+    "median_dt_ms": 100.0,
+    "p99_dt_ms": 116.0,
+    "max_dt_ms": 304.0,
+    "gt_200ms": 4
+  },
+  "vehicle_status": {
+    "armed_duration_s": 376.23,
+    "failsafe_during_armed": 0,
+    "nav_states_armed": [
+      4,
+      14
+    ],
+    "final_arming_state": 2
+  },
+  "estimator_event_flags": {
+    "vision_data_stopped": {
+      "samples_high": 0,
+      "rising_edges": 0,
+      "initial_high": 0
+    },
+    "starting_vision_pos_fusion": {
+      "samples_high": 373,
+      "rising_edges": 0,
+      "initial_high": 1
+    },
+    "reset_pos_to_vision": {
+      "samples_high": 373,
+      "rising_edges": 0,
+      "initial_high": 1
+    },
+    "reset_hgt_to_ev": {
+      "samples_high": 373,
+      "rising_edges": 0,
+      "initial_high": 1
+    },
+    "reset_pos_to_last_known": {
+      "samples_high": 0,
+      "rising_edges": 0,
+      "initial_high": 0
+    }
+  },
+  "estimator_status_flags": {
+    "cs_ev_pos": {
+      "count_1": 374,
+      "count_0": 0,
+      "total": 374
+    },
+    "cs_ev_hgt": {
+      "count_1": 374,
+      "count_0": 0,
+      "total": 374
+    },
+    "cs_inertial_dead_reckoning": {
+      "count_1": 0,
+      "count_0": 374,
+      "total": 374
+    },
+    "dead_reckoning_duration_s": 0.0
+  },
+  "airborne_resets": {
+    "xy_reset_counter": [],
+    "z_reset_counter": [],
+    "heading_reset_counter": []
+  },
+  "ekf2_timestamps": {
+    "samples": 112479,
+    "neg_dt": 0,
+    "zero_dt": 0,
+    "max_dt_ms": 4.0
+  },
+  "px4_log": {
+    "path": "/workspace/SkySentinel/logs/runtime/zone_a_exploration_20261226_032600_403073/px4_stack/px4.log",
+    "timesync_jumps": 0,
+    "matched_lines": []
+  },
+  "failures": [],
+  "pass": true
+}

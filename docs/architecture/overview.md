@@ -7,8 +7,8 @@
 SkySentinel 是基于 **ROS 2 Humble**、**Gazebo Classic 11**、**PX4 SITL v1.14.3**、**Mid-360 LiDAR** 与 **FAST-LIO2** 构建的工业管廊自主巡检无人机 Overlay 软件系统：
 
 - **Underlay（`/workspace/mid360-uav-sim`，只读）**：提供 Gazebo 无人机仿真基础、PX4 SITL、FAST-LIO2、Mode A（FUEL / FrontierFinder / LKH TSP / Kinodynamic A* / B-spline）与 Mode B（OctoMap / `layered_global_planner` / `local_cost_volume_apf` / `camera_capture_node`）。
-- **Overlay（`drone_ws/src/`，10 个正式 ROS 2 Package）**：承担业务编排、地图交接、路径版本仲裁、统一运动执行与安全门禁、工业视觉感知与巡检报告。
-- **安全与验证边界**：全仓库默认 `enable_real_control: false`，未连接物理无人机、未进行真实硬件飞行验收。
+- **Overlay（`drone_ws/src/`，11 个正式 ROS 2 Package：10 个核心业务/资产包 + `sky_sentinel_gcs_core` C++17 GCS 核心引擎）**：承担业务编排、地图交接、路径版本仲裁、统一运动执行与安全门禁、工业视觉感知、巡检报告与本地 GCS 核心状态/规划引擎。
+- **安全与验证边界**：全仓库默认 `enable_real_control: false`，未连接物理无人机、未进行真实硬件飞行验收。2026-12-26 已完成 **PX4 SITL 仿真验收（非真机验收）**，详情见 [L4 PX4 SITL 仿真验收报告](../validation/L4_sitl_acceptance_report.md)。
 
 ## 2. 图一：系统总体架构图
 
@@ -95,7 +95,7 @@ GCS-3 已在 KINEMATIC 范围内完成浏览器监控、T2→T1 自动巡检、�
 
 ### GCS 探索地图交接
 
-在 GCS 的 KINEMATIC A 区探索实例中，Mode A 报告符合条件的终态后，Navigation 从实时 Mid-360 OctoMap 查找可安全切换的悬停位置。Exploration 请求 Motion 释放外部轨迹。Navigation 确认 Mode A 发布者退出且收到新鲜的独占悬停反馈后，重新采集快照，检查版本、坐标系及包络净空，再开放路线规划。参见 [GCS-2 验收](../validation/GCS-2_acceptance_report.md)。
+在 GCS 的 A 区探索实例（含 `KINEMATIC` 与 `PX4 SITL`）中，Mode A 报告符合条件的终态后，Navigation 从实时 Mid-360 OctoMap 查找可安全切换的悬停位置。Exploration 请求 Motion 释放外部轨迹。Navigation 确认 Mode A 发布者退出且收到新鲜的独占悬停反馈后，重新采集快照，检查版本、坐标系及包络净空；若当前悬停高度高于认证体素切片最高层，状态机进入 `SETTLING_ALTITUDE`，由 `native_explorer_node` 调用 `/sky_sentinel/motion/execute_path` 自动降回认证高度层（如 `2.43 m → 2.21 m`），完成后再切换至 `READY` 开放路线规划，避免交接后人工下降或触发 `altitude_out_of_range`。参见 [GCS-2 验收](../validation/GCS-2_acceptance_report.md) 与 [L4 PX4 SITL 验收](../validation/L4_sitl_acceptance_report.md)。
 
 ### GCS-3 载荷与档案边界
 
@@ -104,4 +104,9 @@ GCS-3 在 `apps/ground_station/gateway/archive_store.py` 提供 SQLite + 内容�
 
 ## GCS 2.1 飞行数据分析路径
 
-场景 Bridge 的真实 ROS 回调将遥测投递到有界写入队列，由 FlightLogs 在正常退出时保存 JSONL 和 SHA-256 索引至既有 ArchiveStore。常驻 Gateway 提供历史日志导入、解析、分段查询、导出和诊断事件；Frontend 的独立历史地图仅消费归档数据。PX4 ULog 解析依赖 pyulog，原始 NED/FRD 语义保留，历史位置可在局部 ENU 回放。日志处理独立于控制链路，参见 [GCS API](../interfaces/ground_station_api.md)。
+场景 Bridge 的真实 ROS 回调将遥测投递到有界写入队列，由 FlightLogs 在正常退出时保存 JSONL 和 SHA-256 索引至既有 ArchiveStore。常驻 Gateway 默认以 `logs/runtime/*/px4_stack/px4/log/*/*.ulg` 发现运行期 ULog，`/api/flight-logs` 采用 `stat` + 魔数头部快速列表与 `COALESCE` 元数据保留，仅在前端选中单个日志时懒加载 `/api/flight-logs/<rel>` 解析字段与曲线（LRU 缓存上限 2 份 `ULog` 对象），避免大量历史 `.ulg` 导致列表接口超时。PX4 ULog 解析依赖 `pyulog`，原始 NED/FRD 语义保留，历史位置可在局部 ENU 回放。日志处理独立于控制链路，参见 [GCS API](../interfaces/ground_station_api.md)。
+
+## 双板 / 外部视觉单源输入与 L4 验证（2026-12-26）
+
+- `sky_sentinel_motion`（`px4_adapter.py`）仅在 `attach_sitl()` 进入 `SITL_CONTROL` 时按需创建 `/fmu/in/{offboard_control_mode,trajectory_setpoint,vehicle_command}` 发布者，`IDLE` 态保持零控制发布者（fail-closed）；QoS 统一为 `BEST_EFFORT / VOLATILE / KEEP_LAST(depth=5)`。
+- `scripts/l4_sitl_acceptance.py` 与 `./scripts/run_tests.sh --tier L4` 提供默认 `BLOCKED (exit 4)`、显式 `SKY_SENTINEL_RUN_L4=1` 放行的 PX4 SITL 仿真验收与 ULog 自动化审计闭环。2026-12-26 实测确认 Zone C `PT1–PT5` 闭环 `COMPLETED`（`5/5` 零重试、`returned_home=true`、`final_arming_state=1`）且 Zone A/C ULog 均满足 `neg_dt=0`、`zero_dt=0`、`vision_data_stopped=0`、`dead_reckoning=0.0s`、零空中 reset。

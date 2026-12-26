@@ -42,9 +42,9 @@ This document summarizes the active typed ROS 2 contracts connecting **Mission**
 
 Mapping 的 `enable_live_octomap:=true` 启动选项从 `/livox/lidar/pointcloud` 保留带源时间和坐标的有效 Mid-360 射线，发布到 `/sky_sentinel/mapping/sensor_rays`。OctoMap 在 `camera_init` 构建三态地图。`/sky_sentinel/mapping/save_snapshot`（`std_srvs/srv/Trigger`）返回 `快照路径|SHA-256`。运动学运行已有固定 TF 时应设置 `enable_world_anchor:=false`。
 
-GCS-2 探索实例通过 `/sky_sentinel/navigation/map_handover`（`std_msgs/msg/String`）反馈交接状态、探索终止原因、净空和地图版本。控制请求及 Motion 反馈继续使用正式的类型化服务和消息。
+GCS-2 探索实例通过 `/sky_sentinel/navigation/map_handover`（`std_msgs/msg/String`）反馈交接状态（含 `RELEASING`、`WAITING_FOR_HOVER`、`CAPTURING`、`SETTLING_ALTITUDE`、`READY`、`FAILED`）、探索终止原因、净空和地图版本。当悬停高度高于认证体素切片最高层时，Navigation 发布 `SETTLING_ALTITUDE`，由 `native_explorer_node` 调用 `/sky_sentinel/motion/execute_path` 自动降回认证高度层（20s 超时兜底）后再切至 `READY`。控制请求及 Motion 反馈继续使用正式的类型化服务和消息。
 
-## 4. GCS-3 Payload and Archive HTTP API
+## 4. GCS-3 Payload, Archive and Flight-Log HTTP API
 
 这些是本地 loopback Gateway 接口，不是 ROS 控制接口。拍照/录像只读取真实相机帧，不发布 `/fmu/in/*`，也不绕过 Motion。
 
@@ -58,5 +58,9 @@ GCS-2 探索实例通过 `/sky_sentinel/navigation/map_handover`（`std_msgs/msg
 | `/api/archive/media/<asset_id>` | GET | 读取已校验的媒体文件 |
 | `/api/archive/review` | POST | 写入人工复核记录 |
 | `/api/archive/report` | POST | 生成 HTML 和 JSON 报告 |
+| `/api/flight-logs` | GET | 基于 `stat` + 魔数头的快速 ULog 列表（默认扫描 `logs/runtime/*/px4_stack/px4/log/*/*.ulg`） |
+| `/api/flight-logs/<rel>` | GET | 懒加载解析单个 ULog 的元数据、字段列表、时长与 SHA-256 |
+| `/api/flight-logs/<rel>/series` | GET | 按 `field` 与 `limit` 读取时序曲线采样（LRU 缓存上限 2 份 `ULog`） |
+| `/api/control/mission` | POST | 提交 Zone C 巡检任务（支持自定义 `PT1–PT5` 等航点生成 Mission manifest 并经 `Navigation → Motion` 执行） |
 
 档案记录同时保留 ROS 仿真时间、UTC 和单调接收时间；媒体按内容哈希寻址，重复请求不会产生重复文件。

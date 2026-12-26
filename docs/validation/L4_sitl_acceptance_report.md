@@ -93,4 +93,20 @@ python3 scripts/l4_sitl_acceptance.py audit-ulog <path.ulg> --px4-log <px4.log>
 
 - 新增验收脚本：[`scripts/l4_sitl_acceptance.py`](../../scripts/l4_sitl_acceptance.py)
 - 门禁接入：[`scripts/run_tests.sh`](../../scripts/run_tests.sh)（`run_l4()` 默认保留 `exit 4`，仅 `SKY_SENTINEL_RUN_L4=1` 放行 SITL 仿真）
-- 证据归档目录：`logs/verify/l4_20261226/`（含 `zone_a_ulog_audit.json`、`zone_c_l4_report_v3.json`、`zone_c_l4_v3.log`、`final_all_ci_l2.log` 及 v1/v2 原始失败日志）
+- 入库轻量证据归档：[`evidence/l4_20261226/`](evidence/l4_20261226/)（含 `zone_c_l4_report_v3.json`、`zone_a_ulog_audit.json`、`gcs2_193ef7fa641349ce83631d66acc1ca96_inspection_report.json`、`zone_c_l4_v3.log`、`final_all_ci_l2.log` 及 `SHA256SUMS`）
+- 入库浏览器实测截图：[`images/l4_20261226/`](images/l4_20261226/)（7 张截图 + `SHA256SUMS`，共 `1.3M`）
+- 本地原始大文件（gitignored）：`logs/verify/l4_20261226/`（含原始 `.ulg` 与 v1/v2 失败试跑目录）
+
+## 6. 实测关键截图
+
+| 飞行监控（单路机载 RGB 相机） | Zone A 自主探索与地图交接 READY |
+| --- | --- |
+| ![单路 RGB 相机监控](images/l4_20261226/01_flight_monitor_single_camera.png) | ![Zone A 交接就绪](images/l4_20261226/02_zone_a_handover_ready.png) |
+
+| 交接后免手动下降直接规划 | PX4 ULog 懒加载飞行日志分析 |
+| --- | --- |
+| ![交接后直接规划](images/l4_20261226/03_zone_a_direct_plan_preview.png) | ![飞行日志分析工作台](images/l4_20261226/04_flight_logs_workbench.png) |
+
+| Zone C `PT1–PT5` 五点规划 | `PT1` 机载相机观测图（自由空间诚实 `UNKNOWN`） |
+| --- | --- |
+| ![Zone C 五点规划](images/l4_20261226/05_zone_c_5_points_plan.png) | ![PT1 观测标注图](images/l4_20261226/07_zone_c_pt1_annotated.jpg) |

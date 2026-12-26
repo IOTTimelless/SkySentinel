@@ -1,0 +1,182 @@
+{
+  "scope": "PX4_SITL_SIMULATION_ONLY",
+  "real_hardware_acceptance": false,
+  "run_id": "20261226_050147",
+  "profile": "zone_c_inspection",
+  "timestamp_utc": "2026-12-26T05:01:47.251660+00:00",
+  "runtime_dir": "/workspace/SkySentinel/logs/verify/l4_20261226/zone_c_run_v3",
+  "gcs_port": 41961,
+  "notes": [
+    "STOP reached runtime_state=IDLE"
+  ],
+  "checks": {
+    "enable_real_control_lock": {
+      "checked_files": 23,
+      "violations": [],
+      "ok": true
+    },
+    "health_gate": {
+      "ok": true,
+      "missing_required_sources": [],
+      "offline_required_services": []
+    },
+    "ready_hover": {
+      "ok": true,
+      "takeoff_sent": true
+    },
+    "ros_architecture_boundary": {
+      "ok": true,
+      "ros_domain_id": 204,
+      "topics": {
+        "/planning/pos_cmd": [],
+        "/fmu/in/trajectory_setpoint": [
+          "sky_sentinel_sitl_motion_node"
+        ],
+        "/fmu/in/offboard_control_mode": [
+          "sky_sentinel_sitl_motion_node"
+        ],
+        "/fmu/in/vehicle_command": [
+          "sky_sentinel_sitl_motion_node"
+        ]
+      },
+      "violations": []
+    },
+    "mission_manifest": {
+      "ok": true,
+      "manifest_path": "/workspace/SkySentinel/logs/verify/l4_20261226/zone_c_run_v3/zone_c_inspection_20261226_050148_293763/gcs2_193ef7fa641349ce83631d66acc1ca96.yaml",
+      "target_ids": [
+        "PT1",
+        "PT2",
+        "PT3",
+        "PT4",
+        "PT5"
+      ],
+      "expected_ids": [
+        "PT1",
+        "PT2",
+        "PT3",
+        "PT4",
+        "PT5"
+      ],
+      "bad_standoff": []
+    },
+    "mission_execution": {
+      "ok": true,
+      "mission_id": "gcs2_193ef7fa641349ce83631d66acc1ca96",
+      "mission_state": "COMPLETED",
+      "observed_states": [
+        "IDLE",
+        "INSPECTING",
+        "RETURNING",
+        "COMPLETED"
+      ],
+      "total_devices": 5,
+      "completed_devices": 5,
+      "failed_devices": 0,
+      "returned_home": true,
+      "target_statuses": {},
+      "per_device_results": [],
+      "report_summary": {
+        "mission_id": "gcs2_193ef7fa641349ce83631d66acc1ca96",
+        "mission_state": "COMPLETED",
+        "returned_home": true,
+        "total_devices": 5,
+        "completed_devices": 5,
+        "failed_devices": 0,
+        "duration_s": null
+      }
+    },
+    "ulog_audit": {
+      "ok": true,
+      "ulog_path": "/workspace/SkySentinel/logs/verify/l4_20261226/zone_c_run_v3/zone_c_inspection_20261226_050148_293763/px4_stack/px4/log/2026-12-26/05_01_54.ulg",
+      "size_bytes": 21378003,
+      "datasets": 75,
+      "vehicle_visual_odometry": {
+        "samples": 951,
+        "neg_dt": 0,
+        "zero_dt": 0,
+        "median_dt_ms": 100.0,
+        "p99_dt_ms": 208.0,
+        "max_dt_ms": 308.0,
+        "gt_200ms": 43
+      },
+      "vehicle_status": {
+        "armed_duration_s": 90.52,
+        "failsafe_during_armed": 0,
+        "nav_states_armed": [
+          4,
+          14,
+          18
+        ],
+        "final_arming_state": 1
+      },
+      "estimator_event_flags": {
+        "vision_data_stopped": {
+          "samples_high": 0,
+          "rising_edges": 0,
+          "initial_high": 0
+        },
+        "starting_vision_pos_fusion": {
+          "samples_high": 91,
+          "rising_edges": 0,
+          "initial_high": 1
+        },
+        "reset_pos_to_vision": {
+          "samples_high": 91,
+          "rising_edges": 0,
+          "initial_high": 1
+        },
+        "reset_hgt_to_ev": {
+          "samples_high": 91,
+          "rising_edges": 0,
+          "initial_high": 1
+        },
+        "reset_pos_to_last_known": {
+          "samples_high": 0,
+          "rising_edges": 0,
+          "initial_high": 0
+        }
+      },
+      "estimator_status_flags": {
+        "cs_ev_pos": {
+          "count_1": 94,
+          "count_0": 0,
+          "total": 94
+        },
+        "cs_ev_hgt": {
+          "count_1": 94,
+          "count_0": 0,
+          "total": 94
+        },
+        "cs_inertial_dead_reckoning": {
+          "count_1": 0,
+          "count_0": 94,
+          "total": 94
+        },
+        "dead_reckoning_duration_s": 0.0
+      },
+      "airborne_resets": {
+        "xy_reset_counter": [],
+        "z_reset_counter": [],
+        "heading_reset_counter": []
+      },
+      "ekf2_timestamps": {
+        "samples": 26064,
+        "neg_dt": 0,
+        "zero_dt": 0,
+        "max_dt_ms": 4.0
+      },
+      "px4_log": {
+        "path": "/workspace/SkySentinel/logs/verify/l4_20261226/zone_c_run_v3/zone_c_inspection_20261226_050148_293763/px4_stack/px4.log",
+        "timesync_jumps": 0,
+        "matched_lines": []
+      },
+      "failures": [],
+      "pass": true
+    }
+  },
+  "verdict": "PASS",
+  "session_dir": "/workspace/SkySentinel/logs/verify/l4_20261226/zone_c_run_v3/zone_c_inspection_20261226_050148_293763",
+  "ros_domain_id": 204,
+  "duration_s": 220.42
+}

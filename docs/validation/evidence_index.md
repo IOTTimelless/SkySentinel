@@ -11,6 +11,26 @@
 | GCS 实时事件流 | Gazebo KINEMATIC | `docs/validation/GCS-3_R3_final_validation.md`, `docs/validation/evidence/gcs3_r3/` | GCS-3 范围（`PASS`） |
 | GCS-4 系统集成 | Gazebo KINEMATIC | `docs/validation/GCS-4_acceptance_report.md`, `docs/validation/evidence/gcs4/` | `PASS`（2026-12-23 Mode A 退出已闭环） |
 | P2-Final 可靠性 | Gazebo KINEMATIC | `docs/architecture/SkySentinel_System_Architecture.md` | 3/3 巡检 `PASS`；10min 混合生命周期 `PASS`；连续全栈 10min 未完整验证；60min `OUT_OF_SCOPE` |
+| **L4 PX4 SITL 仿真验收（2026-12-26）** | **PX4 SITL `v1.14.3`** | `docs/validation/L4_sitl_acceptance_report.md`, `docs/validation/evidence/l4_20261226/`, `docs/validation/images/l4_20261226/` | Zone C `PT1–PT5` `5/5` 零重试 `COMPLETED` + Zone A `SETTLING_ALTITUDE` 自动交接与 ULog 审计 **`PASS`**（**仿真验证，非真机验收**） |
+
+## 2026-12-26 L4 PX4 SITL 精选轻量证据（已入库，`SHA256SUMS` 校验）
+
+- **结构化报告与日志**（`docs/validation/evidence/l4_20261226/`，`44K`）：
+  - `zone_c_l4_report_v3.json`：Zone C L4 端到端验收主报告（`verdict: "PASS"`, `duration_s: 220.42`）
+  - `zone_a_ulog_audit.json`：Zone A 最新全程探索 ULog（`03_26_06.ulg`）自动审计 JSON（`pass: true`）
+  - `gcs2_193ef7fa641349ce83631d66acc1ca96_inspection_report.json`：Zone C `PT1–PT5` 逐点巡检原始报告
+  - `zone_c_l4_v3.log` / `final_all_ci_l2.log`：L4 与 `all-ci` / `L2` 实测终端日志
+  - `SHA256SUMS`：上述全部 JSON/LOG 校验值
+- **浏览器实测截图与观测图**（`docs/validation/images/l4_20261226/`，`1.3M`）：
+  - `01_flight_monitor_single_camera.png`（单路「机载 RGB 相机」面板 + 实时遥测）
+  - `02_zone_a_handover_ready.png`（Zone A 探索完成、`交接成功 · 可规划`）
+  - `03_zone_a_direct_plan_preview.png`（交接后免手动下降直接规划成功）
+  - `04_flight_logs_workbench.png`（PX4 ULog 懒加载列表与 40,000 样本多通道曲线）
+  - `05_zone_c_5_points_plan.png`（Zone C `PT1–PT5` 自定义五点规划）
+  - `06_zone_c_auto_inspection.png`（Zone C `PT1–PT5` 自动巡检页就绪态）
+  - `07_zone_c_pt1_annotated.jpg`（`PT1` 实机机载 RGB 观测标注图）
+  - `SHA256SUMS`：上述 7 张图像校验值
+- **本地大体积原始文件（未入库）**：`05_01_54.ulg`（`21.38 MB`）、`03_26_06.ulg`（`92.21 MB`）及历史运行目录保留于 gitignored `logs/`。
 
 ## 大型二进制证据清单（MP4 / PDF，当前保留于 Git 主分支）
 

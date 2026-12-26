@@ -1,0 +1,241 @@
+{
+  "mission_id": "gcs2_193ef7fa641349ce83631d66acc1ca96",
+  "mission_state": "COMPLETED",
+  "mission_start_time": 1798261371.968,
+  "mission_end_time": 1798261515.613,
+  "inspection_duration_sec": 143.64,
+  "home_pose": [
+    15.03795633865303,
+    18.58306652970382,
+    0.984893406227499,
+    0.0
+  ],
+  "returned_home": true,
+  "navigation_only": false,
+  "arrived_devices": 5,
+  "total_devices": 5,
+  "completed_devices": 5,
+  "abnormal_devices": 0,
+  "failed_devices": 0,
+  "skipped_devices": 0,
+  "records": [
+    {
+      "device_id": "PT5",
+      "device_type": "waypoint",
+      "lifecycle_state": "COMPLETED",
+      "observation_pose": [
+        15.82,
+        18.62,
+        2.06,
+        0.0
+      ],
+      "inspection_id": "gcs2_193ef7fa641349ce83631d66acc1ca96_PT5_try0",
+      "detection_status": "NOT_DETECTED",
+      "detected_device_type": "unknown",
+      "device_state": "UNKNOWN",
+      "anomaly_type": "UNKNOWN",
+      "diagnostic_status": "WAYPOINT_OBSERVED",
+      "confidence": 0.0,
+      "estimated_reading": null,
+      "image_timestamp_sec": 38.931,
+      "image_path": "/workspace/SkySentinel/logs/verify/l4_20261226/zone_c_run_v3/zone_c_inspection_20261226_050148_293763/mission/artifacts/gcs2_193ef7fa641349ce83631d66acc1ca96_PT5_try0_PT5_raw.jpg",
+      "annotated_image_path": "/workspace/SkySentinel/logs/verify/l4_20261226/zone_c_run_v3/zone_c_inspection_20261226_050148_293763/mission/artifacts/gcs2_193ef7fa641349ce83631d66acc1ca96_PT5_try0_PT5_annotated.jpg",
+      "retry_count": 0,
+      "failure_reason": "",
+      "duration_sec": 15.43,
+      "state_history": [
+        "PENDING",
+        "NAVIGATING",
+        "ARRIVED",
+        "ALIGNING",
+        "CAPTURING",
+        "PERCEIVING",
+        "EVALUATING",
+        "COMPLETED"
+      ]
+    },
+    {
+      "device_id": "PT2",
+      "device_type": "waypoint",
+      "lifecycle_state": "COMPLETED",
+      "observation_pose": [
+        15.82,
+        17.61,
+        2.06,
+        0.0
+      ],
+      "inspection_id": "gcs2_193ef7fa641349ce83631d66acc1ca96_PT2_try0",
+      "detection_status": "NOT_DETECTED",
+      "detected_device_type": "unknown",
+      "device_state": "UNKNOWN",
+      "anomaly_type": "UNKNOWN",
+      "diagnostic_status": "WAYPOINT_OBSERVED",
+      "confidence": 0.0,
+      "estimated_reading": null,
+      "image_timestamp_sec": 47.858,
+      "image_path": "/workspace/SkySentinel/logs/verify/l4_20261226/zone_c_run_v3/zone_c_inspection_20261226_050148_293763/mission/artifacts/gcs2_193ef7fa641349ce83631d66acc1ca96_PT2_try0_PT2_raw.jpg",
+      "annotated_image_path": "/workspace/SkySentinel/logs/verify/l4_20261226/zone_c_run_v3/zone_c_inspection_20261226_050148_293763/mission/artifacts/gcs2_193ef7fa641349ce83631d66acc1ca96_PT2_try0_PT2_annotated.jpg",
+      "retry_count": 0,
+      "failure_reason": "",
+      "duration_sec": 17.68,
+      "state_history": [
+        "PENDING",
+        "NAVIGATING",
+        "ARRIVED",
+        "ALIGNING",
+        "CAPTURING",
+        "PERCEIVING",
+        "EVALUATING",
+        "COMPLETED"
+      ]
+    },
+    {
+      "device_id": "PT3",
+      "device_type": "waypoint",
+      "lifecycle_state": "COMPLETED",
+      "observation_pose": [
+        17.82,
+        17.61,
+        2.06,
+        0.0
+      ],
+      "inspection_id": "gcs2_193ef7fa641349ce83631d66acc1ca96_PT3_try0",
+      "detection_status": "NOT_DETECTED",
+      "detected_device_type": "unknown",
+      "device_state": "UNKNOWN",
+      "anomaly_type": "UNKNOWN",
+      "diagnostic_status": "WAYPOINT_OBSERVED",
+      "confidence": 0.0,
+      "estimated_reading": null,
+      "image_timestamp_sec": 58.192,
+      "image_path": "/workspace/SkySentinel/logs/verify/l4_20261226/zone_c_run_v3/zone_c_inspection_20261226_050148_293763/mission/artifacts/gcs2_193ef7fa641349ce83631d66acc1ca96_PT3_try0_PT3_raw.jpg",
+      "annotated_image_path": "/workspace/SkySentinel/logs/verify/l4_20261226/zone_c_run_v3/zone_c_inspection_20261226_050148_293763/mission/artifacts/gcs2_193ef7fa641349ce83631d66acc1ca96_PT3_try0_PT3_annotated.jpg",
+      "retry_count": 0,
+      "failure_reason": "",
+      "duration_sec": 20.64,
+      "state_history": [
+        "PENDING",
+        "NAVIGATING",
+        "ARRIVED",
+        "ALIGNING",
+        "CAPTURING",
+        "PERCEIVING",
+        "EVALUATING",
+        "COMPLETED"
+      ]
+    },
+    {
+      "device_id": "PT1",
+      "device_type": "waypoint",
+      "lifecycle_state": "COMPLETED",
+      "observation_pose": [
+        13.81,
+        17.61,
+        2.06,
+        0.0
+      ],
+      "inspection_id": "gcs2_193ef7fa641349ce83631d66acc1ca96_PT1_try0",
+      "detection_status": "NOT_DETECTED",
+      "detected_device_type": "unknown",
+      "device_state": "UNKNOWN",
+      "anomaly_type": "UNKNOWN",
+      "diagnostic_status": "WAYPOINT_OBSERVED",
+      "confidence": 0.0,
+      "estimated_reading": null,
+      "image_timestamp_sec": 78.902,
+      "image_path": "/workspace/SkySentinel/logs/verify/l4_20261226/zone_c_run_v3/zone_c_inspection_20261226_050148_293763/mission/artifacts/gcs2_193ef7fa641349ce83631d66acc1ca96_PT1_try0_PT1_raw.jpg",
+      "annotated_image_path": "/workspace/SkySentinel/logs/verify/l4_20261226/zone_c_run_v3/zone_c_inspection_20261226_050148_293763/mission/artifacts/gcs2_193ef7fa641349ce83631d66acc1ca96_PT1_try0_PT1_annotated.jpg",
+      "retry_count": 0,
+      "failure_reason": "",
+      "duration_sec": 40.94,
+      "state_history": [
+        "PENDING",
+        "NAVIGATING",
+        "ARRIVED",
+        "ALIGNING",
+        "CAPTURING",
+        "PERCEIVING",
+        "EVALUATING",
+        "COMPLETED"
+      ]
+    },
+    {
+      "device_id": "PT4",
+      "device_type": "waypoint",
+      "lifecycle_state": "COMPLETED",
+      "observation_pose": [
+        13.81,
+        18.62,
+        2.06,
+        0.0
+      ],
+      "inspection_id": "gcs2_193ef7fa641349ce83631d66acc1ca96_PT4_try0",
+      "detection_status": "NOT_DETECTED",
+      "detected_device_type": "unknown",
+      "device_state": "UNKNOWN",
+      "anomaly_type": "UNKNOWN",
+      "diagnostic_status": "WAYPOINT_OBSERVED",
+      "confidence": 0.0,
+      "estimated_reading": null,
+      "image_timestamp_sec": 86.388,
+      "image_path": "/workspace/SkySentinel/logs/verify/l4_20261226/zone_c_run_v3/zone_c_inspection_20261226_050148_293763/mission/artifacts/gcs2_193ef7fa641349ce83631d66acc1ca96_PT4_try0_PT4_raw.jpg",
+      "annotated_image_path": "/workspace/SkySentinel/logs/verify/l4_20261226/zone_c_run_v3/zone_c_inspection_20261226_050148_293763/mission/artifacts/gcs2_193ef7fa641349ce83631d66acc1ca96_PT4_try0_PT4_annotated.jpg",
+      "retry_count": 0,
+      "failure_reason": "",
+      "duration_sec": 13.96,
+      "state_history": [
+        "PENDING",
+        "NAVIGATING",
+        "ARRIVED",
+        "ALIGNING",
+        "CAPTURING",
+        "PERCEIVING",
+        "EVALUATING",
+        "COMPLETED"
+      ]
+    }
+  ],
+  "events": [
+    {
+      "event": "device_finished",
+      "device_id": "PT5",
+      "state": "COMPLETED",
+      "retries": 0,
+      "t": 1798261387.39826
+    },
+    {
+      "event": "device_finished",
+      "device_id": "PT2",
+      "state": "COMPLETED",
+      "retries": 0,
+      "t": 1798261405.0811226
+    },
+    {
+      "event": "device_finished",
+      "device_id": "PT3",
+      "state": "COMPLETED",
+      "retries": 0,
+      "t": 1798261425.7192185
+    },
+    {
+      "event": "device_finished",
+      "device_id": "PT1",
+      "state": "COMPLETED",
+      "retries": 0,
+      "t": 1798261466.658684
+    },
+    {
+      "event": "device_finished",
+      "device_id": "PT4",
+      "state": "COMPLETED",
+      "retries": 0,
+      "t": 1798261480.6141996
+    },
+    {
+      "event": "return_home",
+      "ok": true,
+      "msg": "returned_landed_disarmed",
+      "t": 1798261515.6131756
+    }
+  ]
+}
