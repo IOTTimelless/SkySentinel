@@ -13,7 +13,7 @@ Tiers:
   L1      Pure-logic / ROS-independent unit tests (pytest required)
   L2      ROS 2 node & interface integration tests (ROS 2 env required)
   L3      Gazebo simulation / closed-loop checks (Gazebo + SKY_SENTINEL_RUN_L3=1)
-  L4      PX4 SITL / hardware validation (explicitly gated, NOT RUN in P0)
+  L4      PX4 SITL simulation validation (gated behind SKY_SENTINEL_RUN_L4=1; real hardware OUT_OF_SCOPE)
   all-ci  Run L0 followed by L1
 EOF
 }
@@ -53,6 +53,7 @@ PY_L1_PATHS=".:drone_ws/src/sky_sentinel_mapping:drone_ws/src/sky_sentinel_motio
 L1_TESTS=(
   tests/assets/test_model_assets.py
   tests/gcs/test_archive_store.py
+  tests/gcs/test_flightlog_native.py
   tests/gcs/test_gateway_modules.py
   tests/gcs/test_perception_correlation.py
   tests/gcs/test_runtime_profile.py
@@ -392,9 +393,24 @@ PY
 }
 
 run_l4() {
-  echo "=== [L4] PX4 SITL / hardware validation ==="
-  echo "BLOCKED: L4 (PX4 SITL, ARM, Offboard, real flight) is explicitly gated and NOT RUN in P0. Requires separate user authorization." >&2
-  exit 4
+  echo "=== [L4] PX4 SITL simulation validation (real hardware OUT_OF_SCOPE) ==="
+  if [[ "${SKY_SENTINEL_RUN_L4:-0}" != "1" ]]; then
+    echo "BLOCKED: L4 (PX4 SITL, ARM, Offboard, real flight) is explicitly gated and NOT RUN in P0. Set SKY_SENTINEL_RUN_L4=1 for authorized PX4 SITL simulation only." >&2
+    exit 4
+  fi
+  if ! command -v gzserver >/dev/null 2>&1 || ! command -v ros2 >/dev/null 2>&1; then
+    echo "ERROR: L4 requires Gazebo (gzserver) and ROS 2 (ros2) in PATH (run inside skysentinel-dev after 'source scripts/env.sh')." >&2
+    exit 3
+  fi
+  if ! python3 -c "import pyulog, numpy" >/dev/null 2>&1; then
+    echo "ERROR: L4 requires pyulog and numpy in python3 for automated ULog auditing." >&2
+    exit 3
+  fi
+  local l4_args=(run --profile "${SKY_SENTINEL_L4_PROFILE:-zone_c_inspection}")
+  [[ -n "${SKY_SENTINEL_L4_RUNTIME_DIR:-}" ]] && l4_args+=(--runtime-dir "$SKY_SENTINEL_L4_RUNTIME_DIR")
+  [[ -n "${SKY_SENTINEL_L4_OUTPUT_JSON:-}" ]] && l4_args+=(--output-json "$SKY_SENTINEL_L4_OUTPUT_JSON")
+  [[ -n "${SKY_SENTINEL_L4_MISSION_TIMEOUT_S:-}" ]] && l4_args+=(--mission-timeout-s "$SKY_SENTINEL_L4_MISSION_TIMEOUT_S")
+  python3 "$ROOT/scripts/l4_sitl_acceptance.py" "${l4_args[@]}"
 }
 
 case "$TIER" in
