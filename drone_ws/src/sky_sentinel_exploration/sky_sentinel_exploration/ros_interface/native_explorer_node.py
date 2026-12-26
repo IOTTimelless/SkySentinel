@@ -172,6 +172,7 @@ class NativeExplorerNode(Node):
         self._pending_termination: Optional[Tuple[str, str]] = None
         self._handover_ascent_sent_s: float = 0.0
         self._handover_target_z: float = 2.15
+        self._post_handover_descent_run_id: int = -1
         self._no_frontier_since_s: Optional[float] = None
         self._last_replan_wall_s: float = 0.0
         self._last_map_pub_wall_s: float = 0.0
@@ -208,6 +209,7 @@ class NativeExplorerNode(Node):
         self.create_subscription(Odometry, "/Odometry", self._odom_cb, 20)
         self.create_subscription(PointCloud2, "/cloud_registered", self._cloud_cb, 5)
         self.create_subscription(MotionStatus, "/sky_sentinel/motion/status", self._motion_status_cb, 10)
+        self.create_subscription(String, "/sky_sentinel/navigation/map_handover", self._map_handover_cb, 10)
 
         self.create_timer(0.5, self._tick, clock=RclClock(clock_type=ClockType.STEADY_TIME))
         self.get_logger().info(
@@ -258,6 +260,59 @@ class NativeExplorerNode(Node):
         self._motion_state = str(msg.motion_state or "UNKNOWN")
         self._motion_detail = str(msg.detail or "")
         self._motion_active_revision = int(msg.active_path_revision)
+
+    def _map_handover_cb(self, msg: String) -> None:
+        """Automatically descend into the certified planning layer after snapshot handover."""
+        if not self._terminated or self._termination_reason not in (
+            TerminationReason.COVERAGE_TARGET_REACHED.value,
+            TerminationReason.NO_FRONTIER_IDLE.value,
+        ):
+            return
+        if self._post_handover_descent_run_id == self._run_id:
+            return
+        if self._latest_world_pose is None or self._motion_state != "READY_HOVER":
+            return
+        if not self.exec_path_client.service_is_ready():
+            return
+        try:
+            payload = json.loads(msg.data)
+        except json.JSONDecodeError:
+            return
+        if not isinstance(payload, dict) or payload.get("state") != "SETTLING_ALTITUDE":
+            return
+        target_z = payload.get("recommended_hover_z_world")
+        if target_z is None:
+            return
+        try:
+            target_z_f = float(target_z)
+        except (TypeError, ValueError):
+            return
+        if not math.isfinite(target_z_f):
+            return
+
+        rx, ry, rz = self._latest_world_pose
+        self._post_handover_descent_run_id = self._run_id
+        self._path_revision = max(self._path_revision, self._motion_active_revision) + 1
+        req = ExecutePath.Request()
+        req.goal_id = f"native_post_handover_descent_{self._run_id}_{self._path_revision}"
+        req.path_revision = self._path_revision
+        req.frame_id = "world"
+        req.max_speed_mps = 0.40
+        req.yaw_rate_radps = 0.60
+        req.position_tolerance_m = 0.08
+        req.yaw_tolerance_rad = 1.57
+        req.settle_time_s = 0.30
+        req.timeout_s = 12.0
+        pose = Pose()
+        pose.position.x = float(rx)
+        pose.position.y = float(ry)
+        pose.position.z = target_z_f
+        pose.orientation.w = 1.0
+        req.waypoints.append(pose)
+        self._pending_exec_future = self.exec_path_client.call_async(req)
+        self.get_logger().info(
+            f"[NATIVE_EXPLORE] Post-handover descent z={rz:.2f}m -> {target_z_f:.2f}m into certified planning layer"
+        )
 
     def _send_motion_cancel(self) -> None:
         if not self.motion_cmd_client.service_is_ready():

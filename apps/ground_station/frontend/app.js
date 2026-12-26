@@ -432,6 +432,7 @@ function renderExploreSidebar() {
     RELEASING: "正在释放控制权",
     WAITING_FOR_HOVER: "等待悬停交接",
     CAPTURING: "正在保存地图快照",
+    SETTLING_ALTITUDE: "降回认证高度层",
     READY: "交接成功 · 可规划",
     FAILED: "交接失败",
   };
@@ -532,17 +533,32 @@ function renderInspectSidebar() {
   const hoReason = S.data.map_handover?.reason || "";
   const hoClr = S.data.map_handover?.probe_clearance_m ?? S.data.map_handover?.clearance_m;
   const hoReady = ho === "READY";
+  const staticMapReady =
+    Boolean(mapEngine.layersData?.layers?.length)
+    || Boolean(S.data.map_slice?.map_version)
+    || S.targets.length > 0;
+  const mapReady = hoReady || staticMapReady;
   const customMode = !S.targets.length || S.waypoints.length > 0;
-  const hoLabel = hoReady ? "地图已就绪" : ho === "FAILED" ? "交接失败" : ho ? `交接中 (${ho})` : "待探索建图";
-  const hoTone = hoReady ? "ok" : ho === "FAILED" ? "danger" : "warn";
+  const hoLabel = hoReady
+    ? "地图已就绪"
+    : ho === "FAILED"
+      ? "交接失败"
+      : ho
+        ? `交接中 (${ho})`
+        : staticMapReady
+          ? "静态地图已就绪"
+          : "待探索建图";
+  const hoTone = mapReady ? "ok" : ho === "FAILED" ? "danger" : "warn";
   const hoDetail = hoReady
     ? "已绑定本场景探索地图，可直接用地图航点执行自动巡检（导航+悬停+自动返航）。"
     : ho === "FAILED"
       ? `交接失败原因：${hoReason || "未知"}${hoClr != null ? `（当前净空 ${Number(hoClr).toFixed(3)} m，要求 > 0.25 m）` : ""}`
-      : "完成本场景自主探索并交接地图（READY）后，即可直接在此场景启动自动巡检。";
+      : staticMapReady
+        ? "已加载当前场景认证静态地图，可直接按自定义巡检点启动自动巡检。"
+        : "完成本场景自主探索并交接地图（READY）后，即可直接在此场景启动自动巡检。";
   const listHtml = customMode
     ? `
-      <div class="callout ${hoReady ? "ok" : ho === "FAILED" ? "danger" : ""}" style="margin-bottom:8px;">
+      <div class="callout ${mapReady ? "ok" : ho === "FAILED" ? "danger" : ""}" style="margin-bottom:8px;">
         <strong>本场景巡检模式</strong> · <span class="pill ${hoTone}">${escapeHtml(hoLabel)}</span><br>
         <span class="muted">${escapeHtml(hoDetail)}</span>
       </div>
@@ -1449,6 +1465,7 @@ function updateLiveUI() {
       RELEASING: "正在释放控制权",
       WAITING_FOR_HOVER: "等待悬停交接",
       CAPTURING: "正在保存地图快照",
+      SETTLING_ALTITUDE: "降回认证高度层",
       READY: "交接成功 · 可规划",
       FAILED: "交接失败",
     };
@@ -1482,9 +1499,15 @@ function updateLiveUI() {
     }
   }
   if (byId("ms-start")) {
-    const canStart = S.targets.length
-      ? S.selectedTargets.size > 0
-      : (S.data.map_handover?.state === "READY" && S.waypoints.length > 0);
+    const customMode = !S.targets.length || S.waypoints.length > 0;
+    const mapReady =
+      S.data.map_handover?.state === "READY"
+      || S.targets.length > 0
+      || Boolean(mapEngine.layersData?.layers?.length)
+      || Boolean(S.data.map_slice?.map_version);
+    const canStart = customMode
+      ? (mapReady && S.waypoints.length > 0)
+      : (S.selectedTargets.size > 0);
     byId("ms-start").disabled = !ready || !canStart;
   }
 }

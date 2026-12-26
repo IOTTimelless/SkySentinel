@@ -294,14 +294,57 @@ class RoutePlannerNode(Node):
     def advance_handover(self):
         self.handover_pub.publish(String(data=json.dumps(self.handover_status)))
         state = self.handover_status["state"]
-        if state not in ("PROBING", "RELEASING", "WAITING_FOR_HOVER", "CAPTURING"):
+        if state not in ("PROBING", "RELEASING", "WAITING_FOR_HOVER", "CAPTURING", "SETTLING_ALTITUDE"):
             return
         if time.monotonic() >= self.handover_deadline:
+            if state == "SETTLING_ALTITUDE":
+                pose = self.released_hover()
+                z_max = self.handover_status.get("z_max_slice_world")
+                if pose is not None and z_max is not None and pose[2] <= float(z_max) - 0.02:
+                    self.handover_status["hover_world"] = pose
+                    self.handover_status["clearance_m"] = self.navigator.volume.clearance(
+                        self.navigator.world_to_cam(pose)
+                    )
+                    self.set_handover_status("READY", "certified exploration snapshot bound")
+                    return
+                if pose is not None:
+                    self.handover_status["altitude_warning"] = (
+                        f"hover z={pose[2]:.2f}m still exceeds max slice {float(z_max):.2f}m"
+                        if z_max is not None
+                        else f"hover z={pose[2]:.2f}m descent timed out"
+                    )
+                    self.get_logger().warn(
+                        f"Post-handover altitude settlement timed out: {self.handover_status['altitude_warning']}"
+                    )
+                self.set_handover_status(
+                    "READY",
+                    "certified exploration snapshot bound (descent timed out; verify altitude before planning)",
+                )
+                return
             if self.snapshot_request is not None:
                 self.snapshot_client.remove_pending_request(self.snapshot_request)
             if self.release_request is not None:
                 self.exploration_client.remove_pending_request(self.release_request)
             self.set_handover_status("FAILED", f"handover timed out during {state}")
+            return
+        if state == "SETTLING_ALTITUDE":
+            pose = self.released_hover()
+            target_z = self.handover_status.get("recommended_hover_z_world")
+            z_max = self.handover_status.get("z_max_slice_world")
+            if (
+                pose is not None
+                and target_z is not None
+                and z_max is not None
+                and abs(pose[2] - float(target_z)) <= 0.12
+                and pose[2] <= float(z_max) - 0.02
+            ):
+                self.handover_status["hover_world"] = pose
+                self.handover_status["clearance_m"] = self.navigator.volume.clearance(
+                    self.navigator.world_to_cam(pose)
+                )
+                self.handover_status["settled_layer_z_world"] = round(pose[2], 3)
+                self.handover_status.pop("altitude_warning", None)
+                self.set_handover_status("READY", "certified exploration snapshot bound")
             return
         if state == "PROBING":
             self.probe_handover()
@@ -363,6 +406,37 @@ class RoutePlannerNode(Node):
             raise ValueError("snapshot frame differs from the KINEMATIC world anchor")
         return path, metadata, origin
 
+    def _select_certified_descent_z_world(self, navigator, hover_world):
+        """Return a swept-sphere-safe world Z inside [z_min_slice, z_max_slice] when hovering too high."""
+        z_min_slice = float(navigator.cam_to_world((0.0, 0.0, HEIGHTS[0]))[2])
+        z_max_slice = float(navigator.cam_to_world((0.0, 0.0, HEIGHTS[-1]))[2])
+        if hover_world[2] <= z_max_slice - 0.05:
+            return None, z_max_slice
+        hover_cam = navigator.world_to_cam(hover_world)
+        # Prefer staying just below the upper planning slice with margin for hover jitter.
+        candidates = (
+            HEIGHTS[-1] - 0.10,
+            HEIGHTS[-1] - 0.15,
+            HEIGHTS[-1] - 0.25,
+            HEIGHTS[-2] if len(HEIGHTS) >= 2 else HEIGHTS[0],
+        )
+        seen = set()
+        for cand_cam_z in candidates:
+            key = round(float(cand_cam_z), 3)
+            if key in seen:
+                continue
+            seen.add(key)
+            cand_world_z = float(navigator.cam_to_world((0.0, 0.0, cand_cam_z))[2])
+            if not (z_min_slice + 0.05 <= cand_world_z <= z_max_slice - 0.05):
+                continue
+            cand_cam = [hover_cam[0], hover_cam[1], float(cand_cam_z)]
+            if (
+                navigator.volume.clearance(cand_cam) > MIN_HANDOVER_CLEARANCE_M
+                and navigator.volume.segment(hover_cam, cand_cam) > 0.0
+            ):
+                return round(cand_world_z, 3), z_max_slice
+        return None, z_max_slice
+
     def activate_snapshot(self, response):
         path, metadata, origin = self.check_snapshot(response)
         digest = metadata["version"]
@@ -383,6 +457,19 @@ class RoutePlannerNode(Node):
             raise
         self.handover_status["map_version"] = navigator.volume.version_id
         self.handover_status["snapshot_path"] = str(path)
+        descent_z, z_max_slice = self._select_certified_descent_z_world(navigator, hover)
+        self.handover_status["z_max_slice_world"] = round(z_max_slice, 4)
+        self.handover_status.pop("altitude_warning", None)
+        if descent_z is not None:
+            self.handover_status["recommended_hover_z_world"] = descent_z
+            self.handover_deadline = time.monotonic() + 20.0
+            self.set_handover_status(
+                "SETTLING_ALTITUDE",
+                f"descending from {hover[2]:.2f}m to certified layer {descent_z:.2f}m",
+            )
+            self.publish_map_slice()
+            return
+        self.handover_status.pop("recommended_hover_z_world", None)
         self.set_handover_status("READY", "certified exploration snapshot bound")
         self.publish_map_slice()
 
